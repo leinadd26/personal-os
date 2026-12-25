@@ -1,0 +1,81 @@
+import SwiftUI
+import UIKit
+
+/// Lets swiped rows glide past the list's edges.
+///
+/// `scrollClipDisabled()` has no effect on `List`, so this marker sits in a row's background
+/// and switches clipping off on the way up to the list. While a row is being swiped, the system
+/// also masks that row to its original frame. The marker therefore observes the list's own pan
+/// gestures and widens the mask. The mask itself must stay: the system aborts the swipe action
+/// with an exception if it is gone. This changes nothing about how they work, and if a
+/// future system arranges its views differently, rows are merely cut off again.
+struct ListClipDisabler: UIViewRepresentable {
+    func makeUIView(context: Context) -> Marker { Marker() }
+    func updateUIView(_ marker: Marker, context: Context) { marker.disableClipping() }
+
+    final class Marker: UIView {
+        private let observedPans = NSHashTable<UIPanGestureRecognizer>.weakObjects()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            super.willMove(toWindow: newWindow)
+            guard newWindow == nil else { return }
+            observedPans.allObjects.forEach { $0.removeTarget(self, action: #selector(listDidPan)) }
+            observedPans.removeAllObjects()
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            disableClipping()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            disableClipping()
+        }
+
+        @objc private func listDidPan() {
+            disableClipping()
+            // The system may set the mask after notifying us.
+            DispatchQueue.main.async { [weak self] in self?.disableClipping() }
+        }
+
+        private func observePans(of list: UIScrollView) {
+            for case let pan as UIPanGestureRecognizer in list.gestureRecognizers ?? []
+            where !observedPans.contains(pan) {
+                pan.addTarget(self, action: #selector(listDidPan))
+                observedPans.add(pan)
+            }
+        }
+
+        private func widen(_ mask: UIView, for row: UIView) {
+            let overflow = Metrics.swipeOverflow
+            guard mask.frame.width < row.bounds.width + overflow else { return }
+            UIView.performWithoutAnimation {
+                mask.frame = mask.frame.insetBy(dx: -overflow, dy: 0)
+            }
+        }
+
+        func disableClipping() {
+            guard window != nil else { return }
+            var list: UIScrollView?
+            var current = superview
+            while let view = current, !(view is UIWindow) {
+                // Beyond the list, only wrappers of the same width belong to it.
+                if let list, view.bounds.width > list.bounds.width + 1 { break }
+                view.clipsToBounds = false
+                if list == nil, let mask = view.mask { widen(mask, for: view) }
+                list = list ?? view as? UIScrollView
+                current = view.superview
+            }
+            if let list { observePans(of: list) }
+        }
+    }
+}

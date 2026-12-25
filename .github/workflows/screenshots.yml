@@ -34,15 +34,19 @@ jobs:
             tests: -only-testing:PersonalOSUITests/TodayUITests/testScreenshotsLight
           - name: dark
             tests: -only-testing:PersonalOSUITests/TodayUITests/testScreenshotsDark
-          - name: drag-and-mode
+          - name: drag-mode-and-scroll
             tests: >-
               -only-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -only-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
+              -only-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly
+              -only-testing:PersonalOSUITests/TodayUITests/testScrolledBlocksStayBehindHeader
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -skip-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
+              -skip-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly
+              -skip-testing:PersonalOSUITests/TodayUITests/testScrolledBlocksStayBehindHeader
               -skip-testing:PersonalOSUITests/TodayUITests/testScreenshotsLight
               -skip-testing:PersonalOSUITests/TodayUITests/testScreenshotsDark
     defaults:

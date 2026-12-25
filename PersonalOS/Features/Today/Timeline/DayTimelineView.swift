@@ -8,6 +8,8 @@ struct DayTimelineView: View {
         List {
             ForEach(store.rows) { row in
                 content(for: row)
+                    // TodayView covers what would otherwise scroll into the header.
+                    .background { ListClipDisabler() }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -28,9 +30,6 @@ struct DayTimelineView: View {
         .environment(\.defaultMinListRowHeight, 0)
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
-        // Swiped blocks glide past the timeline's edges instead of being cut off there.
-        // TodayView covers what would otherwise scroll into the header.
-        .scrollClipDisabled()
         .scrollDismissesKeyboard(.interactively)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .accessibilityIdentifier("timeline")

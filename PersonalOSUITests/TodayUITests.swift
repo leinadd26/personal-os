@@ -57,11 +57,13 @@ final class TodayUITests: XCTestCase {
         capture(app, "interaction-swipe-duplicate")
         duplicate.tap()
         capture(app, "interaction-after-duplicate")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     @MainActor
     func testFullSwipeDeletesDirectly() {
-        let app = launch("filled")
+        // Portrait shows the whole plan; off-screen rows would not be counted.
+        let app = launch("filled", orientation: .portrait)
         let all = blocks(app)
         let before = all.count
         let block = all.firstMatch

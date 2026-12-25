@@ -3,6 +3,10 @@ name: Motion recordings
 # Plays every interaction and records the simulator, to review transitions frame by frame.
 on:
   workflow_dispatch:
+    inputs:
+      tours:
+        description: Test methods to record, separated by spaces
+        default: testDropAndReorder testSwipesAndUndo testModeChanges testMenusAndRenaming
 
 permissions:
   contents: read
@@ -13,13 +17,9 @@ env:
 
 jobs:
   record:
-    name: ${{ matrix.tour }}
     runs-on: xcode-27
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        tour: [testDropAndReorder, testSwipesAndUndo, testModeChanges, testMenusAndRenaming]
+    timeout-minutes: 75
+    # One job for all tours: hosted Macs are scarce, and building takes longest.
     defaults:
       run:
         shell: bash
@@ -38,26 +38,30 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build -quiet
 
       - name: Record
+        env:
+          TOURS: ${{ inputs.tours }}
         run: |
-          mkdir -p motion
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force motion/video.mp4 2> recorder.log &
-          REC=$!
-          trap 'kill -INT $REC; wait $REC || true' EXIT
-          until grep -q "Recording started" recorder.log; do sleep 0.1; done
-          python3 -c "import time; print(time.time())" > motion/start.txt
-          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS \
-            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
-            -only-testing:PersonalOSUITests/TodayMotionTests/${{ matrix.tour }} \
-            -resultBundlePath Results.xcresult
-
-      - name: Export step times
-        if: ${{ !cancelled() }}
-        run: |
-          xcrun xcresulttool export attachments --path Results.xcresult --output-path attachments
-          grep -hE '^[a-z-]+ [0-9.]+ [0-9.]+$' attachments/*.txt | sort -k2 > motion/steps.txt
+          failed=0
+          for tour in $TOURS; do
+            out="motion/$tour"
+            mkdir -p "$out"
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "$out/video.mp4" &> recorder.log &
+            recorder=$!
+            for _ in $(seq 100); do grep -q "Recording started" recorder.log && break; sleep 0.1; done
+            python3 -c "import time; print(time.time())" > "$out/start.txt"
+            xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS \
+              -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
+              -only-testing:"PersonalOSUITests/TodayMotionTests/$tour" \
+              -resultBundlePath "$tour.xcresult" || failed=1
+            kill -INT $recorder; wait $recorder || true
+            cat recorder.log
+            xcrun xcresulttool export attachments --path "$tour.xcresult" --output-path "attachments/$tour" || true
+            grep -rhE '^[a-z-]+ [0-9.]+ [0-9.]+$' "attachments/$tour" | sort -k2 > "$out/steps.txt" || true
+          done
+          exit $failed
 
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: always()
         with:
-          name: motion-${{ matrix.tour }}-${{ github.run_number }}
+          name: motion-${{ github.run_number }}
           path: motion

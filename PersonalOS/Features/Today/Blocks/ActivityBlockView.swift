@@ -12,6 +12,8 @@ struct ActivityBlockView: View {
             Image(systemName: block.kind.symbol)
                 .font(.title3.weight(.medium))
                 .foregroundStyle(block.kind.tint)
+                .frame(width: 44, height: 44)
+                .background(block.kind.tint.opacity(0.14), in: .circle)
                 .frame(width: Metrics.threadColumnWidth)
                 .accessibilityHidden(true)
 
@@ -87,9 +89,7 @@ struct ActivityBlockView: View {
     }
 
     private var background: some View {
-        shape
-            .fill(Color.blockBackground)
-            .overlay { shape.fill(block.kind.tint.opacity(0.06)) }
+        shape.fill(Color.blockBackground)
     }
 }
 

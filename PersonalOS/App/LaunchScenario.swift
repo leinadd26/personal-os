@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Start states for UI tests and screenshots, e.g. `-scenario overview`.
 /// Release builds always start with a new day.
@@ -14,6 +14,19 @@ enum LaunchScenario: String {
         return (scenario ?? .empty).store
         #else
         return TodayStore()
+        #endif
+    }
+
+    /// `-appearance light|dark` forces an appearance in debug builds; otherwise the system decides.
+    static var forcedColorScheme: ColorScheme? {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "appearance") {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+        #else
+        return nil
         #endif
     }
 

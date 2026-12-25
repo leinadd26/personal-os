@@ -46,7 +46,7 @@ struct TodayView: View {
     }
 
     private var timeline: some View {
-        DayTimelineView(store: store)
+        DayTimelineView(store: store, leadingGutter: Metrics.pagePadding(isCompact: isCompact))
             .frame(maxWidth: Metrics.timelineMaxWidth)
             .ignoresSafeArea(.container, edges: isCompact ? [] : .bottom)
             .overlay(alignment: .top) { topFade }

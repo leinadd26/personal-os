@@ -79,7 +79,7 @@ struct DayPlan: Codable, Hashable, Sendable {
                 rows.append(.anchor(
                     anchor,
                     isFirst: index == 0,
-                    isLast: next == nil && !needsSlot
+                    isLast: next == nil
                 ))
                 if needsSlot {
                     rows.append(.slot(after: anchor.id, isLast: next == nil))

@@ -7,6 +7,7 @@ struct PersonalOSApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(store: store)
+                .preferredColorScheme(LaunchScenario.forcedColorScheme)
         }
     }
 }

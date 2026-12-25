@@ -4,16 +4,15 @@ import XCTest
 final class TodayUITests: XCTestCase {
     // MARK: Screenshots
 
-    @MainActor func testScreenshotsLight() { captureAll(.light, suffix: "light") }
-    @MainActor func testScreenshotsDark() { captureAll(.dark, suffix: "dark") }
+    @MainActor func testScreenshotsLight() { captureAll("light") }
+    @MainActor func testScreenshotsDark() { captureAll("dark") }
 
     @MainActor
-    private func captureAll(_ appearance: XCUIDevice.Appearance, suffix: String) {
-        XCUIDevice.shared.appearance = appearance
+    private func captureAll(_ appearance: String) {
         for (orientation, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait")] {
             for scenario in ["empty", "filled", "overview"] {
-                let app = launch(scenario, orientation: orientation)
-                capture(app, "\(scenario)-\(name)-\(suffix)")
+                let app = launch(scenario, orientation: orientation, appearance: appearance)
+                capture(app, "\(scenario)-\(name)-\(appearance)")
             }
         }
     }
@@ -67,17 +66,19 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(palette.exists)
         app.buttons["plan-mode"].tap()
         XCTAssertTrue(palette.waitForNonExistence(timeout: 3))
+        capture(app, "interaction-after-finish")
         app.buttons["plan-mode"].tap()
         XCTAssertTrue(palette.waitForExistence(timeout: 3))
+        capture(app, "interaction-after-edit")
     }
 
     // MARK: Helpers
 
     @MainActor
-    private func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft) -> XCUIApplication {
+    private func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light") -> XCUIApplication {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
-        app.launchArguments = ["-scenario", scenario]
+        app.launchArguments = ["-scenario", scenario, "-appearance", appearance]
         app.launch()
         XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
         return app
@@ -97,9 +98,11 @@ final class TodayUITests: XCTestCase {
 
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
+        // The full screen, because app screenshots are cropped in landscape on iPad.
+        // collect_screenshots.py turns landscape images upright.
         // Let springs and glass settle.
         Thread.sleep(forTimeInterval: 1)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

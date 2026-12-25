@@ -22,8 +22,23 @@ env:
 
 jobs:
   screenshots:
+    name: ${{ matrix.part.name }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # Independent parts on separate runners. Together they cover every test.
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: light
+            tests: -only-testing:PersonalOSUITests/TodayUITests/testScreenshotsLight
+          - name: dark
+            tests: -only-testing:PersonalOSUITests/TodayUITests/testScreenshotsDark
+          # Everything else, so new tests are picked up automatically.
+          - name: logic-and-gestures
+            tests: >-
+              -skip-testing:PersonalOSUITests/TodayUITests/testScreenshotsLight
+              -skip-testing:PersonalOSUITests/TodayUITests/testScreenshotsDark
     defaults:
       run:
         shell: bash
@@ -45,6 +60,7 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE,OS=27.2" \
             -derivedDataPath build \
             -parallel-testing-enabled NO \
+            ${{ matrix.part.tests }} \
             -resultBundlePath Results.xcresult
 
       - name: Export screenshots
@@ -56,12 +72,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: ipad-screenshots-${{ github.run_number }}
+          name: ipad-screenshots-${{ matrix.part.name }}-${{ github.run_number }}
           path: screenshots
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-results-${{ github.run_number }}
+          name: test-results-${{ matrix.part.name }}-${{ github.run_number }}
           path: Results.xcresult

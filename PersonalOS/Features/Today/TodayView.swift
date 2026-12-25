@@ -11,10 +11,13 @@ struct TodayView: View {
     private var isCompact: Bool { horizontalSizeClass == .compact }
 
     var body: some View {
-        VStack(spacing: isCompact ? 12 : 20) {
+        VStack(spacing: headerGap) {
             TodayHeader(date: store.plan.date, isPlanning: store.isPlanning) {
                 withAnimation(.planTransition) { store.toggleMode() }
             }
+            .background { headerCover }
+            .zIndex(1)
+
             workspace
         }
         .frame(maxWidth: contentWidth)
@@ -33,6 +36,8 @@ struct TodayView: View {
 
             if store.isPlanning && !isCompact {
                 palette(.vertical)
+                    // Swiped blocks pass beneath the glass.
+                    .zIndex(1)
                     .transition(.paletteExit(.trailing))
             }
         }
@@ -46,7 +51,7 @@ struct TodayView: View {
     }
 
     private var timeline: some View {
-        DayTimelineView(store: store, leadingGutter: Metrics.pagePadding(isCompact: isCompact))
+        DayTimelineView(store: store)
             .frame(maxWidth: Metrics.timelineMaxWidth)
             .ignoresSafeArea(.container, edges: isCompact ? [] : .bottom)
             .overlay(alignment: .top) { topFade }
@@ -59,6 +64,17 @@ struct TodayView: View {
         }
     }
 
+    private var headerGap: CGFloat { isCompact ? 12 : 20 }
+
+    /// The timeline does not clip, so the header hides blocks that scroll up behind it.
+    /// Wider than the page, because swiped blocks leave the content width.
+    private var headerCover: some View {
+        Color.pageBackground
+            .padding(.horizontal, -Metrics.swipeOverflow)
+            .padding(.top, -20)
+            .padding(.bottom, -headerGap)
+    }
+
     /// Lets blocks dissolve below the header instead of being cut off.
     private var topFade: some View {
         LinearGradient(
@@ -67,6 +83,7 @@ struct TodayView: View {
             endPoint: .bottom
         )
         .frame(height: 16)
+        .padding(.horizontal, -Metrics.swipeOverflow)
         .allowsHitTesting(false)
     }
 

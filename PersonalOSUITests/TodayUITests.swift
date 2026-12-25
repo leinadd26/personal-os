@@ -60,6 +60,31 @@ final class TodayUITests: XCTestCase {
     }
 
     @MainActor
+    func testFullSwipeDeletesDirectly() {
+        let app = launch("filled")
+        let blocks = blocks(app)
+        let before = blocks.count
+        let block = blocks.firstMatch
+        let start = block.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.25))
+        let end = block.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.25))
+        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(app.buttons["undo"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(blocks.count, before - 1)
+    }
+
+    /// The timeline does not clip its content, so blocks must vanish behind the header.
+    @MainActor
+    func testScrolledBlocksStayBehindHeader() {
+        let app = launch("filled")
+        let block = blocks(app).element(boundBy: 1)
+        let start = block.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: 0, dy: -110))
+        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        capture(app, "interaction-scrolled")
+        XCTAssertTrue(app.buttons["plan-mode"].isHittable)
+    }
+
+    @MainActor
     func testFinishAndEditToggleTheSamePage() {
         let app = launch("filled")
         let palette = app.descendants(matching: .any)["palette-anchor"].firstMatch

@@ -16,6 +16,8 @@ enum Metrics {
     static let timelineMaxWidth: CGFloat = 820
     static let paletteGap: CGFloat = 32
     static let paletteWidth: CGFloat = 112
+    /// How far a swiped block may leave the timeline and still be covered by the header.
+    static let swipeOverflow: CGFloat = 1000
 
     static func pagePadding(isCompact: Bool) -> CGFloat { isCompact ? 16 : 40 }
 }

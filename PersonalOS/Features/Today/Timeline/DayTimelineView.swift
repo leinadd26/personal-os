@@ -3,14 +3,12 @@ import SwiftUI
 /// The sequential day. Built on `List` so that swiping, reordering and dropping are the system's own.
 struct DayTimelineView: View {
     let store: TodayStore
-    /// Extra room to the left, so a swiped block glides towards the screen edge instead of being cut off.
-    var leadingGutter: CGFloat = 0
 
     var body: some View {
         List {
             ForEach(store.rows) { row in
                 content(for: row)
-                    .listRowInsets(EdgeInsets(top: 0, leading: leadingGutter, bottom: 0, trailing: 0))
+                    .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .moveDisabled(!store.isPlanning || row.itemID == nil)
@@ -30,10 +28,12 @@ struct DayTimelineView: View {
         .environment(\.defaultMinListRowHeight, 0)
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
+        // Swiped blocks glide past the timeline's edges instead of being cut off there.
+        // TodayView covers what would otherwise scroll into the header.
+        .scrollClipDisabled()
         .scrollDismissesKeyboard(.interactively)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .accessibilityIdentifier("timeline")
-        .padding(.leading, -leadingGutter)
     }
 
     @ViewBuilder

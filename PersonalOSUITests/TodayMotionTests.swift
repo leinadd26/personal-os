@@ -8,11 +8,12 @@ final class TodayMotionTests: XCTestCase {
     @MainActor
     func testDropAndReorder() {
         var app = launch("empty")
+        step("drop-below-end") { drop(app, "sport", on: elements(app, "slot").element(boundBy: 2), dy: 2.5) }
+        app = launch("empty")
         step("drop-first-block") { drop(app, "productive", on: elements(app, "slot").element(boundBy: 0)) }
         step("drop-second-block") { drop(app, "sport", on: blocks(app).firstMatch, dy: 1.1) }
         step("drop-anchor") { drop(app, "anchor", on: elements(app, "slot").element(boundBy: 0)) }
         step("drop-cancelled") { drop(app, "productive", on: app.buttons["plan-mode"]) }
-        step("drop-below-end") { drop(app, "productive", on: elements(app, "anchor").element(boundBy: elements(app, "anchor").count - 1), dy: 2.5) }
 
         app = launch("filled")
         step("reorder-across-anchor") { reorder(blocks(app).element(boundBy: 0), dy: 210) }
@@ -21,6 +22,31 @@ final class TodayMotionTests: XCTestCase {
         step("reorder-swap-neighbours") { reorder(blocks(app).element(boundBy: 0), dy: 140) }
         step("reorder-upwards") { reorder(blocks(app).element(boundBy: 2), dy: -330) }
         step("reorder-anchor") { reorder(elements(app, "anchor").element(boundBy: 1), dy: -150) }
+    }
+
+    /// Reads the blocks' durations, "–" for sport, to compare the order.
+    @MainActor
+    private func order(_ app: XCUIApplication) -> String {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'block', 'anchor'}"))
+            .allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
+            .map { $0.identifier == "anchor" ? "A" : ($0.buttons["Dauer"].exists ? ($0.buttons["Dauer"].value as? String ?? "?") : "–") }
+            .joined(separator: " ")
+    }
+
+    @MainActor
+    func testReorderVariants() {
+        for variant in ["base", "nodrop", "allmove"] {
+            for (name, index, dy) in [("down", 0, CGFloat(210)), ("up", 2, -330), ("pause", 0, 62), ("swap", 0, 140)] {
+                let app = launch("filled", variant: variant)
+                let before = order(app)
+                step("\(variant)-\(name)") { reorder(blocks(app).element(boundBy: index), dy: dy) }
+                NSLog("ORDER \(variant) \(name): \(before) => \(order(app))")
+            }
+            let app = launch("filled", variant: variant)
+            let before = order(app)
+            step("\(variant)-anchor") { reorder(elements(app, "anchor").element(boundBy: 1), dy: -150) }
+            NSLog("ORDER \(variant) anchor: \(before) => \(order(app))")
+        }
     }
 
     @MainActor
@@ -138,7 +164,7 @@ final class TodayMotionTests: XCTestCase {
     private func reorder(_ element: XCUIElement, dy: CGFloat) {
         // On the empty middle of the title row, away from the menus.
         let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
-        start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: 200, thenHoldForDuration: 0.8)
+        start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: 200, thenHoldForDuration: 1.5)
     }
 
     @MainActor

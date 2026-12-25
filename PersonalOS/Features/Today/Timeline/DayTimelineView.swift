@@ -3,26 +3,18 @@ import SwiftUI
 /// The sequential day. Built on `List` so that swiping, reordering and dropping are the system's own.
 struct DayTimelineView: View {
     let store: TodayStore
+    @State private var dragState = TimelineDragState()
+    private let variant = UserDefaults.standard.string(forKey: "variant") ?? ""
 
     var body: some View {
         List {
-            ForEach(store.rows) { row in
-                content(for: row)
-                    // TodayView covers what would otherwise scroll into the header.
-                    .background { ListClipDisabler() }
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .moveDisabled(!store.isPlanning || row.itemID == nil)
-            }
-            .onMove { source, destination in
-                withAnimation(.planEdit) {
-                    store.moveRows(from: source, to: destination)
-                }
-            }
-            .dropDestination(for: PaletteTool.self) { tools, offset in
-                withAnimation(.planEdit) {
-                    store.insert(tools, atRow: offset)
+            if variant == "nodrop" {
+                rows
+            } else {
+                rows.dropDestination(for: PaletteTool.self) { tools, offset in
+                    withAnimation(.planEdit) {
+                        store.insert(tools, atRow: offset)
+                    }
                 }
             }
         }
@@ -33,6 +25,25 @@ struct DayTimelineView: View {
         .scrollDismissesKeyboard(.interactively)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .accessibilityIdentifier("timeline")
+    }
+
+    private var rows: some DynamicViewContent {
+        ForEach(store.rows) { row in
+            content(for: row)
+                // TodayView covers what would otherwise scroll into the header.
+                .background { ListClipDisabler(dragState: dragState) }
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                // The list's own closing line shows up while something is dragged over it.
+                .listSectionSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .moveDisabled(!store.isPlanning || (row.itemID == nil && variant != "allmove"))
+        }
+        .onMove { source, destination in
+            withAnimation(.planEdit) {
+                store.moveRows(from: source, to: destination)
+            }
+        }
     }
 
     @ViewBuilder
@@ -59,7 +70,8 @@ struct DayTimelineView: View {
             PauseRow(
                 minutes: minutes,
                 isEditing: store.isPlanning,
-                resistance: store.pauseResistance[blockID, default: 0]
+                resistance: store.pauseResistance[blockID, default: 0],
+                isHidden: dragState.isReordering
             ) { minutes in
                 store.setPause(after: blockID, minutes: minutes)
             }

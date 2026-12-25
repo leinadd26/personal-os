@@ -20,6 +20,7 @@ struct AnchorRow: View {
         }
         .frame(height: Metrics.anchorHeight)
         .contentShape(.rect)
+        .contentShape(.dragPreview, .rect(cornerRadius: Metrics.blockCornerRadius, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("anchor")
         .onChange(of: isFocused) { _, focused in

@@ -2,10 +2,10 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
-    func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light") -> XCUIApplication {
+    func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light", variant: String = "") -> XCUIApplication {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
-        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-undoSeconds", "12"]
+        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-undoSeconds", "12", "-variant", variant]
         app.launch()
         XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
         return app

@@ -6,6 +6,7 @@ struct PauseRow: View {
     let isEditing: Bool
     /// Changes whenever a drag tried to squeeze this pause away.
     let resistance: Int
+    var isHidden = false
     let onChange: @MainActor (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,10 +22,14 @@ struct PauseRow: View {
         .keyframeAnimator(initialValue: 1.0, trigger: resistance) { [reduceMotion] content, squeeze in
             content.scaleEffect(x: 1, y: reduceMotion ? 1 : squeeze)
         } keyframes: { _ in
+            // Waits until the dropped block has landed.
+            LinearKeyframe(1.0, duration: 0.2)
             // Compressed for a moment, then it springs back open.
             CubicKeyframe(0.45, duration: 0.12)
             SpringKeyframe(1.0, duration: 0.6, spring: Spring(duration: 0.35, bounce: 0.55))
         }
+        .opacity(isHidden ? 0 : 1)
+        .animation(isHidden ? .easeOut(duration: 0.15) : .easeIn(duration: 0.2), value: isHidden)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: resistance)
     }
 

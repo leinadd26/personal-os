@@ -62,14 +62,14 @@ final class TodayUITests: XCTestCase {
     @MainActor
     func testFullSwipeDeletesDirectly() {
         let app = launch("filled")
-        let blocks = blocks(app)
-        let before = blocks.count
-        let block = blocks.firstMatch
+        let all = blocks(app)
+        let before = all.count
+        let block = all.firstMatch
         let start = block.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.25))
         let end = block.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.25))
         start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(app.buttons["undo"].firstMatch.waitForExistence(timeout: 4))
-        XCTAssertEqual(blocks.count, before - 1)
+        XCTAssertEqual(all.count, before - 1)
     }
 
     /// The timeline does not clip its content, so blocks must vanish behind the header.

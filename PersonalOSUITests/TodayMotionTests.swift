@@ -24,31 +24,6 @@ final class TodayMotionTests: XCTestCase {
         step("reorder-anchor") { reorder(elements(app, "anchor").element(boundBy: 1), dy: -150) }
     }
 
-    /// Reads the blocks' durations, "–" for sport, to compare the order.
-    @MainActor
-    private func order(_ app: XCUIApplication) -> String {
-        app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'block', 'anchor'}"))
-            .allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
-            .map { $0.identifier == "anchor" ? "A" : ($0.buttons["Dauer"].exists ? ($0.buttons["Dauer"].value as? String ?? "?") : "–") }
-            .joined(separator: " ")
-    }
-
-    @MainActor
-    func testReorderVariants() {
-        for variant in ["base", "nodrop", "allmove"] {
-            for (name, index, dy) in [("down", 0, CGFloat(210)), ("up", 2, -330), ("pause", 0, 62), ("swap", 0, 140)] {
-                let app = launch("filled", variant: variant)
-                let before = order(app)
-                step("\(variant)-\(name)") { reorder(blocks(app).element(boundBy: index), dy: dy) }
-                NSLog("ORDER \(variant) \(name): \(before) => \(order(app))")
-            }
-            let app = launch("filled", variant: variant)
-            let before = order(app)
-            step("\(variant)-anchor") { reorder(elements(app, "anchor").element(boundBy: 1), dy: -150) }
-            NSLog("ORDER \(variant) anchor: \(before) => \(order(app))")
-        }
-    }
-
     @MainActor
     func testSwipesAndUndo() {
         let app = launch("filled")
@@ -164,13 +139,6 @@ final class TodayMotionTests: XCTestCase {
         let source = elements(app, "palette-\(tool)").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
         source.press(forDuration: 0.8, thenDragTo: end, withVelocity: 500, thenHoldForDuration: 0.8)
-    }
-
-    @MainActor
-    private func reorder(_ element: XCUIElement, dy: CGFloat) {
-        // On the empty middle of the title row, away from the menus.
-        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
-        start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: 200, thenHoldForDuration: 1.5)
     }
 
     @MainActor

@@ -10,13 +10,13 @@
 
 **Native `List`.** Swipe, Full-Swipe, Umordnen und Einfügelücke stammen vom System, ohne eigene Schwellenwerte.
 
-**Pausen beim Ziehen.** Während ein Block umsortiert wird, sind die Pausen ausgeblendet: Sie gehören zur alten Reihenfolge und stünden sonst allein. Nach dem Ablegen blenden sie an der neuen Stelle wieder ein.
+**Pausen beim Ziehen.** Während ein Block umsortiert wird, sind die Pausen ausgeblendet: Sie gehören zur alten Reihenfolge und stünden sonst allein. Nach dem Ablegen blenden sie an der neuen Stelle wieder ein. Technisch sind auch Pausen und Ablageflächen verschiebbar, weil das System sonst viele Ablagen daneben verweigert; am Plan ändert das nichts.
 
 **Abstand zur Palette.** Die Palette steht 108 pt rechts der Timeline, damit ein zum Duplizieren geöffneter Block sie nicht berührt.
 
 **Navigation als `TabView`.** iPadOS zeichnet daraus die schwebende Glaspille, das iPhone eine Tab-Leiste. Weitere Seiten sind später weitere Tabs.
 
-**Eine Seite, zwei Zustände.** Timeline, Blöcke und Button bleiben beim Wechsel dieselben Views. Eine einzige Spring bewegt Breite, Position, Palette und Button.
+**Eine Seite, zwei Zustände.** Timeline, Blöcke und Button bleiben beim Wechsel dieselben Views. Eine einzige Spring bewegt Breite, Position, Palette und Button. Eine offen gewischte Zeile schließt sich dabei, und ein gerade getippter Name wird übernommen.
 
 **Sprache.** Oberfläche deutsch; „Finish planning“ und „Edit plan“ wörtlich aus der Vorgabe.
 

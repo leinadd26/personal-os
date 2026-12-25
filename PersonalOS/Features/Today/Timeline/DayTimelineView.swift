@@ -4,19 +4,14 @@ import SwiftUI
 struct DayTimelineView: View {
     let store: TodayStore
     @State private var dragState = TimelineDragState()
-    private let variant = UserDefaults.standard.string(forKey: "variant") ?? ""
 
     var body: some View {
         List {
-            if variant == "nodrop" {
+            Section {
                 rows
-            } else {
-                rows.dropDestination(for: PaletteTool.self) { tools, offset in
-                    withAnimation(.planEdit) {
-                        store.insert(tools, atRow: offset)
-                    }
-                }
             }
+            // The list's own closing line shows up while something is dragged over it.
+            .listSectionSeparator(.hidden)
         }
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 0)
@@ -27,21 +22,26 @@ struct DayTimelineView: View {
         .accessibilityIdentifier("timeline")
     }
 
-    private var rows: some DynamicViewContent {
+    private var rows: some View {
         ForEach(store.rows) { row in
             content(for: row)
                 // TodayView covers what would otherwise scroll into the header.
                 .background { ListClipDisabler(dragState: dragState, allowsSwipes: store.isPlanning) }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                // The list's own closing line shows up while something is dragged over it.
-                .listSectionSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .moveDisabled(!store.isPlanning || (row.itemID == nil && variant != "allmove"))
+                // Pauses and slots too: next to rows that cannot move, the system refuses many drops.
+                // Moving one of them changes nothing, it springs back.
+                .moveDisabled(!store.isPlanning)
         }
         .onMove { source, destination in
             withAnimation(.planEdit) {
                 store.moveRows(from: source, to: destination)
+            }
+        }
+        .dropDestination(for: PaletteTool.self) { tools, offset in
+            withAnimation(.planEdit) {
+                store.insert(tools, atRow: offset)
             }
         }
     }

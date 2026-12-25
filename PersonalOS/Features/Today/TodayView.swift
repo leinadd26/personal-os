@@ -24,7 +24,7 @@ struct TodayView: View {
         .padding(.horizontal, Metrics.pagePadding(isCompact: isCompact))
         .padding(.top, isCompact ? 8 : 20)
         // The keyboard may cover the palette, but must not push the header out of the page.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .background { Color.pageBackground.ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.startNewDayIfNeeded() }
@@ -37,6 +37,9 @@ struct TodayView: View {
 
             if store.isPlanning && !isCompact {
                 palette(.vertical)
+                    // Stays where it is when the keyboard opens, and never makes the page taller.
+                    .frame(minHeight: 0, maxHeight: .infinity)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
                     // Only a full swipe reaches the palette; it passes beneath the glass.
                     .zIndex(1)
                     .transition(.paletteExit(.trailing))

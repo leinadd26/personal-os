@@ -121,4 +121,36 @@ final class TodayUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    @MainActor
+    func testReorderingChangesTheOrder() {
+        // Starts as anchor, 90, 45, anchor, sport, 60.
+        let moves: [(String, String, Int, CGFloat, [String])] = [
+            ("across an anchor", "block", 0, 210, ["A", "45", "A", "90", "S", "60"]),
+            ("upwards", "block", 2, -330, ["A", "S", "90", "45", "A", "60"]),
+            ("swap neighbours", "block", 0, 140, ["A", "45", "90", "A", "S", "60"]),
+            ("only over the pause", "block", 0, 62, ["A", "90", "45", "A", "S", "60"]),
+            ("anchor", "anchor", 1, -150, ["A", "90", "A", "45", "S", "60"]),
+        ]
+        for (name, identifier, index, dy, expected) in moves {
+            let app = launch("filled")
+            XCTAssertEqual(Array(order(app).prefix(6)), ["A", "90", "45", "A", "S", "60"])
+            reorder(elements(app, identifier).element(boundBy: index), dy: dy)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(Array(order(app).prefix(6)), expected, name)
+        }
+    }
+
+    @MainActor
+    func testKeyboardLeavesThePageInPlace() {
+        let app = launch("filled")
+        let button = app.buttons["plan-mode"]
+        let tile = elements(app, "palette-productive").firstMatch
+        let before = (button.frame.minY, tile.frame.minY)
+        elements(app, "anchor").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(button.frame.minY, before.0, accuracy: 1)
+        XCTAssertEqual(tile.frame.minY, before.1, accuracy: 1)
+    }
 }

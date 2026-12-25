@@ -14,8 +14,10 @@ struct ToolPalette: View {
         layout {
             ForEach(PaletteTool.allCases) { tool in
                 PaletteToolView(tool: tool)
-                    // The lifted tile itself travels along. A separate preview would be cut to its shape.
-                    .draggable(tool)
+                    .draggable(tool) {
+                        // Same tile, same size, but opaque: lifted off the glass it would look washed out.
+                        PaletteToolView(tool: tool, isLifted: true)
+                    }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(tool.title)
                     .accessibilityHint("In die Timeline ziehen")
@@ -31,6 +33,7 @@ struct ToolPalette: View {
 /// One tool. The whole tile is the drag source, which suits the Pencil's precise tip as well as a finger.
 private struct PaletteToolView: View {
     let tool: PaletteTool
+    var isLifted = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -41,9 +44,10 @@ private struct PaletteToolView: View {
                 .background(tool.tint.opacity(0.14), in: .circle)
             Text(tool.title)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isLifted ? .primary : .secondary)
         }
         .frame(width: Metrics.paletteWidth - 16, height: 100)
+        .background(isLifted ? Color.blockBackground : .clear, in: .rect(cornerRadius: 28))
         .contentShape(.rect(cornerRadius: 28))
         .contentShape(.dragPreview, .rect(cornerRadius: 28))
         .hoverEffect(.highlight)

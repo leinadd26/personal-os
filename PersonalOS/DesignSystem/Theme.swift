@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// Shared measurements. Spacing follows a 4 pt grid.
+enum Metrics {
+    static let blockHeight: CGFloat = 92
+    static let blockCornerRadius: CGFloat = 24
+    static let pauseHeight: CGFloat = 44
+    static let anchorHeight: CGFloat = 76
+    static let slotHeight: CGFloat = 52
+
+    /// Horizontal centre of the thread that connects anchors and blocks.
+    /// Block and anchor symbols are centred on it.
+    static let threadColumnWidth: CGFloat = 68
+    static let anchorNodeSize: CGFloat = 36
+
+    static let timelineMaxWidth: CGFloat = 820
+    static let paletteGap: CGFloat = 32
+    static let paletteWidth: CGFloat = 112
+
+    static func pagePadding(isCompact: Bool) -> CGFloat { isCompact ? 16 : 40 }
+}
+
+extension Animation {
+    /// Planning ↔ Overview. One spring drives the whole page.
+    static let planTransition = Animation.spring(duration: 0.65, bounce: 0.16)
+    /// Insert, move, duplicate, delete.
+    static let planEdit = Animation.spring(duration: 0.4, bounce: 0.18)
+}
+
+extension Color {
+    static let pageBackground = Color(uiColor: .systemGroupedBackground)
+    static let blockBackground = Color(uiColor: .secondarySystemGroupedBackground)
+}
+
+// MARK: - Identity of blocks and tools
+
+extension BlockKind {
+    var title: String {
+        switch self {
+        case .productive: "Produktiv"
+        case .sport: "Sport"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .productive: "target"
+        case .sport: "figure.run"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .productive: .indigo
+        case .sport: .green
+        }
+    }
+}
+
+extension PaletteTool {
+    var title: String {
+        switch self {
+        case .productive: BlockKind.productive.title
+        case .sport: BlockKind.sport.title
+        case .anchor: "Anker"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .productive: BlockKind.productive.symbol
+        case .sport: BlockKind.sport.symbol
+        case .anchor: Anchor.defaultSymbol
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .productive: BlockKind.productive.tint
+        case .sport: BlockKind.sport.tint
+        case .anchor: .orange
+        }
+    }
+}

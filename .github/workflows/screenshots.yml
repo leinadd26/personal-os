@@ -1,0 +1,67 @@
+name: iPad screenshots and tests
+
+# Runs the unit and UI tests in the iPad simulator and exports real screenshots.
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: iPad simulator
+        type: choice
+        default: iPad Pro 11-inch (M5)
+        options:
+          - iPad Pro 11-inch (M5)
+          - iPad Pro 13-inch (M5)
+          - iPad Air 11-inch (M4)
+          - iPad (A16)
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  screenshots:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E '^--|iPad'
+
+      - name: Test
+        env:
+          DEVICE: ${{ inputs.device }}
+        run: |
+          xcodebuild test \
+            -project PersonalOS.xcodeproj \
+            -scheme PersonalOS \
+            -destination "platform=iOS Simulator,name=$DEVICE,OS=27.2" \
+            -derivedDataPath build \
+            -parallel-testing-enabled NO \
+            -resultBundlePath Results.xcresult
+
+      - name: Export screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool export attachments --path Results.xcresult --output-path attachments
+          python3 scripts/collect_screenshots.py attachments screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ipad-screenshots-${{ github.run_number }}
+          path: screenshots
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-${{ github.run_number }}
+          path: Results.xcresult

@@ -1,0 +1,436 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		9B383FB4F3D269DEA8635DB5 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D329A380E211454E12D0224;
+			remoteInfo = PersonalOS;
+		};
+		FA7D8CF829262B8051B6DE30 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D329A380E211454E12D0224;
+			remoteInfo = PersonalOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		11C1BC930C6390172AC0B608 /* PersonalOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PersonalOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		140BE58B44D037314CC2BA33 /* PersonalOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PersonalOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9F6ECE44BE49F4B13328FF85 /* PersonalOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PersonalOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAF9B6B99962BF5C22648242 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/Info.plist; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E9E06975CFCAC8C7C12A6767 /* PersonalOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PersonalOS;
+			sourceTree = "<group>";
+		};
+		AE66461EBD311B3200CD850B /* PersonalOSTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PersonalOSTests;
+			sourceTree = "<group>";
+		};
+		C96F160E2CBE0754C3E59334 /* PersonalOSUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PersonalOSUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4A563AE13863BDDBD601A048 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0058E03E98B3CFAF08092374 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2EDBA3F430A2C2DF2DE05FBA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		FAD58DE7366495DB4650CFEF = {
+			isa = PBXGroup;
+			children = (
+				E9E06975CFCAC8C7C12A6767 /* PersonalOS */,
+				AE66461EBD311B3200CD850B /* PersonalOSTests */,
+				C96F160E2CBE0754C3E59334 /* PersonalOSUITests */,
+				CAF9B6B99962BF5C22648242 /* Info.plist */,
+				86024CAD1E83101D97359D73 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		86024CAD1E83101D97359D73 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				11C1BC930C6390172AC0B608 /* PersonalOS.app */,
+				140BE58B44D037314CC2BA33 /* PersonalOSTests.xctest */,
+				9F6ECE44BE49F4B13328FF85 /* PersonalOSUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3D329A380E211454E12D0224 /* PersonalOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0F8B2E14CE0CBC163BC2468;
+			buildPhases = (
+				B41C511F6339F911BB6B5BE0 /* Sources */,
+				4A563AE13863BDDBD601A048 /* Frameworks */,
+				7240A5BEB496CD15BB65A76D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E9E06975CFCAC8C7C12A6767 /* PersonalOS */,
+			);
+			name = PersonalOS;
+			productName = PersonalOS;
+			productReference = 11C1BC930C6390172AC0B608 /* PersonalOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		18081C1FB1F3E960273F8C21 /* PersonalOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AD1660573892F6635402DC9;
+			buildPhases = (
+				23EB20E9CFDF8A7A4EF01CF3 /* Sources */,
+				0058E03E98B3CFAF08092374 /* Frameworks */,
+				046A12911BA36E9D9F4F155B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0AB19DB9032CA1788779C248 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AE66461EBD311B3200CD850B /* PersonalOSTests */,
+			);
+			name = PersonalOSTests;
+			productName = PersonalOSTests;
+			productReference = 140BE58B44D037314CC2BA33 /* PersonalOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C77270CC80A9C810B01E69E2 /* PersonalOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5588E6C23BC42C993EE6A640;
+			buildPhases = (
+				8655D7AB8162B7D262C5C7DA /* Sources */,
+				2EDBA3F430A2C2DF2DE05FBA /* Frameworks */,
+				88DBCFAA6F2465E8B3B8E9DF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0170A4297A76B92D5779A081 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C96F160E2CBE0754C3E59334 /* PersonalOSUITests */,
+			);
+			name = PersonalOSUITests;
+			productName = PersonalOSUITests;
+			productReference = 9F6ECE44BE49F4B13328FF85 /* PersonalOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					3D329A380E211454E12D0224 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					18081C1FB1F3E960273F8C21 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 3D329A380E211454E12D0224;
+					};
+					C77270CC80A9C810B01E69E2 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 3D329A380E211454E12D0224;
+					};
+				};
+			};
+			buildConfigurationList = B70BFAED9452B281FBE6DE10;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				de,
+				Base,
+			);
+			mainGroup = FAD58DE7366495DB4650CFEF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3D329A380E211454E12D0224 /* PersonalOS */,
+				18081C1FB1F3E960273F8C21 /* PersonalOSTests */,
+				C77270CC80A9C810B01E69E2 /* PersonalOSUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7240A5BEB496CD15BB65A76D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		046A12911BA36E9D9F4F155B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		88DBCFAA6F2465E8B3B8E9DF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B41C511F6339F911BB6B5BE0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		23EB20E9CFDF8A7A4EF01CF3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8655D7AB8162B7D262C5C7DA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0AB19DB9032CA1788779C248 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D329A380E211454E12D0224 /* PersonalOS */;
+			targetProxy = 9B383FB4F3D269DEA8635DB5;
+		};
+		0170A4297A76B92D5779A081 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D329A380E211454E12D0224 /* PersonalOS */;
+			targetProxy = FA7D8CF829262B8051B6DE30;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		FA9139DD8B03E3F922556BF8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FFE2104CCFAB79205AC64460 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5C1622777120C04ECEDA16E2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Personal OS";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		4751CCE4A66E013647886A3F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Personal OS";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		13DB9284B0E2D66BC4F08278 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PersonalOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PersonalOS";
+			};
+			name = Debug;
+		};
+		87448E6D1BEF34E5ABC19AE4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PersonalOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PersonalOS";
+			};
+			name = Release;
+		};
+		075151BFC92AB66CE7275B15 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PersonalOS;
+			};
+			name = Debug;
+		};
+		95C53C1F7D022F90EF20DB57 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.leinadd26.personalos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PersonalOS;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B70BFAED9452B281FBE6DE10 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FA9139DD8B03E3F922556BF8 /* Debug */,
+				FFE2104CCFAB79205AC64460 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D0F8B2E14CE0CBC163BC2468 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C1622777120C04ECEDA16E2 /* Debug */,
+				4751CCE4A66E013647886A3F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5AD1660573892F6635402DC9 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13DB9284B0E2D66BC4F08278 /* Debug */,
+				87448E6D1BEF34E5ABC19AE4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5588E6C23BC42C993EE6A640 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				075151BFC92AB66CE7275B15 /* Debug */,
+				95C53C1F7D022F90EF20DB57 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

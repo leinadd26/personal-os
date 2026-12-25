@@ -1,0 +1,107 @@
+import XCTest
+
+/// Produces the screenshots and checks the native gestures on a real simulator.
+final class TodayUITests: XCTestCase {
+    // MARK: Screenshots
+
+    @MainActor func testScreenshotsLight() { captureAll(.light, suffix: "light") }
+    @MainActor func testScreenshotsDark() { captureAll(.dark, suffix: "dark") }
+
+    @MainActor
+    private func captureAll(_ appearance: XCUIDevice.Appearance, suffix: String) {
+        XCUIDevice.shared.appearance = appearance
+        for (orientation, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait")] {
+            for scenario in ["empty", "filled", "overview"] {
+                let app = launch(scenario, orientation: orientation)
+                capture(app, "\(scenario)-\(name)-\(suffix)")
+            }
+        }
+    }
+
+    // MARK: Interactions
+
+    @MainActor
+    func testDragFromPaletteInsertsBlockWithoutModal() {
+        let app = launch("empty")
+        XCTAssertEqual(blocks(app).count, 0)
+        let tool = app.descendants(matching: .any)["palette-productive"].firstMatch
+        let slot = app.descendants(matching: .any).matching(identifier: "slot").firstMatch
+        tool.press(forDuration: 0.8, thenDragTo: slot, withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertTrue(blocks(app).firstMatch.waitForExistence(timeout: 5))
+        capture(app, "interaction-after-drop")
+    }
+
+    @MainActor
+    func testSwipeRevealsDeleteAndUndoRestores() {
+        let app = launch("filled")
+        let before = blocks(app).count
+        shortSwipe(blocks(app).firstMatch, from: 0.7, to: 0.45)
+        let delete = app.buttons["Löschen"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        capture(app, "interaction-swipe-delete")
+        delete.tap()
+
+        let undo = app.buttons["undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        capture(app, "interaction-undo")
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(blocks(app).count, before)
+    }
+
+    @MainActor
+    func testSwipeRevealsDuplicate() {
+        let app = launch("filled")
+        shortSwipe(blocks(app).firstMatch, from: 0.4, to: 0.65)
+        let duplicate = app.buttons["Duplizieren"].firstMatch
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 3))
+        capture(app, "interaction-swipe-duplicate")
+        duplicate.tap()
+        capture(app, "interaction-after-duplicate")
+    }
+
+    @MainActor
+    func testFinishAndEditToggleTheSamePage() {
+        let app = launch("filled")
+        let palette = app.descendants(matching: .any)["palette-anchor"].firstMatch
+        XCTAssertTrue(palette.exists)
+        app.buttons["plan-mode"].tap()
+        XCTAssertTrue(palette.waitForNonExistence(timeout: 3))
+        app.buttons["plan-mode"].tap()
+        XCTAssertTrue(palette.waitForExistence(timeout: 3))
+    }
+
+    // MARK: Helpers
+
+    @MainActor
+    private func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft) -> XCUIApplication {
+        XCUIDevice.shared.orientation = orientation
+        let app = XCUIApplication()
+        app.launchArguments = ["-scenario", scenario]
+        app.launch()
+        XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    @MainActor
+    private func blocks(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "block")
+    }
+
+    @MainActor
+    private func shortSwipe(_ element: XCUIElement, from start: CGFloat, to end: CGFloat) {
+        let origin = element.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.25))
+        let target = element.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.25))
+        origin.press(forDuration: 0.02, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        // Let springs and glass settle.
+        Thread.sleep(forTimeInterval: 1)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

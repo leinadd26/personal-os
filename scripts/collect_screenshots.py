@@ -1,0 +1,33 @@
+"""Copies screenshots exported by `xcresulttool export attachments` to readable names.
+
+Usage: collect_screenshots.py <export folder> <output folder>
+"""
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+# XCTest appends "_<index>_<UUID>" to the attachment name.
+SUFFIX = re.compile(r"_\d+_[0-9A-Fa-f-]{36}$")
+OURS = re.compile(r"^(empty|filled|overview|interaction)-")
+
+
+def main(source: Path, target: Path) -> int:
+    target.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for test in json.loads((source / "manifest.json").read_text()):
+        for attachment in test.get("attachments", []):
+            name = Path(attachment["suggestedHumanReadableName"])
+            stem = SUFFIX.sub("", name.stem)
+            if not OURS.match(stem):
+                continue
+            exported = Path(attachment["exportedFileName"])
+            shutil.copy(source / exported, target / f"{stem}{exported.suffix}")
+            count += 1
+    print(f"{count} screenshots")
+    return 0 if count else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1]), Path(sys.argv[2])))

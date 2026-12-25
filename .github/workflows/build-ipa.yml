@@ -1,0 +1,63 @@
+name: Build unsigned IPA
+
+# Release build for real ARM64 devices. Signing happens locally in Sideloadly,
+# so this workflow needs no Apple ID, certificate or secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  BUNDLE_ID: com.leinadd26.personalos
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+
+      - name: Build for device
+        run: |
+          xcodebuild build \
+            -project PersonalOS.xcodeproj \
+            -scheme PersonalOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Verify and package
+        run: |
+          APP=build/Build/Products/Release-iphoneos/PersonalOS.app
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
+
+          test "$(lipo -archs "$APP/PersonalOS")" = "arm64"
+          test "$(plist CFBundleIdentifier)" = "$BUNDLE_ID"
+          test "$(plist CFBundleSupportedPlatforms:0)" = "iPhoneOS"
+
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          cd dist
+          zip -qry PersonalOS-unsigned.ipa Payload
+          unzip -l PersonalOS-unsigned.ipa | tail -1
+          echo "Build $(cd .. && plist CFBundleShortVersionString) (${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-unsigned-ipa-${{ github.run_number }}
+          path: dist/PersonalOS-unsigned.ipa
+          if-no-files-found: error

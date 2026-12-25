@@ -15,6 +15,9 @@ struct ListClipDisabler: UIViewRepresentable {
 
     final class Marker: UIView {
         private let observedPans = NSHashTable<UIPanGestureRecognizer>.weakObjects()
+        private var isRowMasked = false
+        private var displayLink: CADisplayLink?
+        private var unmaskedFrames = 0
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -29,6 +32,7 @@ struct ListClipDisabler: UIViewRepresentable {
             guard newWindow == nil else { return }
             observedPans.allObjects.forEach { $0.removeTarget(self, action: #selector(listDidPan)) }
             observedPans.removeAllObjects()
+            stopFollowing()
         }
 
         override func didMoveToWindow() {
@@ -44,8 +48,37 @@ struct ListClipDisabler: UIViewRepresentable {
         @objc private func listDidPan() {
             disableClipping()
             // The system may set the mask after notifying us.
-            DispatchQueue.main.async { [weak self] in self?.disableClipping() }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                disableClipping()
+                if isRowMasked { startFollowing() }
+            }
         }
+
+        // MARK: Following a swiped row
+
+        /// Deleting replaces the mask without any gesture. So as long as a row is masked,
+        /// it is checked with every frame.
+        private func startFollowing() {
+            unmaskedFrames = 0
+            guard displayLink == nil else { return }
+            let link = CADisplayLink(target: self, selector: #selector(follow))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+
+        @objc private func follow() {
+            disableClipping()
+            unmaskedFrames = isRowMasked ? 0 : unmaskedFrames + 1
+            if unmaskedFrames > 10 { stopFollowing() }
+        }
+
+        private func stopFollowing() {
+            displayLink?.invalidate()
+            displayLink = nil
+        }
+
+        // MARK: Clipping
 
         private func observePans(of list: UIScrollView) {
             for case let pan as UIPanGestureRecognizer in list.gestureRecognizers ?? []
@@ -69,13 +102,17 @@ struct ListClipDisabler: UIViewRepresentable {
 
         func disableClipping() {
             guard window != nil else { return }
+            isRowMasked = false
             var list: UIScrollView?
             var current = superview
             while let view = current, !(view is UIWindow) {
                 // Beyond the list, only wrappers of the same width belong to it.
                 if let list, view.bounds.width > list.bounds.width + 1 { break }
                 view.clipsToBounds = false
-                if list == nil, let mask = view.mask { widen(mask) }
+                if list == nil, let mask = view.mask {
+                    isRowMasked = true
+                    widen(mask)
+                }
                 list = list ?? view as? UIScrollView
                 current = view.superview
             }

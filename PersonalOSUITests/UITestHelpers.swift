@@ -5,7 +5,7 @@ extension XCTestCase {
     func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light") -> XCUIApplication {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
-        app.launchArguments = ["-scenario", scenario, "-appearance", appearance]
+        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-undoSeconds", "12"]
         app.launch()
         XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
         return app

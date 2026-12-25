@@ -96,7 +96,7 @@ struct TodayView: View {
             .padding(.bottom, 20)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: removal.id) {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(LaunchScenario.undoSeconds))
                 guard !Task.isCancelled else { return }
                 withAnimation(.planEdit) { store.dismissUndo(removal.id) }
             }

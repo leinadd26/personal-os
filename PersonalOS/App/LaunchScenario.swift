@@ -30,6 +30,16 @@ enum LaunchScenario: String {
         #endif
     }
 
+    /// How long a deletion can be undone. `-undoSeconds 12` gives slow simulators more time.
+    static var undoSeconds: Double {
+        #if DEBUG
+        let seconds = UserDefaults.standard.double(forKey: "undoSeconds")
+        return seconds > 0 ? seconds : 5
+        #else
+        return 5
+        #endif
+    }
+
     @MainActor
     var store: TodayStore {
         switch self {

@@ -36,7 +36,7 @@ final class TodayMotionTests: XCTestCase {
             tap(app.buttons["Duplizieren"].firstMatch)
         }
         step("delete-by-full-swipe") { swipe(blocks(app).firstMatch, from: 0.9, to: 0.05, .fast) }
-        step("undo-expires", settle: 6) {}
+        step("undo-expires", settle: 13) {}
         step("duplicate-by-full-swipe") { swipe(blocks(app).firstMatch, from: 0.1, to: 0.98, .fast) }
         step("delete-anchor") {
             swipe(elements(app, "anchor").element(boundBy: 1), from: 0.7, to: 0.45)

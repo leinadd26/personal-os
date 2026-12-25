@@ -54,7 +54,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool export attachments --path Results.xcresult --output-path attachments
-          cat attachments/*.txt | grep -E '^[a-z-]+ [0-9.]+ [0-9.]+$' > motion/steps.txt
+          grep -hE '^[a-z-]+ [0-9.]+ [0-9.]+$' attachments/*.txt | sort -k2 > motion/steps.txt
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

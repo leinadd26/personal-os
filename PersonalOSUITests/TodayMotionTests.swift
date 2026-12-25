@@ -3,8 +3,6 @@ import XCTest
 /// Plays every interaction while motion.yml records the simulator, so that transitions can be
 /// reviewed frame by frame. Each step's time is attached to find it in the recording.
 final class TodayMotionTests: XCTestCase {
-    @MainActor private var steps: [String] = []
-
     // MARK: Tours
 
     @MainActor
@@ -109,16 +107,10 @@ final class TodayMotionTests: XCTestCase {
         let start = Date.now.timeIntervalSince1970
         action()
         Thread.sleep(forTimeInterval: settle)
-        steps.append("\(name) \(start) \(Date.now.timeIntervalSince1970)")
-    }
-
-    override func tearDown() async throws {
-        await MainActor.run {
-            let attachment = XCTAttachment(string: steps.joined(separator: "\n"))
-            attachment.name = "steps"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
+        let attachment = XCTAttachment(string: "\(name) \(start) \(Date.now.timeIntervalSince1970)\n")
+        attachment.name = "step"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     // MARK: Gestures

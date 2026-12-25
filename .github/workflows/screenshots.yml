@@ -43,6 +43,7 @@ jobs:
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
+              -skip-testing:PersonalOSUITests/TodayMotionTests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -skip-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
               -skip-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly

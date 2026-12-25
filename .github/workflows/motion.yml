@@ -1,0 +1,63 @@
+name: Motion recordings
+
+# Plays every interaction and records the simulator, to review transitions frame by frame.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  DEVICE: iPad Pro 11-inch (M5)
+
+jobs:
+  record:
+    name: ${{ matrix.tour }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tour: [testDropAndReorder, testSwipesAndUndo, testModeChanges, testMenusAndRenaming]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys,os; print(next(d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-27-2') for d in l if d['name']==os.environ['DEVICE']))")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project PersonalOS.xcodeproj -scheme PersonalOS \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+
+      - name: Record
+        run: |
+          mkdir -p motion
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force motion/video.mp4 2> recorder.log &
+          REC=$!
+          trap 'kill -INT $REC; wait $REC || true' EXIT
+          until grep -q "Recording started" recorder.log; do sleep 0.1; done
+          python3 -c "import time; print(time.time())" > motion/start.txt
+          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS \
+            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
+            -only-testing:PersonalOSUITests/TodayMotionTests/${{ matrix.tour }} \
+            -resultBundlePath Results.xcresult
+
+      - name: Export step times
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool export attachments --path Results.xcresult --output-path attachments
+          cat attachments/*.txt | grep -E '^[a-z-]+ [0-9.]+ [0-9.]+$' > motion/steps.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: motion-${{ matrix.tour }}-${{ github.run_number }}
+          path: motion

@@ -104,21 +104,6 @@ final class TodayUITests: XCTestCase {
     // MARK: Helpers
 
     @MainActor
-    private func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light") -> XCUIApplication {
-        XCUIDevice.shared.orientation = orientation
-        let app = XCUIApplication()
-        app.launchArguments = ["-scenario", scenario, "-appearance", appearance]
-        app.launch()
-        XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
-        return app
-    }
-
-    @MainActor
-    private func blocks(_ app: XCUIApplication) -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: "block")
-    }
-
-    @MainActor
     private func shortSwipe(_ element: XCUIElement, from start: CGFloat, to end: CGFloat) {
         let origin = element.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.25))
         let target = element.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.25))

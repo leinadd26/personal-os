@@ -7,17 +7,23 @@ on:
       tours:
         description: Test methods to record, separated by spaces
         default: testDropAndReorder testSwipesAndUndo testModeChanges testMenusAndRenaming
+      system:
+        description: iPadOS version. Macs with Xcode 27 are often fully booked.
+        type: choice
+        default: "27.2"
+        options: ["27.2", "26.5"]
 
 permissions:
   contents: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_${{ inputs.system }}.app/Contents/Developer
+  SYSTEM: ${{ inputs.system }}
   DEVICE: iPad Pro 11-inch (M5)
 
 jobs:
   record:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.system == '26.5' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 75
     # One job for all tours: hosted Macs are scarce, and building takes longest.
     defaults:
@@ -28,7 +34,7 @@ jobs:
 
       - name: Boot simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys,os; print(next(d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-27-2') for d in l if d['name']==os.environ['DEVICE']))")
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys,os; print(next(d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-'+os.environ['SYSTEM'].replace('.','-')) for d in l if d['name']==os.environ['DEVICE']))")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$UDID" -b
 

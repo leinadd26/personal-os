@@ -116,17 +116,23 @@ final class TodayMotionTests: XCTestCase {
         step("workspace-choose") { choose(app, "Studium") }
         step("pause-menu") { tap(app.buttons["pause"].firstMatch) }
         step("pause-choose") { choose(app, "10 Minuten") }
-        step("rename-start") { tap(app.buttons["Mittagessen"].firstMatch) }
+        step("rename-start") { tapName(app, "Mittagessen") }
         step("rename-type") { app.typeText(" mit Freunden") }
         step("rename-done") { app.typeText("\n") }
         step("rename-then-finish") {
-            tap(app.buttons["Frühstück"].firstMatch)
+            tapName(app, "Frühstück")
             app.typeText(" spät")
             tap(app.buttons["plan-mode"])
         }
     }
 
     // MARK: Steps
+
+    /// The system reports the whole row as the button, but only the name itself reacts.
+    @MainActor
+    private func tapName(_ app: XCUIApplication, _ name: String) {
+        app.buttons[name].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+    }
 
     @MainActor
     private func step(_ name: String, settle: TimeInterval = 1.6, _ action: () -> Void) {

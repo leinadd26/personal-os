@@ -6,32 +6,32 @@ struct DurationControl: View {
     let isEditing: Bool
 
     var body: some View {
-        if isEditing {
-            Menu {
-                ForEach(FocusPreset.allCases) { preset in
-                    Toggle(isOn: isSelected(preset)) {
-                        Text("\(preset.minutes) Minuten")
-                        Text(preset.title)
-                    }
-                }
-            } label: {
-                label.contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dauer")
-            .accessibilityValue("\(minutes) Minuten")
-            .transition(.opacity)
-        } else {
-            label.transition(.opacity)
-        }
-    }
-
-    private var label: some View {
+        // The same label in both states, so it glides instead of being swapped for a copy.
         Text("\(minutes) min")
             .font(.subheadline)
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .frame(minWidth: 44, minHeight: 36, alignment: .trailing)
+            .accessibilityHidden(isEditing)
+            .overlay {
+                if isEditing { menu }
+            }
+    }
+
+    private var menu: some View {
+        Menu {
+            ForEach(FocusPreset.allCases) { preset in
+                Toggle(isOn: isSelected(preset)) {
+                    Text("\(preset.minutes) Minuten")
+                    Text(preset.title)
+                }
+            }
+        } label: {
+            Color.clear.contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dauer")
+        .accessibilityValue("\(minutes) Minuten")
     }
 
     private func isSelected(_ preset: FocusPreset) -> Binding<Bool> {

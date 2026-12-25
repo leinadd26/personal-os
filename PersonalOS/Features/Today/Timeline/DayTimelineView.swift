@@ -31,7 +31,7 @@ struct DayTimelineView: View {
         ForEach(store.rows) { row in
             content(for: row)
                 // TodayView covers what would otherwise scroll into the header.
-                .background { ListClipDisabler(dragState: dragState) }
+                .background { ListClipDisabler(dragState: dragState, allowsSwipes: store.isPlanning) }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 // The list's own closing line shows up while something is dragged over it.

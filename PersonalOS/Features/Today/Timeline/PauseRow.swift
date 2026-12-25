@@ -40,40 +40,39 @@ struct PauseRow: View {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder
     private var timeLabel: some View {
-        if isEditing {
-            Menu {
-                Picker("Pausendauer", selection: Binding(get: { minutes }, set: { onChange($0) })) {
-                    ForEach(PauseLength.options, id: \.self) { option in
-                        Text("\(option) Minuten").tag(option)
-                    }
-                }
-                .pickerStyle(.inline)
-            } label: {
-                text
-                    .padding(.horizontal, 12)
-                    .frame(height: Metrics.pauseHeight)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, -12)
-            .accessibilityLabel("Pause")
-            .accessibilityValue("\(minutes) Minuten")
-            .accessibilityIdentifier("pause")
-        } else {
-            text
-                .accessibilityLabel("Pause, \(minutes) Minuten")
-                .accessibilityIdentifier("pause")
-        }
-    }
-
-    private var text: some View {
         Text("\(minutes) min")
             .font(.caption)
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .fixedSize()
+            .accessibilityHidden(isEditing)
+            .accessibilityLabel("Pause, \(minutes) Minuten")
+            .accessibilityIdentifier("pause")
+            .overlay {
+                if isEditing {
+                    menu
+                        .padding(.horizontal, -12)
+                        .frame(height: Metrics.pauseHeight)
+                }
+            }
+    }
+
+    private var menu: some View {
+        Menu {
+            Picker("Pausendauer", selection: Binding(get: { minutes }, set: { onChange($0) })) {
+                ForEach(PauseLength.options, id: \.self) { option in
+                    Text("\(option) Minuten").tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Color.clear.contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Pause")
+        .accessibilityValue("\(minutes) Minuten")
+        .accessibilityIdentifier("pause")
     }
 }
 

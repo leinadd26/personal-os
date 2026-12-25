@@ -18,36 +18,42 @@ struct OptionMenu<Option: MenuOption>: View {
     let isEditing: Bool
 
     var body: some View {
-        if isEditing {
-            Menu {
-                Picker(placeholder, selection: $selection) {
-                    ForEach(options) { option in
-                        Label(option.name, systemImage: option.symbol)
-                            .tag(Optional(option))
-                    }
-                }
-                .pickerStyle(.inline)
-
-                if selection != nil {
-                    Button("Auswahl entfernen", systemImage: "xmark") {
-                        selection = nil
-                    }
-                }
-            } label: {
-                OptionLabel(
-                    title: selection?.name ?? placeholder,
-                    isPlaceholder: selection == nil,
-                    showsChevron: true
-                )
+        if isEditing || selection != nil {
+            // The same label in both states, so it glides instead of being swapped for a copy.
+            OptionLabel(
+                title: selection?.name ?? placeholder,
+                isPlaceholder: selection == nil,
+                showsChevron: isEditing
+            )
+            .accessibilityHidden(isEditing)
+            .overlay {
+                if isEditing { menu }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(placeholder)
-            .accessibilityValue(selection?.name ?? "Nicht ausgewählt")
             .transition(.opacity)
-        } else if let selection {
-            OptionLabel(title: selection.name, isPlaceholder: false, showsChevron: false)
-                .transition(.opacity)
         }
+    }
+
+    private var menu: some View {
+        Menu {
+            Picker(placeholder, selection: $selection) {
+                ForEach(options) { option in
+                    Label(option.name, systemImage: option.symbol)
+                        .tag(Optional(option))
+                }
+            }
+            .pickerStyle(.inline)
+
+            if selection != nil {
+                Button("Auswahl entfernen", systemImage: "xmark") {
+                    selection = nil
+                }
+            }
+        } label: {
+            Color.clear.contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(placeholder)
+        .accessibilityValue(selection?.name ?? "Nicht ausgewählt")
     }
 }
 
@@ -64,13 +70,13 @@ private struct OptionLabel: View {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .transition(.opacity)
             }
         }
         .font(.subheadline)
         .foregroundStyle(isPlaceholder ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
         // Generous hit area for finger and Pencil without adding visual weight.
         .frame(minHeight: 36)
-        .contentShape(.rect)
     }
 }
 

@@ -32,12 +32,18 @@ struct PlanModeButton: View {
             HStack(spacing: 8) {
                 Image(systemName: isPlanning ? "checkmark" : "pencil")
                     .contentTransition(.symbolEffect(.replace))
-                Text(isPlanning ? "Finish planning" : "Edit plan")
-                    .contentTransition(.interpolate)
-                    .fixedSize()
+                    .foregroundStyle(isPlanning ? Color.white : Color.primary)
+                // One title leaves before the other arrives, so they never overlap.
+                ZStack(alignment: .leading) {
+                    if isPlanning {
+                        Text("Finish planning").foregroundStyle(.white).transition(.titleSwap)
+                    } else {
+                        Text("Edit plan").foregroundStyle(.primary).transition(.titleSwap)
+                    }
+                }
+                .fixedSize()
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(isPlanning ? Color.white : Color.primary)
             .padding(.horizontal, 20)
             .frame(height: 48)
             .contentShape(.capsule)
@@ -48,6 +54,15 @@ struct PlanModeButton: View {
             in: .capsule
         )
         .accessibilityIdentifier("plan-mode")
+    }
+}
+
+private extension AnyTransition {
+    static var titleSwap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
+            removal: .opacity.animation(.easeOut(duration: 0.12))
+        )
     }
 }
 

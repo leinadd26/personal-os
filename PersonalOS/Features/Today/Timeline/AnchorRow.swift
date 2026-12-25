@@ -55,7 +55,8 @@ struct AnchorRow: View {
                 .submitLabel(.done)
                 .focused($isFocused)
                 .onSubmit(commit)
-                .onAppear { isFocused = true }
+                // Not in onAppear: the field has to be in the list before it can take the keyboard.
+                .task { isFocused = true }
         } else if isEditing {
             Button {
                 draft = anchor.name

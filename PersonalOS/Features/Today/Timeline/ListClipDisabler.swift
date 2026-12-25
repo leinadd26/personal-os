@@ -11,9 +11,13 @@ import UIKit
 /// future system arranges its views differently, rows are merely cut off again.
 struct ListClipDisabler: UIViewRepresentable {
     let dragState: TimelineDragState
+    let allowsSwipes: Bool
 
     func makeUIView(context: Context) -> Marker { Marker(dragState: dragState) }
-    func updateUIView(_ marker: Marker, context: Context) { marker.disableClipping() }
+    func updateUIView(_ marker: Marker, context: Context) {
+        marker.allowsSwipes = allowsSwipes
+        marker.disableClipping()
+    }
 
     final class Marker: UIView {
         private let dragState: TimelineDragState
@@ -22,6 +26,21 @@ struct ListClipDisabler: UIViewRepresentable {
         private var isRowMasked = false
         private var displayLink: CADisplayLink?
         private var restingFrames = 0
+
+        /// Finishing the plan removes the swipe actions, but the system leaves an open row open.
+        var allowsSwipes = true {
+            didSet {
+                guard oldValue, !allowsSwipes, isSwipedOpen else { return }
+                DispatchQueue.main.async { [weak self] in self?.closeSwipe() }
+            }
+        }
+
+        private func closeSwipe() {
+            guard let list = list as? UICollectionView else { return }
+            // Entering edit mode is the public way to close it; leaving again keeps everything else as is.
+            list.isEditing = true
+            list.isEditing = false
+        }
 
         init(dragState: TimelineDragState) {
             self.dragState = dragState

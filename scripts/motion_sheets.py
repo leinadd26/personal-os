@@ -24,8 +24,9 @@ def main(source: Path, target: Path, lag: float = 0) -> None:
     times = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time", "-of", "csv=p=0", video],
         capture_output=True, text=True, check=True).stdout.split()
+    # Frames are stored in portrait; some videos carry a wrong rotation tag on top.
     reader = subprocess.Popen(
-        ["ffmpeg", "-v", "quiet", "-i", video, "-vf", f"transpose=2,scale={WIDTH}:{HEIGHT}",
+        ["ffmpeg", "-v", "quiet", "-noautorotate", "-i", video, "-vf", f"transpose=2,scale={WIDTH}:{HEIGHT}",
          "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     kept = {name: [] for name, _, _ in steps}
     previous = None

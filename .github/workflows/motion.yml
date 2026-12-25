@@ -42,6 +42,7 @@ jobs:
           TOURS: ${{ inputs.tours }}
         run: |
           failed=0
+          mkdir -p attachments
           for tour in $TOURS; do
             out="motion/$tour"
             mkdir -p "$out"

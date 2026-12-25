@@ -36,7 +36,7 @@ struct TodayView: View {
 
             if store.isPlanning && !isCompact {
                 palette(.vertical)
-                    // Swiped blocks pass beneath the glass.
+                    // Only a full swipe reaches the palette; it passes beneath the glass.
                     .zIndex(1)
                     .transition(.paletteExit(.trailing))
             }

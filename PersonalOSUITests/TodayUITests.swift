@@ -55,6 +55,8 @@ final class TodayUITests: XCTestCase {
         let duplicate = app.buttons["Duplizieren"].firstMatch
         XCTAssertTrue(duplicate.waitForExistence(timeout: 3))
         capture(app, "interaction-swipe-duplicate")
+        let palette = app.descendants(matching: .any)["palette-productive"].firstMatch
+        XCTAssertLessThan(blocks(app).firstMatch.frame.maxX, palette.frame.minX)
         duplicate.tap()
         capture(app, "interaction-after-duplicate")
         XCTAssertEqual(app.state, .runningForeground)

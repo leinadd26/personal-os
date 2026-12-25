@@ -14,7 +14,8 @@ enum Metrics {
     static let anchorNodeSize: CGFloat = 36
 
     static let timelineMaxWidth: CGFloat = 820
-    static let paletteGap: CGFloat = 32
+    /// Wide enough for a block swiped open to the right (about 90 pt) to stay clear of the palette.
+    static let paletteGap: CGFloat = 108
     static let paletteWidth: CGFloat = 112
     /// How far a swiped block may leave the timeline and still be covered by the header.
     static let swipeOverflow: CGFloat = 1000

@@ -10,6 +10,8 @@
 
 **Native `List`.** Swipe, Full-Swipe, Umordnen und Einfügelücke stammen vom System, ohne eigene Schwellenwerte.
 
+**Abstand zur Palette.** Die Palette steht 108 pt rechts der Timeline, damit ein zum Duplizieren geöffneter Block sie nicht berührt.
+
 **Navigation als `TabView`.** iPadOS zeichnet daraus die schwebende Glaspille, das iPhone eine Tab-Leiste. Weitere Seiten sind später weitere Tabs.
 
 **Eine Seite, zwei Zustände.** Timeline, Blöcke und Button bleiben beim Wechsel dieselben Views. Eine einzige Spring bewegt Breite, Position, Palette und Button.

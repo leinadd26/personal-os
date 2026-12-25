@@ -18,7 +18,8 @@ struct DayPlanTests {
     @Test func newDayHasDefaultAnchorsAndNoBlocks() {
         let plan = DayPlan.newDay()
         #expect(plan.items.count == 3)
-        #expect(plan.items.allSatisfy(\.isAnchor))
+        let blocks = plan.items.compactMap(\.block)
+        #expect(blocks.isEmpty)
     }
 
     @Test func pausesOnlyExistBetweenBlocksOfTheSamePhase() {

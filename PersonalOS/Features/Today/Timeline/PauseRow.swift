@@ -6,7 +6,7 @@ struct PauseRow: View {
     let isEditing: Bool
     /// Changes whenever a drag tried to squeeze this pause away.
     let resistance: Int
-    let onChange: (Int) -> Void
+    let onChange: @MainActor (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,7 +18,7 @@ struct PauseRow: View {
         }
         .padding(.horizontal, Metrics.threadColumnWidth / 2)
         .frame(height: Metrics.pauseHeight)
-        .keyframeAnimator(initialValue: 1.0, trigger: resistance) { content, squeeze in
+        .keyframeAnimator(initialValue: 1.0, trigger: resistance) { [reduceMotion] content, squeeze in
             content.scaleEffect(x: 1, y: reduceMotion ? 1 : squeeze)
         } keyframes: { _ in
             // Compressed for a moment, then it springs back open.
@@ -39,7 +39,7 @@ struct PauseRow: View {
     private var timeLabel: some View {
         if isEditing {
             Menu {
-                Picker("Pausendauer", selection: Binding(get: { minutes }, set: onChange)) {
+                Picker("Pausendauer", selection: Binding(get: { minutes }, set: { onChange($0) })) {
                     ForEach(PauseLength.options, id: \.self) { option in
                         Text("\(option) Minuten").tag(option)
                     }

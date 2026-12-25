@@ -55,12 +55,16 @@ struct ListClipDisabler: UIViewRepresentable {
             }
         }
 
-        private func widen(_ mask: UIView, for row: UIView) {
+        /// The system keeps resetting the mask's frame, for example when its spring takes over
+        /// after letting go. A wide, opaque subview extends the visible area regardless of that.
+        private func widen(_ mask: UIView) {
+            mask.clipsToBounds = false
+            guard !mask.subviews.contains(where: { $0 is MaskExtension }) else { return }
             let overflow = Metrics.swipeOverflow
-            guard mask.frame.width < row.bounds.width + overflow else { return }
-            UIView.performWithoutAnimation {
-                mask.frame = mask.frame.insetBy(dx: -overflow, dy: 0)
-            }
+            let extensionView = MaskExtension(frame: mask.bounds.insetBy(dx: -overflow, dy: 0))
+            extensionView.backgroundColor = .black
+            extensionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            mask.addSubview(extensionView)
         }
 
         func disableClipping() {
@@ -71,11 +75,13 @@ struct ListClipDisabler: UIViewRepresentable {
                 // Beyond the list, only wrappers of the same width belong to it.
                 if let list, view.bounds.width > list.bounds.width + 1 { break }
                 view.clipsToBounds = false
-                if list == nil, let mask = view.mask { widen(mask, for: view) }
+                if list == nil, let mask = view.mask { widen(mask) }
                 list = list ?? view as? UIScrollView
                 current = view.superview
             }
             if let list { observePans(of: list) }
         }
     }
+
+    private final class MaskExtension: UIView {}
 }

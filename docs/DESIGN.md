@@ -10,6 +10,8 @@
 
 **Native `List`.** Swipe, Full-Swipe, Umordnen und Einfügelücke stammen vom System, ohne eigene Schwellenwerte.
 
+**Pausen beim Ziehen.** Während ein Block umsortiert wird, sind die Pausen ausgeblendet: Sie gehören zur alten Reihenfolge und stünden sonst allein. Nach dem Ablegen blenden sie an der neuen Stelle wieder ein.
+
 **Abstand zur Palette.** Die Palette steht 108 pt rechts der Timeline, damit ein zum Duplizieren geöffneter Block sie nicht berührt.
 
 **Navigation als `TabView`.** iPadOS zeichnet daraus die schwebende Glaspille, das iPhone eine Tab-Leiste. Weitere Seiten sind später weitere Tabs.

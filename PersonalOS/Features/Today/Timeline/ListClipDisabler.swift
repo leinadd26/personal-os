@@ -76,7 +76,8 @@ struct ListClipDisabler: UIViewRepresentable {
         @objc private func follow() {
             disableClipping()
             let isReordering = (list as? UICollectionView)?.hasActiveDrag ?? false
-            dragState.report(isReordering)
+            // The lifted copy of a row is outside the list and knows nothing about the drag.
+            if list != nil { dragState.report(isReordering) }
             let isActive = isReordering || isRowMasked || isSwipedOpen
             restingFrames = isActive ? 0 : restingFrames + 1
             if restingFrames > 60 { stopFollowing() }

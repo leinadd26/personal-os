@@ -71,7 +71,8 @@ struct TodayView: View {
     private var headerCover: some View {
         Color.pageBackground
             .padding(.horizontal, -Metrics.swipeOverflow)
-            .padding(.top, -20)
+            // Up past the status bar: a fast scroll carries rows beyond the header.
+            .padding(.top, -200)
             .padding(.bottom, -headerGap)
     }
 

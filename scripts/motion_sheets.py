@@ -1,6 +1,7 @@
 """Turns a recording of motion.yml into one contact sheet per step.
 
-Usage: python -I motion_sheets.py <folder with video.mp4, start.txt, steps.txt> <output folder>
+Usage: python -I motion_sheets.py <folder with video.mp4, start.txt, steps.txt> <output folder> [lag]
+The simulator's video can run behind the clock: lag is by how many seconds.
 Only frames that differ visibly from the previous one are kept, so sheets show the motion itself.
 Needs ffmpeg, numpy and Pillow.
 """
@@ -15,9 +16,9 @@ WIDTH, HEIGHT = 726, 500
 COLUMNS, ROWS = 3, 5
 
 
-def main(source: Path, target: Path) -> None:
+def main(source: Path, target: Path, lag: float = 0) -> None:
     video = str(source / "video.mp4")
-    offset = float((source / "start.txt").read_text())
+    offset = float((source / "start.txt").read_text()) - lag
     steps = [line.split() for line in (source / "steps.txt").read_text().splitlines()]
     steps = [(name, float(a) - offset, float(b) - offset) for name, a, b in steps]
     times = subprocess.run(
@@ -58,4 +59,4 @@ def main(source: Path, target: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]) if len(sys.argv) > 3 else 0)

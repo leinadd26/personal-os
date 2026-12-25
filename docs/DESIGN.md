@@ -2,7 +2,7 @@
 
 ## Entscheidungen
 
-**Glas nur für Bedienung.** Navigation, Palette, Finish-Button und Undo sind Liquid Glass. Die Blöcke sind Inhalt und bleiben matte, leicht getönte Flächen. So bleibt klar, was Werkzeug und was Plan ist.
+**Glas nur für Bedienung.** Navigation, Palette, Finish-Button und Undo sind Liquid Glass. Die Blöcke sind Inhalt und bleiben matte, neutrale Flächen; ihre Art zeigt das farbige Symbol. So bleibt klar, was Werkzeug und was Plan ist.
 
 **Der Faden.** Eine feine vertikale Linie verbindet Anker und Blöcke; ihre Symbole liegen alle auf dieser Achse. In einer Pause ist der Faden unterbrochen.
 

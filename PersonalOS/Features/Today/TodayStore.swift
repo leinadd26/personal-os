@@ -95,9 +95,10 @@ final class TodayStore {
         plan.update(block)
     }
 
+    /// Also accepted right after planning ended: finishing the plan is what completes a name still being typed.
     func rename(_ anchor: Anchor, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isPlanning, !name.isEmpty, name != anchor.name else { return }
+        guard !name.isEmpty, name != anchor.name else { return }
         var renamed = anchor
         renamed.name = name
         plan.update(renamed)

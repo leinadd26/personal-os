@@ -103,6 +103,18 @@ struct DayPlanTests {
         #expect(store.rows.count == 3)
     }
 
+    @Test func aNameStillBeingTypedSurvivesFinishing() {
+        let store = TodayStore()
+        guard case .anchor(let anchor)? = store.plan.items.first else {
+            Issue.record("A new day starts with an anchor")
+            return
+        }
+        store.toggleMode()
+        store.rename(anchor, to: "Frühstück spät")
+        guard case .anchor(let renamed)? = store.plan.items.first else { return }
+        #expect(renamed.name == "Frühstück spät")
+    }
+
     @Test func aNewDayStartsFresh() {
         let store = TodayStore(plan: .sample(), mode: .overview)
         store.startNewDayIfNeeded(now: .now.addingTimeInterval(2 * 86_400))

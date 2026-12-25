@@ -23,7 +23,8 @@ struct TodayView: View {
         .frame(maxWidth: contentWidth)
         .padding(.horizontal, Metrics.pagePadding(isCompact: isCompact))
         .padding(.top, isCompact ? 8 : 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The keyboard may cover the palette, but must not push the header out of the page.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background { Color.pageBackground.ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.startNewDayIfNeeded() }

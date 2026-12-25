@@ -29,14 +29,19 @@ extension XCTestCase {
     }
 
     /// The visible order from top to bottom: "A" for anchors, minutes for productive blocks, "S" for sport.
+    /// Read from one snapshot: separate queries can mix up rows that have just moved.
     @MainActor
-    func order(_ app: XCUIApplication) -> [String] {
-        let items = blocks(app).allElementsBoundByIndex + elements(app, "anchor").allElementsBoundByIndex
-        return items.sorted { $0.frame.minY < $1.frame.minY }.map { item in
-            if item.identifier == "anchor" { return "A" }
-            let duration = item.buttons["Dauer"].firstMatch
-            guard duration.exists, let value = duration.value as? String else { return "S" }
-            return value.replacingOccurrences(of: " Minuten", with: "")
+    func order(_ app: XCUIApplication) throws -> [String] {
+        func all(_ element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+            [element] + element.children.flatMap { all($0) }
         }
+        return all(try app.snapshot())
+            .filter { $0.identifier == "block" || $0.identifier == "anchor" }
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map { item in
+                if item.identifier == "anchor" { return "A" }
+                let duration = all(item).first { $0.label == "Dauer" }?.value as? String
+                return duration?.replacingOccurrences(of: " Minuten", with: "") ?? "S"
+            }
     }
 }

@@ -123,7 +123,7 @@ final class TodayUITests: XCTestCase {
     }
 
     @MainActor
-    func testReorderingChangesTheOrder() {
+    func testReorderingChangesTheOrder() throws {
         // Starts as anchor, 90, 45, anchor, sport, 60.
         let moves: [(String, String, Int, CGFloat, [String])] = [
             ("across an anchor", "block", 0, 210, ["A", "45", "A", "90", "S", "60"]),
@@ -134,10 +134,10 @@ final class TodayUITests: XCTestCase {
         ]
         for (name, identifier, index, dy, expected) in moves {
             let app = launch("filled")
-            XCTAssertEqual(Array(order(app).prefix(6)), ["A", "90", "45", "A", "S", "60"])
+            XCTAssertEqual(Array(try order(app).prefix(6)), ["A", "90", "45", "A", "S", "60"])
             reorder(elements(app, identifier).element(boundBy: index), dy: dy)
             Thread.sleep(forTimeInterval: 1)
-            XCTAssertEqual(Array(order(app).prefix(6)), expected, name)
+            XCTAssertEqual(Array(try order(app).prefix(6)), expected, name)
         }
     }
 

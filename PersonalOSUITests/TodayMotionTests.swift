@@ -82,7 +82,7 @@ final class TodayMotionTests: XCTestCase {
 
     @MainActor
     func testMenusAndRenaming() {
-        let app = launch("filled")
+        var app = launch("filled")
         step("duration-menu") { tap(app.buttons["Dauer"].firstMatch) }
         step("duration-choose") { choose(app, "25 Minuten") }
         step("activity-menu") { tap(app.buttons["Aktivität"].firstMatch) }
@@ -94,6 +94,8 @@ final class TodayMotionTests: XCTestCase {
         step("rename-start") { tapName(app, "Mittagessen") }
         step("rename-type") { app.typeText(" mit Freunden") }
         step("rename-done") { app.typeText("\n") }
+        // A new start, because the keyboard may have scrolled the first row away.
+        app = launch("filled")
         step("rename-then-finish") {
             tapName(app, "Frühstück")
             app.typeText(" spät")

@@ -4,15 +4,15 @@ import Testing
 
 @MainActor
 struct DayPlanTests {
-    private func pauses(_ store: TodayStore) -> [UUID] {
+    private func pauses(_ store: DayStore) -> [UUID] {
         store.rows.compactMap { row -> UUID? in
             guard case .pause(let id, _) = row else { return nil }
             return id
         }
     }
 
-    private func makeStore(_ items: [PlanItem]) -> TodayStore {
-        TodayStore(plan: DayPlan(items: items))
+    private func makeStore(_ items: [PlanItem]) -> DayStore {
+        DayStore(plan: DayPlan(items: items))
     }
 
     @Test func newDayHasDefaultAnchorsAndNoBlocks() {
@@ -35,7 +35,7 @@ struct DayPlanTests {
     }
 
     @Test func droppingAroundASlotLandsInThatPhase() {
-        let store = TodayStore()
+        let store = DayStore()
         // Rows: Frühstück, slot, Mittagessen, slot, Abendessen, slot
         store.insert([.sport], atRow: 4)
         #expect(store.plan.items[2].block?.kind == .sport)
@@ -86,7 +86,7 @@ struct DayPlanTests {
     }
 
     @Test func undoRestoresPosition() {
-        let store = TodayStore(plan: .sample())
+        let store = DayStore(plan: .sample())
         let before = store.plan
         store.remove(before.items[2].id)
         #expect(store.plan != before)
@@ -96,7 +96,7 @@ struct DayPlanTests {
     }
 
     @Test func overviewIsReadOnlyAndHidesSlots() {
-        let store = TodayStore()
+        let store = DayStore()
         store.toggleMode()
         store.append(.productive)
         #expect(store.plan.items.count == 3)
@@ -104,7 +104,7 @@ struct DayPlanTests {
     }
 
     @Test func aNameStillBeingTypedSurvivesFinishing() {
-        let store = TodayStore()
+        let store = DayStore()
         guard case .anchor(let anchor)? = store.plan.items.first else {
             Issue.record("A new day starts with an anchor")
             return
@@ -116,8 +116,12 @@ struct DayPlanTests {
     }
 
     @Test func aNewDayStartsFresh() {
-        let store = TodayStore(plan: .sample(), mode: .overview)
-        store.startNewDayIfNeeded(now: .now.addingTimeInterval(2 * 86_400))
+        var now = Date.now
+        let sample = DayEntry(status: .planned, plan: .sample())
+        let planner = PlannerStore(samples: [sample], now: { now })
+        now = now.addingTimeInterval(2 * 86_400)
+        planner.refreshToday()
+        let store = planner.store(for: planner.today)
         #expect(store.isPlanning)
         #expect(store.plan.items.count == 3)
     }

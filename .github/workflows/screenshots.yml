@@ -40,10 +40,20 @@ jobs:
               -only-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
               -only-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly
               -only-testing:PersonalOSUITests/TodayUITests/testScrolledBlocksStayBehindHeader
+          - name: planner-calendar
+            tests: >-
+              -only-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsLight
+              -only-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsDark
+          - name: planner
+            tests: >-
+              -only-testing:PersonalOSUITests/PlannerUITests
+              -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsLight
+              -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsDark
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
               -skip-testing:PersonalOSUITests/TodayMotionTests
+              -skip-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -skip-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
               -skip-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly

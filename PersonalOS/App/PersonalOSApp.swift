@@ -2,11 +2,11 @@ import SwiftUI
 
 @main
 struct PersonalOSApp: App {
-    @State private var store = LaunchScenario.makeStore()
+    @State private var planner = LaunchScenario.makePlanner()
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: store)
+            RootView(planner: planner)
                 .preferredColorScheme(LaunchScenario.forcedColorScheme)
         }
     }

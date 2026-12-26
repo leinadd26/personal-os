@@ -2,10 +2,21 @@ import SwiftUI
 
 /// The sequential day. Built on `List` so that swiping, reordering and dropping are the system's own.
 struct DayTimelineView: View {
-    let store: TodayStore
+    let store: DayStore
     @State private var dragState = TimelineDragState()
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+                // The name being typed stays above the keyboard, even in the last row.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    guard let renaming = store.renaming else { return }
+                    withAnimation { proxy.scrollTo(renaming.anchorID.uuidString) }
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
                 rows
@@ -24,7 +35,7 @@ struct DayTimelineView: View {
     private var rows: some View {
         ForEach(store.rows) { row in
             content(for: row)
-                // TodayView covers what would otherwise scroll into the header.
+                // DayView covers what would otherwise scroll into the header.
                 .background { ListClipDisabler(dragState: dragState, allowsSwipes: store.isPlanning) }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
@@ -49,9 +60,16 @@ struct DayTimelineView: View {
     private func content(for row: TimelineRow) -> some View {
         switch row {
         case .anchor(let anchor, let isFirst, let isLast):
-            AnchorRow(anchor: anchor, isFirst: isFirst, isLast: isLast, isEditing: store.isPlanning) { name in
-                store.rename(anchor, to: name)
-            }
+            AnchorRow(
+                anchor: anchor,
+                isFirst: isFirst,
+                isLast: isLast,
+                isEditing: store.isPlanning,
+                draft: draft(for: anchor),
+                onStartRenaming: { store.startRenaming(anchor) },
+                onCommit: { store.commitRenaming(of: anchor.id) },
+                onChooseSymbol: { store.setSymbol($0, for: anchor.id) }
+            )
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if store.isPlanning { deleteButton(for: anchor.id) }
             }
@@ -93,13 +111,18 @@ struct DayTimelineView: View {
         .tint(.blue)
     }
 
+    private func draft(for anchor: Anchor) -> Binding<String>? {
+        guard let renaming = store.renaming, renaming.anchorID == anchor.id else { return nil }
+        return Binding(get: { store.renaming?.text ?? renaming.text }, set: { store.typeName($0) })
+    }
+
     private func binding(for block: ActivityBlock) -> Binding<ActivityBlock> {
         Binding(get: { block }, set: { store.update($0) })
     }
 }
 
 #Preview("Timeline – gefüllt") {
-    DayTimelineView(store: TodayStore(plan: .sample()))
+    DayTimelineView(store: DayStore(plan: .sample()))
         .padding(40)
         .background(Color.pageBackground)
 }

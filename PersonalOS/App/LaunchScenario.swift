@@ -1,20 +1,24 @@
 import SwiftUI
 
 /// Start states for UI tests and screenshots, e.g. `-scenario overview`.
-/// Release builds always start with a new day.
+/// Release builds always start with what is stored on the device.
 enum LaunchScenario: String {
     case empty
     case filled
     case overview
+    /// Days with very different contents, for the calendar.
+    case month
+    /// Saves for real, but apart from the device's own plans. `-resetPlans YES` starts from scratch.
+    case stored
 
     @MainActor
-    static func makeStore() -> TodayStore {
+    static func makePlanner() -> PlannerStore {
         #if DEBUG
-        let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap { LaunchScenario(rawValue: $0) }
-        return (scenario ?? .empty).store
-        #else
-        return TodayStore()
+        if let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap({ LaunchScenario(rawValue: $0) }) {
+            return scenario.planner
+        }
         #endif
+        return PlannerStore(archive: .device)
     }
 
     /// `-appearance light|dark` forces an appearance in debug builds; otherwise the system decides.
@@ -39,13 +43,73 @@ enum LaunchScenario: String {
         return 5
         #endif
     }
+}
 
+#if DEBUG
+extension LaunchScenario {
     @MainActor
-    var store: TodayStore {
+    var planner: PlannerStore {
+        let clock = Self.clock
+        let today = CalendarDay(clock())
         switch self {
-        case .empty: TodayStore()
-        case .filled: TodayStore(plan: .sample())
-        case .overview: TodayStore(plan: .sample(), mode: .overview)
+        case .empty:
+            return PlannerStore(now: clock)
+        case .filled:
+            return PlannerStore(samples: [DayEntry(status: .draft, plan: .sample(day: today))], now: clock)
+        case .overview:
+            return PlannerStore(samples: [DayEntry(status: .planned, plan: .sample(day: today))], now: clock)
+        case .month:
+            return PlannerStore(samples: Self.sampleMonth(around: today), now: clock)
+        case .stored:
+            let folder = URL.applicationSupportDirectory.appending(path: "TestPlans")
+            if UserDefaults.standard.bool(forKey: "resetPlans") {
+                try? FileManager.default.removeItem(at: folder)
+            }
+            return PlannerStore(archive: PlanArchive(folder: folder), now: clock)
         }
     }
+
+    /// `-now 2026-12-31T23:59:30` starts the app's clock at that local time.
+    private static var clock: () -> Date {
+        let style = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().time(includingFractionalSeconds: false)
+        guard let text = UserDefaults.standard.string(forKey: "now"), let start = try? style.parse(text) else {
+            return { .now }
+        }
+        let offset = start.timeIntervalSinceNow
+        return { Date(timeIntervalSinceNow: offset) }
+    }
+
+    private static func sampleMonth(around today: CalendarDay) -> [DayEntry] {
+        let work = SampleCatalog.productiveActivities
+        let sport = SampleCatalog.sportActivities
+        let long = Activity(id: "long", name: "Vorbereitung der Abschlusspräsentation", symbol: "doc.text")
+
+        func entry(_ offset: Int, _ status: PlanStatus, _ blocks: [(BlockKind, Activity?, Int)]) -> DayEntry {
+            let anchors = Anchor.newDayDefaults().map(PlanItem.anchor)
+            let items = blocks.flatMap { kind, activity, count in
+                (0..<count).map { _ in PlanItem.block(ActivityBlock(kind: kind, activity: activity)) }
+            }
+            return DayEntry(status: status, plan: DayPlan(
+                day: today.adding(days: offset),
+                items: [anchors[0]] + items + anchors.dropFirst()
+            ))
+        }
+
+        return [
+            entry(-9, .planned, [(.productive, work[1], 2), (.sport, sport[3], 1)]),
+            entry(-2, .draft, [(.productive, work[2], 1)]),
+            entry(0, .planned, [(.productive, work[0], 2), (.sport, sport[0], 1)]),
+            // 8 blocks: the only sport comes last.
+            entry(1, .draft, [(.productive, work[0], 3), (.productive, work[1], 2), (.productive, work[2], 2), (.sport, sport[1], 1)]),
+            entry(3, .planned, []),
+            // 12 blocks, one long name.
+            entry(6, .planned, [(.productive, long, 5), (.productive, nil, 3), (.sport, nil, 2), (.productive, work[3], 2)]),
+            // 20 blocks.
+            entry(8, .draft, [
+                (.productive, work[0], 7), (.productive, work[1], 5), (.productive, work[2], 4),
+                (.productive, work[3], 2), (.sport, sport[2], 1), (.sport, sport[0], 1),
+            ]),
+        ]
+    }
 }
+#endif

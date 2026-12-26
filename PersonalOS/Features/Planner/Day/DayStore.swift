@@ -5,11 +5,12 @@ enum PlanMode: Hashable, Sendable {
     case overview
 }
 
-/// Holds today's plan and every interaction the Today page offers.
-/// Local only: sync will later attach here without touching the views.
+/// Holds the plan of one single day and every interaction the day page offers.
+/// Each day has its own store. So whatever is still open when the date changes (a name being
+/// typed, an undo, a menu) can only ever reach the day it was started on.
 @MainActor
 @Observable
-final class TodayStore {
+final class DayStore {
     struct Removal: Identifiable {
         let id = UUID()
         let item: PlanItem
@@ -17,34 +18,52 @@ final class TodayStore {
         let index: Int
     }
 
+    /// A name being typed. Kept here, so that it is saved with its own day whatever happens on screen.
+    struct Renaming {
+        let anchorID: UUID
+        var text: String
+    }
+
     private(set) var plan: DayPlan
     private(set) var mode: PlanMode
     /// The most recent deletion, while it can still be undone.
     private(set) var lastRemoval: Removal?
+    private(set) var renaming: Renaming?
     /// Counts up whenever someone tries to squeeze a pause away. Keyed by the block before the pause.
     private(set) var pauseResistance: [UUID: Int] = [:]
+
+    /// Past days can only be looked at.
+    var isReadOnly = false
+    /// Called after every change to the plan or its status.
+    @ObservationIgnored var onChange: ((DayStore) -> Void)?
 
     init(plan: DayPlan = .newDay(), mode: PlanMode = .planning) {
         self.plan = plan
         self.mode = mode
     }
 
-    var isPlanning: Bool { mode == .planning }
+    var day: CalendarDay { plan.day }
+    var status: PlanStatus { mode == .planning ? .draft : .planned }
+    var isPlanning: Bool { mode == .planning && !isReadOnly }
     var rows: [TimelineRow] { plan.rows(showsSlots: isPlanning) }
 
     // MARK: Mode
 
     func toggleMode() {
+        guard !isReadOnly else { return }
+        commitRenaming()
         mode = isPlanning ? .overview : .planning
         lastRemoval = nil
+        onChange?(self)
     }
 
-    func startNewDayIfNeeded(now: Date = .now, calendar: Calendar = .current) {
-        guard !calendar.isDate(plan.date, inSameDayAs: now) else { return }
-        plan = .newDay(now)
-        mode = .planning
+    /// Replaces the whole day with a copy of the template.
+    func apply(_ template: DayTemplate) {
+        guard isPlanning else { return }
+        plan = DayPlan(day: day, items: template.makeItems())
         lastRemoval = nil
         pauseResistance = [:]
+        onChange?(self)
     }
 
     // MARK: Editing
@@ -57,6 +76,7 @@ final class TodayStore {
             plan.insert(tool.makeItem(), at: index)
             index += 1
         }
+        onChange?(self)
     }
 
     func append(_ tool: PaletteTool) {
@@ -81,11 +101,13 @@ final class TodayStore {
             return
         }
         plan.reorder(to: newOrder)
+        onChange?(self)
     }
 
     func update(_ block: ActivityBlock) {
         guard isPlanning else { return }
         plan.update(block)
+        onChange?(self)
     }
 
     func setPause(after blockID: UUID, minutes: Int) {
@@ -93,20 +115,51 @@ final class TodayStore {
               var block = plan.items[index].block else { return }
         block.pauseAfterMinutes = minutes
         plan.update(block)
+        onChange?(self)
     }
 
-    /// Also accepted right after planning ended: finishing the plan is what completes a name still being typed.
+    func startRenaming(_ anchor: Anchor) {
+        guard isPlanning else { return }
+        commitRenaming()
+        renaming = Renaming(anchorID: anchor.id, text: anchor.name)
+    }
+
+    func typeName(_ text: String) {
+        renaming?.text = text
+    }
+
+    /// With an ID, only if that very anchor is still being renamed.
+    func commitRenaming(of anchorID: UUID? = nil) {
+        guard let renaming, anchorID == nil || renaming.anchorID == anchorID else { return }
+        self.renaming = nil
+        guard let anchor = self.anchor(renaming.anchorID) else { return }
+        rename(anchor, to: renaming.text)
+    }
+
+    /// Also accepted after planning ended or the day has passed: that is what completes a name still being typed.
     func rename(_ anchor: Anchor, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != anchor.name else { return }
-        var renamed = anchor
-        renamed.name = name
-        plan.update(renamed)
+        guard !name.isEmpty, var current = self.anchor(anchor.id), name != current.name else { return }
+        current.name = name
+        plan.update(current)
+        onChange?(self)
+    }
+
+    func setSymbol(_ symbol: String, for anchorID: UUID) {
+        guard isPlanning, var anchor = self.anchor(anchorID), anchor.symbol != symbol else { return }
+        anchor.symbol = symbol
+        plan.update(anchor)
+        onChange?(self)
+    }
+
+    private func anchor(_ id: UUID) -> Anchor? {
+        plan.index(of: id).flatMap { plan.items[$0].anchor }
     }
 
     func duplicate(_ block: ActivityBlock) {
         guard isPlanning, let index = plan.index(of: block.id) else { return }
         plan.insert(.block(block.duplicated()), at: index + 1)
+        onChange?(self)
     }
 
     func remove(_ id: UUID) {
@@ -114,16 +167,19 @@ final class TodayStore {
         let previousID = index > 0 ? plan.items[index - 1].id : nil
         guard let item = plan.remove(id) else { return }
         lastRemoval = Removal(item: item, previousID: previousID, index: index)
+        onChange?(self)
     }
 
     func undoRemoval() {
         guard isPlanning, let removal = lastRemoval else { return }
         plan.insert(removal.item, after: removal.previousID, fallbackIndex: removal.index)
         lastRemoval = nil
+        onChange?(self)
     }
 
-    func dismissUndo(_ id: Removal.ID) {
-        guard lastRemoval?.id == id else { return }
+    /// Without an ID, whatever can be undone is given up, for example when leaving the day.
+    func dismissUndo(_ id: Removal.ID? = nil) {
+        guard id == nil || lastRemoval?.id == id else { return }
         lastRemoval = nil
     }
 }

@@ -1,34 +1,66 @@
 import SwiftUI
 
-/// The Today page: one page, two states. The same views stay on screen in both,
+/// The plan of one day, the same page for every date: one page, two states. The same views stay on screen in both,
 /// so a single spring can carry the whole change.
-struct TodayView: View {
-    let store: TodayStore
+struct DayView: View {
+    let store: DayStore
+    var isUnsaved = false
+    /// The way back to the calendar, if the day was opened there.
+    var onBack: (() -> Void)?
 
+    @State private var templateToConfirm: DayTemplate?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.scenePhase) private var scenePhase
 
     private var isCompact: Bool { horizontalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: headerGap) {
-            TodayHeader(date: store.plan.date, isPlanning: store.isPlanning) {
-                withAnimation(.planTransition) { store.toggleMode() }
-            }
+            DayHeader(
+                store: store,
+                isUnsaved: isUnsaved,
+                isCompact: isCompact,
+                onBack: onBack,
+                onChooseTemplate: choose
+            )
             .background { headerCover }
             .zIndex(1)
 
-            workspace
+            if store.isReadOnly && store.status == .draft && store.plan.isUntouched {
+                ContentUnavailableView("Kein Plan", systemImage: "calendar", description: Text("Für diesen Tag wurde nichts geplant."))
+                    .accessibilityIdentifier("no-plan")
+            } else {
+                workspace
+            }
         }
         .frame(maxWidth: contentWidth)
         .padding(.horizontal, Metrics.pagePadding(isCompact: isCompact))
-        .padding(.top, isCompact ? 8 : 20)
+        .padding(.top, 8)
         // The keyboard may cover the palette, but must not push the header out of the page.
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .background { Color.pageBackground.ignoresSafeArea() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { store.startNewDayIfNeeded() }
+        .alert(
+            templateToConfirm.map { "„\($0.name)“ übernehmen?" } ?? "",
+            isPresented: Binding(get: { templateToConfirm != nil }, set: { if !$0 { templateToConfirm = nil } }),
+            presenting: templateToConfirm
+        ) { template in
+            Button("Plan ersetzen", role: .destructive) { apply(template) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { template in
+            Text("Der bisherige Plan für \(store.day.fullTitle) wird durch die Vorlage „\(template.name)“ ersetzt. Das lässt sich nicht rückgängig machen. Andere Tage bleiben unverändert.")
         }
+    }
+
+    /// Only an untouched day is filled right away.
+    private func choose(_ template: DayTemplate) {
+        store.commitRenaming()
+        if store.plan.isUntouched {
+            apply(template)
+        } else {
+            templateToConfirm = template
+        }
+    }
+
+    private func apply(_ template: DayTemplate) {
+        withAnimation(.planEdit) { store.apply(template) }
     }
 
     private var workspace: some View {
@@ -119,7 +151,7 @@ struct TodayView: View {
     /// Header and workspace share this width, so both glide to the centre together.
     private var contentWidth: CGFloat {
         guard store.isPlanning, !isCompact else { return Metrics.timelineMaxWidth }
-        return Metrics.timelineMaxWidth + Metrics.paletteGap + Metrics.paletteWidth
+        return Metrics.pageMaxWidth
     }
 }
 

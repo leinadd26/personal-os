@@ -2,13 +2,39 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
-    func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light") -> XCUIApplication {
+    func launch(_ scenario: String, orientation: UIDeviceOrientation = .landscapeLeft, appearance: String = "light", extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
-        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-undoSeconds", "12"]
+        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-undoSeconds", "12"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["plan-mode"].waitForExistence(timeout: 20))
         return app
+    }
+
+    @MainActor
+    func capture(_ app: XCUIApplication, _ name: String) {
+        // The full screen, because app screenshots are cropped in landscape on iPad.
+        // collect_screenshots.py turns landscape images upright.
+        // Let springs and glass settle.
+        Thread.sleep(forTimeInterval: 1)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        guard element.waitForExistence(timeout: 5) else {
+            return XCTFail("Missing: \(element)", file: file, line: line)
+        }
+        element.tap()
+    }
+
+    /// The system reports the whole row as the button, but only the name itself reacts.
+    @MainActor
+    func tapName(_ app: XCUIApplication, _ name: String) {
+        app.buttons[name].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
     }
 
     @MainActor

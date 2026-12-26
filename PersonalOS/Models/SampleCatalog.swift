@@ -33,13 +33,13 @@ enum SampleCatalog {
 
 extension DayPlan {
     /// A realistic day used by previews, UI tests and screenshots.
-    static func sample(date: Date = .now) -> DayPlan {
+    static func sample(day: CalendarDay = CalendarDay(.now)) -> DayPlan {
         let anchors = Anchor.newDayDefaults()
         let activity = SampleCatalog.productiveActivities
         let sport = SampleCatalog.sportActivities
         let workspace = SampleCatalog.workspaces
 
-        return DayPlan(date: date, items: [
+        return DayPlan(day: day, items: [
             .anchor(anchors[0]),
             .block(ActivityBlock(kind: .productive, activity: activity[0], workspace: workspace[0], durationMinutes: 90)),
             .block(ActivityBlock(kind: .productive, activity: activity[1], workspace: workspace[1], durationMinutes: 45)),

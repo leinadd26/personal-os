@@ -14,6 +14,16 @@ struct Anchor: Identifiable, Codable, Hashable, Sendable {
         self.symbol = symbol
     }
 
+    /// The motifs to choose from.
+    static let symbols = [
+        AnchorSymbol(id: "cup.and.saucer", name: "Tasse"),
+        AnchorSymbol(id: "fork.knife", name: "Besteck"),
+        AnchorSymbol(id: "sun.max", name: "Sonne"),
+        AnchorSymbol(id: "moon", name: "Mond"),
+        AnchorSymbol(id: "house", name: "Haus"),
+        AnchorSymbol(id: defaultSymbol, name: "Flagge"),
+    ]
+
     static func newDayDefaults() -> [Anchor] {
         [
             Anchor(name: "Frühstück", symbol: "cup.and.saucer"),
@@ -21,4 +31,10 @@ struct Anchor: Identifiable, Codable, Hashable, Sendable {
             Anchor(name: "Abendessen", symbol: "moon"),
         ]
     }
+}
+
+struct AnchorSymbol: Identifiable, Hashable, Sendable {
+    /// Name of the SF Symbol.
+    let id: String
+    let name: String
 }

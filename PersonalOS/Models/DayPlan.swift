@@ -16,9 +16,11 @@ enum PlanItem: Identifiable, Codable, Hashable, Sendable {
         if case .block(let block) = self { block } else { nil }
     }
 
-    var isAnchor: Bool {
-        if case .anchor = self { true } else { false }
+    var anchor: Anchor? {
+        if case .anchor(let anchor) = self { anchor } else { nil }
     }
+
+    var isAnchor: Bool { anchor != nil }
 }
 
 /// What the timeline displays: the plan's items plus derived pauses and drop slots.
@@ -49,17 +51,27 @@ enum TimelineRow: Identifiable, Hashable, Sendable {
 
 /// The ordered plan of a single day. A pure value type, free of UI concerns.
 struct DayPlan: Codable, Hashable, Sendable {
-    var date: Date
+    let day: CalendarDay
     private(set) var items: [PlanItem]
 
-    init(date: Date = .now, items: [PlanItem]) {
-        self.date = date
+    init(day: CalendarDay = CalendarDay(.now), items: [PlanItem]) {
+        self.day = day
         self.items = items
     }
 
     /// A new day starts with the default anchors and no activity blocks.
-    static func newDay(_ date: Date = .now) -> DayPlan {
-        DayPlan(date: date, items: Anchor.newDayDefaults().map(PlanItem.anchor))
+    static func newDay(_ day: CalendarDay = CalendarDay(.now)) -> DayPlan {
+        DayPlan(day: day, items: Anchor.newDayDefaults().map(PlanItem.anchor))
+    }
+
+    /// Still exactly what a new day starts with. A changed name or symbol already counts as the user's own.
+    var isUntouched: Bool {
+        let defaults = Anchor.newDayDefaults()
+        guard items.count == defaults.count else { return false }
+        return zip(items, defaults).allSatisfy { item, original in
+            guard case .anchor(let anchor) = item else { return false }
+            return anchor.name == original.name && anchor.symbol == original.symbol
+        }
     }
 
     // MARK: Derived rows

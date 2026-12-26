@@ -74,7 +74,7 @@ private struct OptionLabel: View {
             }
         }
         .font(.subheadline)
-        .foregroundStyle(isPlaceholder ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+        .foregroundStyle(isPlaceholder ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.chosenValue))
         // Generous hit area for finger and Pencil without adding visual weight.
         .frame(minHeight: 36)
     }

@@ -10,7 +10,7 @@ struct DurationControl: View {
         Text("\(minutes) min")
             .font(.subheadline)
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.chosenValue)
             .frame(minWidth: 44, minHeight: 36, alignment: .trailing)
             .accessibilityHidden(isEditing)
             .overlay {

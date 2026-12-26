@@ -103,13 +103,25 @@ final class TodayMotionTests: XCTestCase {
         }
     }
 
-    // MARK: Steps
-
-    /// The system reports the whole row as the button, but only the name itself reacts.
     @MainActor
-    private func tapName(_ app: XCUIApplication, _ name: String) {
-        app.buttons[name].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+    func testPlanner() {
+        let app = launch("month", extra: ["-now", "2026-12-16T10:00:00"])
+        step("open-tomorrow") { tap(app.buttons["destination-tomorrow"]) }
+        step("open-calendar") { tap(app.buttons["destination-calendar"]) }
+        step("next-month") { tap(app.buttons["month-next"]) }
+        step("previous-month") { tap(app.buttons["month-previous"]) }
+        step("open-full-day") { tap(app.buttons["day-2026-12-24"]) }
+        step("symbol-open") { tap(app.buttons["anchor-symbol"].firstMatch) }
+        step("symbol-choose") { tap(app.buttons["symbol-house"]) }
+        step("template-menu") { tap(app.buttons["templates"]) }
+        step("template-question") { tap(app.buttons["Lerntag"].firstMatch) }
+        step("template-replace") { tap(app.buttons["Plan ersetzen"].firstMatch) }
+        step("finish-future-day") { tap(app.buttons["plan-mode"]) }
+        step("back-to-calendar") { tap(app.buttons["back-to-calendar"]) }
+        step("open-today") { tap(app.buttons["destination-today"]) }
     }
+
+    // MARK: Steps
 
     @MainActor
     private func step(_ name: String, settle: TimeInterval = 1.6, _ action: () -> Void) {
@@ -123,12 +135,6 @@ final class TodayMotionTests: XCTestCase {
     }
 
     // MARK: Gestures
-
-    @MainActor
-    private func tap(_ element: XCUIElement) {
-        guard element.waitForExistence(timeout: 3) else { return XCTFail("Missing: \(element)") }
-        element.tap()
-    }
 
     @MainActor
     private func choose(_ app: XCUIApplication, _ label: String) {

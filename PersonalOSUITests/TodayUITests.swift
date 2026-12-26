@@ -111,18 +111,6 @@ final class TodayUITests: XCTestCase {
     }
 
     @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        // The full screen, because app screenshots are cropped in landscape on iPad.
-        // collect_screenshots.py turns landscape images upright.
-        // Let springs and glass settle.
-        Thread.sleep(forTimeInterval: 1)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    @MainActor
     func testReorderingChangesTheOrder() throws {
         // Starts as anchor, 90, 45, anchor, sport, 60.
         let moves: [(String, String, Int, CGFloat, [String])] = [

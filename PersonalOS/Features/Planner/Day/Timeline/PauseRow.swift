@@ -44,7 +44,7 @@ struct PauseRow: View {
         Text("\(minutes) min")
             .font(.caption)
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.chosenValue)
             .fixedSize()
             .accessibilityHidden(isEditing)
             .accessibilityLabel("Pause, \(minutes) Minuten")

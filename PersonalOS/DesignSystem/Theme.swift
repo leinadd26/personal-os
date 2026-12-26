@@ -14,6 +14,8 @@ enum Metrics {
     static let anchorNodeSize: CGFloat = 36
 
     static let timelineMaxWidth: CGFloat = 820
+    /// Timeline, gap and palette. The planner's navigation and the calendar share this width.
+    static let pageMaxWidth = timelineMaxWidth + paletteGap + paletteWidth
     /// Wide enough for a block swiped open to the right (about 90 pt) to stay clear of the palette.
     static let paletteGap: CGFloat = 108
     static let paletteWidth: CGFloat = 112
@@ -33,6 +35,11 @@ extension Animation {
 extension Color {
     static let pageBackground = Color(uiColor: .systemGroupedBackground)
     static let blockBackground = Color(uiColor: .secondarySystemGroupedBackground)
+    /// Values the user has chosen: activity, workspace, minutes. On dark surfaces nearly as bright
+    /// as titles, because the system's secondary grey is hard to read there at this size.
+    static let chosenValue = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .label.withAlphaComponent(0.86) : .secondaryLabel
+    })
 }
 
 // MARK: - Identity of blocks and tools

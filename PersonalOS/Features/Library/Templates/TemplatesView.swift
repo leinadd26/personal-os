@@ -78,7 +78,7 @@ struct TemplatesView: View {
                     footer: { addButton }
                 )
                 .frame(width: Metrics.sidebarWidth(isUpright: isUpright))
-                .transition(.offset(x: -60).combined(with: .opacity))
+                .transition(.sidebar)
             }
             Spacer(minLength: 0)
         }
@@ -138,5 +138,15 @@ struct TemplatesView: View {
                 withAnimation(.planTransition) { library.discardDraft() }
             }
         }
+    }
+}
+
+private extension AnyTransition {
+    /// Gone before the timeline arrives, and back only after it has made room.
+    static var sidebar: AnyTransition {
+        .offset(x: -60).combined(with: .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.2)),
+            removal: .opacity.animation(.easeOut(duration: 0.12))
+        ))
     }
 }

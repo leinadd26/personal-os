@@ -8,6 +8,7 @@ struct ActivitiesView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    private let cardMargin: CGFloat = 20
     private var isCompact: Bool { horizontalSizeClass == .compact }
 
     var body: some View {
@@ -50,9 +51,11 @@ struct ActivitiesView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
-            // The columns stand in line with the navigation.
-            .contentMargins(.horizontal, 0, for: .scrollContent)
+            .contentMargins(.horizontal, cardMargin, for: .scrollContent)
             .contentMargins(.top, 0, for: .scrollContent)
+            // The columns stand in line with the navigation. Without any margin, the system
+            // would draw the cards with square corners.
+            .padding(.horizontal, -cardMargin)
             .accessibilityIdentifier("activities-\(kind.rawValue)")
         }
     }

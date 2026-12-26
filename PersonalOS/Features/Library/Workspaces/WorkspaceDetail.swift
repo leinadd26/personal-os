@@ -34,7 +34,7 @@ struct WorkspaceDetail<Actions: View>: View {
         .padding(.horizontal, -glowRoom)
     }
 
-    private let glowRoom: CGFloat = 24
+    private let glowRoom: CGFloat = 44
 
     private var summary: String {
         let monitors = setup.monitors.count, windows = setup.windowCount
@@ -146,7 +146,7 @@ private struct MonitorView: View {
             .background {
                 screen
                     .fill(glow)
-                    .blur(radius: 18)
+                    .blur(radius: 14)
                     .opacity(0.45)
                     .padding(-3)
             }

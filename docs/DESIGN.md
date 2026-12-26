@@ -18,7 +18,7 @@
 
 **Heute, Morgen, Kalender als leise Textziele.** Sie stehen oben links im Planer, nur die Auswahl hat eine Fläche. Eine Leiste neben der Timeline schied aus: Auf 11 Zoll bliebe dafür nur Platz, wenn die Timeline schmaler würde oder nach links gewischte Blöcke darüberführen. Die Ziele behalten auf jeder Seite denselben Ort.
 
-**Abstand unter den Zielen.** Der Tag beginnt deutlich unter der Navigation, im Hochformat mit mehr Luft als im Querformat. Datum, Titel und Buttons bleiben immer in einer Flucht mit ihr; nach „Finish planning“ rückt nur die Timeline in die Mitte.
+**Abstand unter den Zielen.** Der Tag beginnt deutlich unter der Navigation, im Hochformat mit mehr Luft als im Querformat. Titel und Buttons bleiben immer in einer Flucht mit ihr; nach „Finish planning“ rückt nur die Timeline in die Mitte.
 
 **Ein Store pro Tag.** `DayStore` gehört zu genau einem Datum, `PlannerStore` entscheidet nur, welcher Tag zu sehen ist. Undo, offene Namen, Menüs und Rückfragen können deshalb keinen anderen Tag treffen, auch nicht um Mitternacht.
 
@@ -36,6 +36,14 @@
 
 **Sprache.** Oberfläche deutsch; „Finish planning“ und „Edit plan“ wörtlich aus der Vorgabe.
 
+**Eine Planseite für Tage und Vorlagen.** `PlanPage` zeigt Timeline, Palette und Undo, `DayStore` enthält die Logik. Eine Vorlage ist derselbe Plan ohne Datum: angesehen im Zustand Overview, bearbeitet im Zustand Planning. Beim Bearbeiten verschwindet nur die Liste links; beide Navigationsebenen gehören nicht zur Seite und bewegen sich deshalb nie.
+
+**Verknüpft über IDs.** Blöcke merken sich die ID einer Aktivität oder eines Workspace und zeigen deren heutigen Namen. Archivieren ändert keine Zuweisung, Archiviertes fehlt nur in der Auswahl. Tage und Vorlagen teilen nie Einträge, beim Übernehmen wird alles kopiert.
+
+**Ein Entwurf pro Bibliothek.** Änderungen an einer Vorlage liegen bis zum Speichern getrennt daneben, auch auf dem Gerät. Sie überstehen deshalb Tabwechsel und Neustart. Wird dieselbe Vorlage aus dem Planer ersetzt, nennt die Rückfrage den offenen Entwurf.
+
+**Namen sind je Liste eindeutig**, auch gegenüber dem Archiv. So gibt es beim Reaktivieren und in Rückfragen keine Verwechslung.
+
 ## Einschränkungen
 
 - **Eingriff in die Systemliste.** Beim Wischen maskiert iOS die Zeile auf ihre ursprüngliche Breite und schneidet sie dadurch ab. `ListClipDisabler` erweitert diese Maske über öffentliche UIKit-API um eine breite Unteransicht. Nur den Rahmen zu vergrößern reicht nicht, weil iOS ihn beim Loslassen zurücksetzt. Entfernen darf man sie nicht, sonst stürzt die Swipe-Aktion ab. Nach größeren iOS-Updates die Swipe-Screenshots prüfen.
@@ -46,6 +54,8 @@
 - **Seitenwechsel während des Tippens.** Erst schließt die Tastatur, 150 ms später wechselt die Seite (`afterTyping`). Verschwindet das Textfeld, während das System seinen Fokus noch umstellt, beendet UIKit die App.
 - **Speicherung nur auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, sind die Pläne weg. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
 - **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
-- **Vorlagen sind feste Beispiele.** Verwalten und bearbeiten folgt mit der Bibliothek.
+- **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
+- **Workspaces sind Beispiele.** Fenster und Startinhalte lassen sich auf dem iPad nur ansehen. Der PC-Status ist ohne Verbindung immer unbekannt; Online und Offline gibt es nur in Previews und Debug-Builds (`-computerStatus online`).
+- **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
 - **iPhone** ist lauffähig vorbereitet (Palette unten), aber noch nicht gestaltet.
 - **Aktive und abgeschlossene Blöcke** gibt es noch nicht, daher ist beim erneuten Bearbeiten alles änderbar.

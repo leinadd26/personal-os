@@ -85,19 +85,12 @@ final class TodayMotionTests: XCTestCase {
     func testHeader() {
         let slow = ["-animationSpeed", "0.2"]
         let mode = { (app: XCUIApplication) in app.buttons["plan-mode"] }
-        let closeMenu = { (app: XCUIApplication) in
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.97)).tap()
-        }
         var app = launch("filled", appearance: "dark")
         step("ten-changes") { for _ in 1...10 { tap(mode(app)) } }
         step("two-quick-taps") { mode(app).tap(withNumberOfTaps: 2, numberOfTouches: 1) }
         step("three-quick-taps") { mode(app).tap(withNumberOfTaps: 3, numberOfTouches: 1) }
         step("four-quick-taps") { mode(app).tap(withNumberOfTaps: 4, numberOfTouches: 1) }
         step("five-quick-taps") { mode(app).tap(withNumberOfTaps: 5, numberOfTouches: 1) }
-        step("templates-opened-and-closed") { tap(app.buttons["templates"]); closeMenu(app) }
-        step("finish-after-menu") { tap(mode(app)) }
-        step("more-opened-and-closed") { tap(app.buttons["more"]); closeMenu(app) }
-        step("edit-after-menu") { tap(mode(app)) }
 
         app = launch("filled", appearance: "dark", extra: slow)
         step("finish-slowly", settle: 5) { tap(mode(app)) }
@@ -120,6 +113,26 @@ final class TodayMotionTests: XCTestCase {
         tap(app.buttons["day-2026-12-24"])
         step("finish-long-day") { tap(mode(app)) }
         step("edit-long-day") { tap(mode(app)) }
+    }
+
+    /// The menu beside the main button opens and closes like the system's own in the library.
+    @MainActor
+    func testHeaderMenu() {
+        func openAndClose(_ app: XCUIApplication, _ menu: String) {
+            tap(app.buttons[menu])
+            Thread.sleep(forTimeInterval: 1)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.97)).tap()
+        }
+        for look in ["dark", "light"] {
+            let app = launch("filled", appearance: look)
+            step("templates-\(look)") { openAndClose(app, "templates") }
+            step("finish-after-menu-\(look)") { tap(app.buttons["plan-mode"]) }
+            step("more-\(look)") { openAndClose(app, "more") }
+            step("edit-after-menu-\(look)") { tap(app.buttons["plan-mode"]) }
+            tap(app.buttons["Bibliothek"].firstMatch)
+            tap(app.buttons["section-templates"])
+            step("system-menu-\(look)") { openAndClose(app, "more") }
+        }
     }
 
     @MainActor

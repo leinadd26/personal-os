@@ -40,7 +40,7 @@ struct MorphingLabel<First: View, Second: View>: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width.wrappedValue = $0 }
             .scaleEffect(scale(width.wrappedValue))
             // Softens the moment of the change.
-            .blur(radius: 4 * max(0, 1 - abs(progress - 0.5) / 0.3))
+            .blur(radius: 1.5 * max(0, 1 - abs(progress - 0.5) / 0.3))
             .opacity(isShown ? 1 : 0)
             .accessibilityHidden(!isShown)
     }

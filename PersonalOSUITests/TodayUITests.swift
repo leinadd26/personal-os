@@ -113,10 +113,10 @@ final class TodayUITests: XCTestCase {
         }
         func checkMenu(_ app: XCUIApplication, isPlanning: Bool) {
             tap(app.buttons[isPlanning ? "templates" : "more"])
-            XCTAssertTrue(app.buttons["Als Vorlage speichern …"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["Als Vorlage speichern"].waitForExistence(timeout: 3))
             XCTAssertEqual(app.buttons["Lerntag"].exists, isPlanning)
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.97)).tap()
-            XCTAssertTrue(app.buttons["Als Vorlage speichern …"].waitForNonExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["Als Vorlage speichern"].waitForNonExistence(timeout: 3))
         }
 
         let app = launch("filled")

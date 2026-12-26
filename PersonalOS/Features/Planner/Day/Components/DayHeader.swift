@@ -125,7 +125,7 @@ struct DayHeader: View {
     }
 
     private var saveButton: some View {
-        Button("Als Vorlage speichern …", systemImage: "square.and.arrow.down", action: onSaveAsTemplate)
+        Button("Als Vorlage speichern", systemImage: "square.and.arrow.down", action: onSaveAsTemplate)
     }
 
     /// Past days show how far planning came, never whether anything was done.

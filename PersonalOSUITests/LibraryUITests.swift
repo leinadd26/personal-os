@@ -261,7 +261,7 @@ final class LibraryUITests: XCTestCase {
         let plan = try order(app)
         let save = {
             self.tap(app.buttons["templates"])
-            self.tap(app.buttons["Als Vorlage speichern …"].firstMatch)
+            self.tap(app.buttons["Als Vorlage speichern"].firstMatch)
         }
         save()
         XCTAssertTrue(app.textFields["template-name"].waitForExistence(timeout: 5))
@@ -298,7 +298,7 @@ final class LibraryUITests: XCTestCase {
         tap(app.buttons["Planer"].firstMatch)
         tap(app.buttons["plan-mode"])
         tap(app.buttons["more"])
-        tap(app.buttons["Als Vorlage speichern …"].firstMatch)
+        tap(app.buttons["Als Vorlage speichern"].firstMatch)
         tap(app.buttons["update-Projekttag"])
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.alerts.firstMatch.label.contains("Projekttag"))

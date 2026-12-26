@@ -121,6 +121,11 @@ final class TodayMotionTests: XCTestCase {
         step("open-today") { tap(app.buttons["destination-today"]) }
     }
 
+    @MainActor
+    func testDropsBetweenRows() {
+        step("drops-between-rows") { XCTAssertEqual(lostDrops(), [], "Lost at these offsets") }
+    }
+
     // MARK: Steps
 
     @MainActor

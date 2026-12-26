@@ -121,7 +121,8 @@ struct PlanModeButton: View {
             }
             .font(.body.weight(.semibold))
             .padding(.horizontal, 20)
-            .frame(height: 48)
+            // As high as the system's large buttons beside it.
+            .frame(height: 50)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

@@ -129,21 +129,9 @@ final class TodayUITests: XCTestCase {
         }
     }
 
-    /// Every drop arrives, also when it ends right between two rows.
     @MainActor
     func testNoDropIsLost() {
-        var lost: [String] = []
-        for dy in [0.9, 1.0, 1.05, 1.1, 1.15, 1.25, 1.4, 1.6] {
-            let app = launch("filled", orientation: .portrait)
-            let before = blocks(app).count
-            let tool = elements(app, "palette-sport").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            // The second block is followed by an anchor.
-            let target = blocks(app).element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
-            tool.press(forDuration: 1.5, thenDragTo: target, withVelocity: 400, thenHoldForDuration: 1.5)
-            Thread.sleep(forTimeInterval: 1.5)
-            if blocks(app).count != before + 1 { lost.append("\(dy)") }
-        }
-        XCTAssertEqual(lost, [], "Lost at these offsets")
+        XCTAssertEqual(lostDrops(), [], "Lost at these offsets")
     }
 
     @MainActor

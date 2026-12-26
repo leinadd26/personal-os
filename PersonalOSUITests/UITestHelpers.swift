@@ -54,6 +54,22 @@ extension XCTestCase {
         start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: 200, thenHoldForDuration: 1.5)
     }
 
+    /// Drops a tool at several places on and between two rows; every one of them has to arrive.
+    /// Returns the offsets at which nothing was inserted.
+    @MainActor
+    func lostDrops() -> [Double] {
+        [0.9, 1.0, 1.05, 1.1, 1.15, 1.25, 1.4, 1.6].filter { dy in
+            let app = launch("filled", orientation: .portrait)
+            let before = blocks(app).count
+            let tool = elements(app, "palette-sport").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            // The second block is followed by an anchor.
+            let target = blocks(app).element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
+            tool.press(forDuration: 1.5, thenDragTo: target, withVelocity: 400, thenHoldForDuration: 1.5)
+            Thread.sleep(forTimeInterval: 1.5)
+            return blocks(app).count != before + 1
+        }
+    }
+
     /// The visible order from top to bottom: "A" for anchors, minutes for productive blocks, "S" for sport.
     /// Read from one snapshot: separate queries can mix up rows that have just moved.
     @MainActor

@@ -94,6 +94,8 @@ final class PlannerStore {
         today = current
         commitOpenInput()
         for (day, store) in stores { store.isReadOnly = day < current }
+        // Unless someone is in the calendar, it opens with the present month.
+        if month == CalendarMonth(previous), destination != .calendar { month = CalendarMonth(current) }
 
         // "Heute" moves on with the date. "Morgen" keeps its date, which is now called "Heute".
         // Explicitly chosen dates and the calendar stay as they are.

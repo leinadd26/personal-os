@@ -50,17 +50,18 @@ struct AnchorRow: View {
             }
             .buttonStyle(.plain)
             .allowsHitTesting(isEditing)
-            .accessibilityHidden(!isEditing)
             .accessibilityLabel("Symbol")
             .accessibilityValue(Anchor.symbols.first { $0.id == anchor.symbol }?.name ?? "")
             .accessibilityIdentifier("anchor-symbol")
-            .popover(isPresented: $isChoosingSymbol) {
+            // Above the row, so that the anchor's name stays readable.
+            .popover(isPresented: $isChoosingSymbol, arrowEdge: .bottom) {
                 AnchorSymbolPicker(selection: anchor.symbol) { symbol in
                     isChoosingSymbol = false
                     onChooseSymbol(symbol)
                 }
                 .presentationCompactAdaptation(.popover)
             }
+            .accessibilityHidden(!isEditing)
         }
         .frame(width: Metrics.threadColumnWidth)
     }

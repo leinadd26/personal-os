@@ -138,6 +138,7 @@ struct PlannerDateTests {
         #expect(planner.today == day("2027-01-01"))
         #expect(planner.page == .day(day("2027-01-01")))
         #expect(planner.destination == .today)
+        #expect(planner.month == CalendarMonth(year: 2027, month: 1))
         let store = planner.store(for: planner.today)
         #expect(store.mode == .overview)
         #expect(store.plan.items.count == 4)

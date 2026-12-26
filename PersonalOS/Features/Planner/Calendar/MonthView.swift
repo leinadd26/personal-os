@@ -109,7 +109,7 @@ struct MonthDayCell: View {
 
     var body: some View {
         GeometryReader { area in
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 0) {
                     number
                     Spacer(minLength: 0)
@@ -123,7 +123,8 @@ struct MonthDayCell: View {
                     MonthDaySummary(summary: DaySummary(entry.plan), showsNames: area.size.width >= 84)
                 }
             }
-            .padding(8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
         }
         .opacity(isPast ? 0.6 : 1)
@@ -187,7 +188,7 @@ private struct MonthDaySummary: View {
     private func groups(_ limit: Int) -> some View {
         let shown = summary.top(limit)
         let remaining = summary.remaining(besides: shown)
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 1) {
             ForEach(shown) { group in
                 HStack(spacing: 4) {
                     Image(systemName: group.activity?.symbol ?? group.kind.symbol)

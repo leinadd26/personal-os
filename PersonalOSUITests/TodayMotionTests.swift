@@ -80,6 +80,48 @@ final class TodayMotionTests: XCTestCase {
         step("drop-dark") { drop(app, "sport", on: blocks(app).firstMatch, dy: 1.1) }
     }
 
+    /// The buttons at the top right, in both directions, slowed down, interrupted and after a menu.
+    @MainActor
+    func testHeader() {
+        let slow = ["-animationSpeed", "0.2"]
+        let mode = { (app: XCUIApplication) in app.buttons["plan-mode"] }
+        let closeMenu = { (app: XCUIApplication) in
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.97)).tap()
+        }
+        var app = launch("filled", appearance: "dark")
+        step("ten-changes") { for _ in 1...10 { tap(mode(app)) } }
+        step("two-quick-taps") { mode(app).tap(withNumberOfTaps: 2, numberOfTouches: 1) }
+        step("three-quick-taps") { mode(app).tap(withNumberOfTaps: 3, numberOfTouches: 1) }
+        step("four-quick-taps") { mode(app).tap(withNumberOfTaps: 4, numberOfTouches: 1) }
+        step("five-quick-taps") { mode(app).tap(withNumberOfTaps: 5, numberOfTouches: 1) }
+        step("templates-opened-and-closed") { tap(app.buttons["templates"]); closeMenu(app) }
+        step("finish-after-menu") { tap(mode(app)) }
+        step("more-opened-and-closed") { tap(app.buttons["more"]); closeMenu(app) }
+        step("edit-after-menu") { tap(mode(app)) }
+
+        app = launch("filled", appearance: "dark", extra: slow)
+        step("finish-slowly", settle: 5) { tap(mode(app)) }
+        step("edit-slowly", settle: 5) { tap(mode(app)) }
+        step("reversed-slowly", settle: 5) { for _ in 1...5 { mode(app).tap() } }
+        app = launch("filled", extra: slow)
+        step("finish-slowly-light", settle: 5) { tap(mode(app)) }
+        step("edit-slowly-light", settle: 5) { tap(mode(app)) }
+        tap(app.buttons["Bibliothek"].firstMatch)
+        tap(app.buttons["section-templates"])
+        step("edit-template-slowly", settle: 5) { tap(app.buttons["template-mode"]) }
+        step("save-template-slowly", settle: 5) { tap(app.buttons["template-mode"]) }
+        step("template-reversed-slowly", settle: 5) { for _ in 1...4 { app.buttons["template-mode"].tap() } }
+
+        app = launch("month", appearance: "dark", extra: ["-now", "2026-12-16T10:00:00"])
+        tap(app.buttons["destination-tomorrow"])
+        step("finish-tomorrow") { tap(mode(app)) }
+        step("edit-tomorrow") { tap(mode(app)) }
+        tap(app.buttons["destination-calendar"])
+        tap(app.buttons["day-2026-12-24"])
+        step("finish-long-day") { tap(mode(app)) }
+        step("edit-long-day") { tap(mode(app)) }
+    }
+
     @MainActor
     func testMenusAndRenaming() {
         var app = launch("filled")

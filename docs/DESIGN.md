@@ -38,6 +38,8 @@
 
 **Eine Planseite für Tage und Vorlagen.** `PlanPage` zeigt Timeline, Palette und Undo, `DayStore` enthält die Logik. Eine Vorlage ist derselbe Plan ohne Datum: angesehen im Zustand Overview, bearbeitet im Zustand Planning. Beim Bearbeiten verschwindet nur die Liste links; beide Navigationsebenen gehören nicht zur Seite und bewegen sich deshalb nie.
 
+**Ein Wert für die Buttons oben rechts.** Beim Wechsel zwischen Planung und Übersicht folgen Breite, Titel und Symbol beider Buttons demselben laufenden Animationswert (`Morph`). In der Mitte tauschen die Beschriftungen den Platz, deshalb ist immer genau eine zu sehen. „Vorlagen“ und „…“ sind ein einziges Menü, das seine Form ändert. So bleibt nichts stehen, auch wenn der Wechsel mittendrin umkehrt.
+
 **Verknüpft über IDs.** Blöcke merken sich die ID einer Aktivität oder eines Workspace und zeigen deren heutigen Namen. Archivieren ändert keine Zuweisung, Archiviertes fehlt nur in der Auswahl. Tage und Vorlagen teilen nie Einträge, beim Übernehmen wird alles kopiert.
 
 **Ein Entwurf pro Bibliothek.** Änderungen an einer Vorlage liegen bis zum Speichern getrennt daneben, auch auf dem Gerät. Sie überstehen deshalb Tabwechsel und Neustart. Wird dieselbe Vorlage aus dem Planer ersetzt, nennt die Rückfrage den offenen Entwurf.

@@ -72,13 +72,7 @@ struct DayHeader: View {
             if store.isReadOnly {
                 pastStatus
             } else {
-                if store.isPlanning {
-                    templateMenu
-                        .transition(.opacity.combined(with: .scale(0.92)))
-                } else {
-                    moreMenu
-                        .transition(.opacity.combined(with: .scale(0.92)))
-                }
+                secondaryMenu
                 PlanModeButton(isPlanning: store.isPlanning) {
                     withAnimation(.planTransition) { store.toggleMode() }
                 }
@@ -86,33 +80,48 @@ struct DayHeader: View {
         }
     }
 
-    private var templateMenu: some View {
-        Menu {
-            let templates = library.templates()
-            if !templates.isEmpty {
-                Section("Vorlage übernehmen") {
-                    ForEach(templates) { template in
-                        Button(template.name) { onChooseTemplate(template) }
+    /// "Vorlagen" while planning, a quiet "…" afterwards. One menu that changes its shape along with
+    /// the button beside it, so there is never a second one fading out in between.
+    private var secondaryMenu: some View {
+        Morph(progress: store.isPlanning ? 1 : 0) { progress in
+            Menu {
+                if store.isPlanning { templateSection }
+                Section { saveButton }
+            } label: {
+                // Small as a circle: the spring must not swing below its size.
+                MorphingLabel(progress: max(0, progress)) {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 37, height: 37)
+                } second: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "square.on.square")
+                        if horizontalSizeClass != .compact { Text("Vorlagen") }
                     }
+                    .padding(.horizontal, 20)
+                    .frame(height: 50)
                 }
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.primary)
+                .contentShape(.capsule)
             }
-            Section { saveButton }
-        } label: {
-            if horizontalSizeClass == .compact {
-                Label("Vorlagen", systemImage: "square.on.square").labelStyle(.iconOnly)
-            } else {
-                Label("Vorlagen", systemImage: "square.on.square")
-            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
         }
-        .menuStyle(.button)
-        .buttonStyle(.glass)
-        .controlSize(.large)
-        .accessibilityIdentifier("templates")
+        .accessibilityLabel(store.isPlanning ? "Vorlagen" : "Weitere Aktionen")
+        .accessibilityIdentifier(store.isPlanning ? "templates" : "more")
     }
 
-    /// A finished or past day can still become a template.
-    private var moreMenu: some View {
-        MoreMenu { saveButton }
+    @ViewBuilder
+    private var templateSection: some View {
+        let templates = library.templates()
+        if !templates.isEmpty {
+            Section("Vorlage übernehmen") {
+                ForEach(templates) { template in
+                    Button(template.name) { onChooseTemplate(template) }
+                }
+            }
+        }
     }
 
     private var saveButton: some View {
@@ -128,7 +137,8 @@ struct DayHeader: View {
                 .foregroundStyle(.secondary)
                 .frame(height: 48)
                 .accessibilityIdentifier("past-status")
-            moreMenu
+            // A past day can still become a template.
+            MoreMenu { saveButton }
         }
     }
 }
@@ -167,8 +177,8 @@ extension PlanStatus {
     }
 }
 
-/// "Finish planning" turns into "Edit plan". It stays the same button throughout,
-/// so its glass, tint and width morph instead of being swapped.
+/// "Finish planning" turns into "Edit plan". It stays the same button throughout: width, title and
+/// symbol follow one running value, and its right edge stays where it is.
 struct PlanModeButton: View {
     let isPlanning: Bool
     var finishTitle = "Finish planning"
@@ -177,42 +187,34 @@ struct PlanModeButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: isPlanning ? "checkmark" : "pencil")
-                    .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(isPlanning ? Color.white : Color.primary)
-                // One title leaves before the other arrives, so they never overlap.
-                ZStack(alignment: .leading) {
-                    if isPlanning {
-                        Text(finishTitle).foregroundStyle(.white).transition(.titleSwap)
-                    } else {
-                        Text(editTitle).foregroundStyle(.primary).transition(.titleSwap)
-                    }
+        Morph(progress: isPlanning ? 1 : 0) { progress in
+            Button(action: action) {
+                MorphingLabel(progress: progress) {
+                    label(editTitle, symbol: "pencil").foregroundStyle(Color.primary)
+                } second: {
+                    label(finishTitle, symbol: "checkmark").foregroundStyle(Color.white)
                 }
-                .fixedSize()
+                .contentShape(.capsule)
             }
-            .font(.body.weight(.semibold))
-            .padding(.horizontal, 20)
-            // As high as the system's large buttons beside it.
-            .frame(height: 50)
-            .contentShape(.capsule)
+            .buttonStyle(.plain)
+            .glassEffect(
+                .regular.tint(isPlanning ? Color.accentColor : nil).interactive(),
+                in: .capsule
+            )
         }
-        .buttonStyle(.plain)
-        .glassEffect(
-            .regular.tint(isPlanning ? Color.accentColor : nil).interactive(),
-            in: .capsule
-        )
+        .accessibilityLabel(isPlanning ? finishTitle : editTitle)
         .accessibilityIdentifier(identifier)
     }
-}
 
-private extension AnyTransition {
-    static var titleSwap: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
-            removal: .opacity.animation(.easeOut(duration: 0.12))
-        )
+    private func label(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+            Text(title)
+        }
+        .font(.body.weight(.semibold))
+        .padding(.horizontal, 20)
+        // As high as the system's large buttons beside it.
+        .frame(height: 50)
     }
 }
 

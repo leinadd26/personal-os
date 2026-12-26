@@ -53,6 +53,16 @@ enum LaunchScenario: String {
         #endif
     }
 
+    /// `-animationSpeed 0.2` slows down Planning ↔ Overview in debug builds, to review it frame by frame.
+    static var animationSpeed: Double {
+        #if DEBUG
+        let speed = UserDefaults.standard.double(forKey: "animationSpeed")
+        return speed > 0 ? speed : 1
+        #else
+        return 1
+        #endif
+    }
+
     /// How long a deletion can be undone. `-undoSeconds 12` gives slow simulators more time.
     static var undoSeconds: Double {
         #if DEBUG

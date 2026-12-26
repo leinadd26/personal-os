@@ -101,6 +101,45 @@ final class TodayUITests: XCTestCase {
         capture(app, "interaction-after-edit")
     }
 
+    /// However quickly the mode changes: one main action, one matching menu, and both do what they say.
+    @MainActor
+    func testEveryModeHasExactlyOneMatchingMenu() {
+        func check(_ app: XCUIApplication, isPlanning: Bool, _ moment: String) {
+            let shown = app.buttons[isPlanning ? "templates" : "more"]
+            XCTAssertTrue(shown.waitForExistence(timeout: 3), moment)
+            XCTAssertEqual(app.buttons.matching(identifier: "templates").count, isPlanning ? 1 : 0, moment)
+            XCTAssertEqual(app.buttons.matching(identifier: "more").count, isPlanning ? 0 : 1, moment)
+            XCTAssertEqual(app.buttons["plan-mode"].label, isPlanning ? "Finish planning" : "Edit plan", moment)
+        }
+        func checkMenu(_ app: XCUIApplication, isPlanning: Bool) {
+            tap(app.buttons[isPlanning ? "templates" : "more"])
+            XCTAssertTrue(app.buttons["Als Vorlage speichern …"].waitForExistence(timeout: 3))
+            XCTAssertEqual(app.buttons["Lerntag"].exists, isPlanning)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.97)).tap()
+            XCTAssertTrue(app.buttons["Als Vorlage speichern …"].waitForNonExistence(timeout: 3))
+        }
+
+        let app = launch("filled")
+        let mode = app.buttons["plan-mode"]
+        var isPlanning = true
+        let rightEdge = mode.frame.maxX
+        for round in 1...10 {
+            mode.tap()
+            isPlanning.toggle()
+            check(app, isPlanning: isPlanning, "Change \(round)")
+        }
+        for taps in [2, 3, 5, 4, 3] {
+            mode.tap(withNumberOfTaps: taps, numberOfTouches: 1)
+            if !taps.isMultiple(of: 2) { isPlanning.toggle() }
+            Thread.sleep(forTimeInterval: 1)
+            check(app, isPlanning: isPlanning, "\(taps) quick taps")
+            checkMenu(app, isPlanning: isPlanning)
+            let menu = app.buttons[isPlanning ? "templates" : "more"].frame
+            XCTAssertEqual(mode.frame.maxX, rightEdge, accuracy: 1)
+            XCTAssertEqual(mode.frame.minX - menu.maxX, 12, accuracy: 1)
+        }
+    }
+
     // MARK: Helpers
 
     @MainActor

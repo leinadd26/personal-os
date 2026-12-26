@@ -49,7 +49,11 @@ struct TemplatesView: View {
         ) {
             if !isEditing {
                 MoreMenu { actions(template.id) }
-                    .transition(.opacity.combined(with: .scale(0.92)))
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(0.92)),
+                        // Out of the way before the button beside it can come back.
+                        removal: .opacity.animation(.easeOut(duration: 0.1))
+                    ))
             }
             PlanModeButton(isPlanning: isEditing, finishTitle: "Speichern", editTitle: "Vorlage bearbeiten", identifier: "template-mode") {
                 if isEditing {

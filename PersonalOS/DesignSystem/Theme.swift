@@ -34,7 +34,7 @@ extension Animation {
     /// Another section, day or template.
     static let pageChange = Animation.easeInOut(duration: 0.22)
     /// Planning ↔ Overview. One spring drives the whole page.
-    static let planTransition = Animation.spring(duration: 0.65, bounce: 0.16)
+    static let planTransition = Animation.spring(duration: 0.65, bounce: 0.16).speed(LaunchScenario.animationSpeed)
     /// Insert, move, duplicate, delete.
     static let planEdit = Animation.spring(duration: 0.4, bounce: 0.18)
 }

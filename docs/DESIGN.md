@@ -46,6 +46,16 @@
 
 **Namen sind je Liste eindeutig**, auch gegenüber dem Archiv. So gibt es beim Reaktivieren und in Rückfragen keine Verwechslung.
 
+**iPhone: ein Zustand, zwei Ansichten.** `DayRun` beschreibt, wo der Tag steht. Hochformat und Querformat zeigen denselben Stand; Drehen löst nichts aus. Ob iPhone oder iPad entscheidet das Gerät, nicht die Fensterbreite.
+
+**Zeit aus Zeitpunkten.** Gespeichert werden Beginn und bereits erfasste Dauer, nie ein laufender Zähler. Hintergrund, Sperre und Neustart verlieren deshalb nichts.
+
+**Mehrfachtipps zählen als einer.** Der Button des nächsten Schritts liegt an derselben Stelle. Tipps im Abstand unter 0,5 Sekunden gelten als eine Serie und lösen nur einen Schritt aus.
+
+**Mitternacht.** Ein laufender Block und eine laufende Pause bleiben bei ihrem Tag. Wird danach noch daran gearbeitet, wartet auch der nächste Block dieses Tages; „Zum heutigen Tag“ wechselt bewusst. Am nächsten Morgen beginnt das iPhone mit dem neuen Tag. Unerledigtes wandert nie mit.
+
+**Der begonnene Plan gilt.** Mit dem ersten Start wird der Plan mit der Ausführung gespeichert. Spätere Planänderungen verschieben keinen laufenden Tag.
+
 ## Einschränkungen
 
 - **Eingriff in die Systemliste.** Beim Wischen maskiert iOS die Zeile auf ihre ursprüngliche Breite und schneidet sie dadurch ab. `ListClipDisabler` erweitert diese Maske über öffentliche UIKit-API um eine breite Unteransicht. Nur den Rahmen zu vergrößern reicht nicht, weil iOS ihn beim Loslassen zurücksetzt. Entfernen darf man sie nicht, sonst stürzt die Swipe-Aktion ab. Nach größeren iOS-Updates die Swipe-Screenshots prüfen.
@@ -59,5 +69,6 @@
 - **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
 - **Workspaces sind Beispiele.** Fenster und Startinhalte lassen sich auf dem iPad nur ansehen. Der PC-Status ist ohne Verbindung immer unbekannt; Online und Offline gibt es nur in Previews und Debug-Builds (`-computerStatus online`).
 - **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
-- **iPhone** ist lauffähig vorbereitet (Palette unten), aber noch nicht gestaltet.
-- **Aktive und abgeschlossene Blöcke** gibt es noch nicht, daher ist beim erneuten Bearbeiten alles änderbar.
+- **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht mehr, und ohne Abgleich kennt es die Pläne des iPads nicht.
+- **Das iPad** weiß noch nichts von der Ausführung, daher ist beim erneuten Bearbeiten alles änderbar.
+- **Bildschirm wach** bleibt nur im Querformat, während Zeit gemessen wird.

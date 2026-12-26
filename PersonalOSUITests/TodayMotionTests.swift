@@ -140,7 +140,8 @@ final class TodayMotionTests: XCTestCase {
     private func drop(_ app: XCUIApplication, _ tool: String, on target: XCUIElement, dy: CGFloat = 0.5) {
         let source = elements(app, "palette-\(tool)").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
-        source.press(forDuration: 0.8, thenDragTo: end, withVelocity: 500, thenHoldForDuration: 0.8)
+        // Long holds: right after a start, slow simulators need a moment to turn the lift into a drag.
+        source.press(forDuration: 1.5, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
     }
 
     @MainActor

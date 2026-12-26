@@ -150,7 +150,22 @@ struct ListClipDisabler: UIViewRepresentable {
                 current = view.superview
             }
             self.list = list
-            if let list { observeGestures(of: list) }
+            if let list {
+                observeGestures(of: list)
+                hideClosingLine(of: list)
+            }
+        }
+
+        // MARK: Closing line
+
+        /// While the list makes room for a new block, it shows the hairline below its last row,
+        /// even though all separators are hidden. The line is always there, directly in the list.
+        /// The system resets its visibility on every layout, but leaves a mask alone.
+        private func hideClosingLine(of list: UIScrollView) {
+            for view in list.subviews where view.mask == nil && !(view is UICollectionViewCell) {
+                guard view.bounds.height <= 1, view.bounds.width > list.bounds.width / 2 else { continue }
+                view.mask = UIView()
+            }
         }
     }
 

@@ -16,6 +16,20 @@
 
 **Navigation als `TabView`.** iPadOS zeichnet daraus die schwebende Glaspille, das iPhone eine Tab-Leiste. Weitere Seiten sind später weitere Tabs.
 
+**Heute, Morgen, Kalender als leise Textziele.** Sie stehen oben links im Planer, nur die Auswahl hat eine Fläche. Eine Leiste neben der Timeline schied aus: Auf 11 Zoll bliebe dafür nur Platz, wenn die Timeline schmaler würde oder nach links gewischte Blöcke darüberführen. Die Ziele behalten auf jeder Seite denselben Ort.
+
+**Ein Store pro Tag.** `DayStore` gehört zu genau einem Datum, `PlannerStore` entscheidet nur, welcher Tag zu sehen ist. Undo, offene Namen, Menüs und Rückfragen können deshalb keinen anderen Tag treffen, auch nicht um Mitternacht.
+
+**Kalendertage statt Zeitpunkte.** Pläne hängen an einem `CalendarDay` (Jahr, Monat, Tag). Reisen und Zeitumstellung verschieben sie nicht.
+
+**Entwurf erst ab der ersten Änderung.** Ansehen speichert nichts. Ist ein Tag wieder im Ausgangszustand, verschwindet auch sein Entwurf. Fertig geplant ist ein Tag erst durch „Finish planning“; das sagt nichts über die Ausführung.
+
+**Kalenderzellen.** Alle Zellen haben eine feste, gleiche Größe und zeigen, was hineinpasst: drei, zwei oder eine Gruppe, sonst die Blockzahl. Die Anzahl steht vor dem Namen, damit lange Namen sie nicht abschneiden. Haken: geplant. Stift: Entwurf. Gefüllter Kreis: heute.
+
+**Ankersymbol als Popover.** Ein Menü öffnet sich auch beim Halten und würde das Verschieben am Symbol blockieren.
+
+**Gewählte Werte im Dark Mode** sind fast so hell wie Titel, Platzhalter bleiben zurückhaltend (`Color.chosenValue`).
+
 **Eine Seite, zwei Zustände.** Timeline, Blöcke und Button bleiben beim Wechsel dieselben Views. Eine einzige Spring bewegt Breite, Position, Palette und Button. Eine offen gewischte Zeile schließt sich dabei, und ein gerade getippter Name wird übernommen.
 
 **Sprache.** Oberfläche deutsch; „Finish planning“ und „Edit plan“ wörtlich aus der Vorgabe.
@@ -27,6 +41,8 @@
 - **Pausenwiderstand kommt beim Loslassen.** Wird ein Block nur über eine Pause geschoben, bleibt der Plan unverändert und die Pause federt sichtbar zurück. Einen Widerstand während der Bewegung erlaubt das native Umordnen nicht; dafür wäre eine eigene Drag-Engine nötig.
 - **Trennlinie unter der letzten Zeile.** Das System blendet sie beim Ziehen aus der Palette ein, obwohl alle Trennlinien ausgeblendet sind. `ListClipDisabler` macht sie über eine leere Maske unsichtbar. Ordnet ein künftiges iOS die Ansichten anders an, wäre nur die Linie wieder zu sehen.
 - **Undo** gilt für die letzte Löschung und verschwindet nach 5 Sekunden.
-- **Keine Speicherung.** Nach einem Neustart oder Tageswechsel beginnt ein neuer Tag.
+- **Speicherung nur auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, sind die Pläne weg. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
+- **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
+- **Vorlagen sind feste Beispiele.** Verwalten und bearbeiten folgt mit der Bibliothek.
 - **iPhone** ist lauffähig vorbereitet (Palette unten), aber noch nicht gestaltet.
 - **Aktive und abgeschlossene Blöcke** gibt es noch nicht, daher ist beim erneuten Bearbeiten alles änderbar.

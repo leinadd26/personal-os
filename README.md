@@ -1,6 +1,6 @@
 # Personal OS
 
-Native SwiftUI-App für iPad und iPhone. Aktueller Stand: Phase 1, die iPad-Today-Page mit lokalen Beispieldaten.
+Native SwiftUI-App für iPad und iPhone. Aktueller Stand: der iPad-Planer mit Heute, Morgen und Monatskalender. Pläne werden auf dem Gerät gespeichert, Aktivitäten, Workspaces und Vorlagen sind lokale Beispiele.
 
 - Mindestversion: iPadOS / iOS 26.0
 - Build: Xcode 27.2 auf dem GitHub-Runner `xcode-27` (ARM64)
@@ -17,7 +17,7 @@ Für Updates in Sideloadly immer dieselbe Apple-ID und dieselbe Bundle-ID-Einste
 
 ## Screenshots
 
-**Actions → iPad screenshots and tests → Run workflow**. Der Lauf testet die App im iPad-Simulator und liefert Screenshots für leer, gefüllt und Overview, jeweils hell und dunkel, quer und hoch, dazu die Swipe- und Drop-Zustände.
+**Actions → iPad screenshots and tests → Run workflow**. Der Lauf testet die App im iPad-Simulator und liefert Screenshots für leer, gefüllt, Overview und Kalender, jeweils hell und dunkel, quer und hoch, dazu Swipe-, Drop-, Vorlagen- und Symbolzustände.
 
 ## Struktur
 
@@ -25,8 +25,10 @@ Für Updates in Sideloadly immer dieselbe Apple-ID und dieselbe Bundle-ID-Einste
 | --- | --- |
 | `PersonalOS/App` | Einstieg, Navigation, Startzustände für Tests |
 | `PersonalOS/DesignSystem` | Maße, Farben, Animationen, Auswahlmenü |
-| `PersonalOS/Models` | Plan, Blöcke, Anker, Beispieldaten |
-| `PersonalOS/Features/Today` | Today-Page mit Store, Timeline, Blöcken, Palette, Previews |
+| `PersonalOS/Models` | Plan, Blöcke, Anker, Kalendertage, Vorlagen, Speicherung, Beispieldaten |
+| `PersonalOS/Features/Planner` | Navigation und Datumslogik |
+| `PersonalOS/Features/Planner/Day` | Tagesplan mit Store, Timeline, Blöcken, Palette |
+| `PersonalOS/Features/Planner/Calendar` | Monatsansicht |
 | `PersonalOSTests`, `PersonalOSUITests` | Planlogik; Gesten und Screenshots |
 
 Neue Dateien in diesen Ordnern gehören automatisch zum Target. Designentscheidungen und Grenzen: [docs/DESIGN.md](docs/DESIGN.md).

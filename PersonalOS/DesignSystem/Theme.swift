@@ -39,6 +39,17 @@ extension Animation {
     static let planEdit = Animation.spring(duration: 0.4, bounce: 0.18)
 }
 
+extension AnyTransition {
+    /// For texts that replace each other in one place: the old one is gone before the new one
+    /// appears, so the two can never be read on top of each other.
+    static var takingTurns: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.1)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
+    }
+}
+
 extension Color {
     static let pageBackground = Color(uiColor: .systemGroupedBackground)
     static let blockBackground = Color(uiColor: .secondarySystemGroupedBackground)

@@ -163,6 +163,67 @@ final class RunUITests: XCTestCase {
         capture(app, "iphone-history-portrait-dark")
     }
 
+    /// The anchor before the waiting block is on the card, after the start it is in the past.
+    @MainActor
+    func testAnAnchorIsShownOnce() {
+        let app = launchPhone("empty")
+        func check(_ name: String, inTimeline count: Int, line: UInt = #line) {
+            let rows = elements(app, "run-anchor").matching(NSPredicate(format: "label CONTAINS %@", name))
+            XCTAssertEqual(rows.count, count, "\(name) in the timeline", line: line)
+            let texts = app.staticTexts.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            let onCard = texts.filter { $0.identifier != "run-anchor" }
+            XCTAssertEqual(onCard.count, 1 - count, "\(name) on the card", line: line)
+        }
+        tap(app.buttons["try-example"])
+        XCTAssertTrue(app.buttons["run-action"].waitForExistence(timeout: 5))
+        check("Frühstück", inTimeline: 0)
+        app.swipeDown()
+        capture(app, "iphone-first-anchor-portrait-dark")
+        XCTAssertTrue(elements(app, "run-position").firstMatch.exists)
+        XCTAssertFalse(app.buttons["run-return"].exists, "Pulling the page is no reason for a way back")
+        advance(app, "Block starten", then: "Block beenden")
+        check("Frühstück", inTimeline: 1)
+        app.swipeDown()
+        capture(app, "iphone-first-past-portrait-dark")
+        XCTAssertFalse(app.buttons["run-return"].exists, "The card is still in sight")
+
+        advance(app, "Block beenden", then: "Pause beenden")
+        advance(app, "Pause beenden", then: "Block starten")
+        advance(app, "Block starten", then: "Block beenden")
+        advance(app, "Block beenden", then: "Block starten")
+        check("Mittagessen", inTimeline: 0)
+        check("Frühstück", inTimeline: 1)
+        app.swipeDown()
+        capture(app, "iphone-second-anchor-portrait-dark")
+        advance(app, "Block starten", then: "Zeit stoppen")
+        check("Mittagessen", inTimeline: 1)
+    }
+
+    /// Few remaining entries don't spread over the page, also with large text.
+    @MainActor
+    func testTheTimelineStaysCompact() {
+        for (name, textSize) in [("standard", nil), ("large", "UICTContentSizeCategoryAccessibilityL")] as [(String, String?)] {
+            let app = launchPhone("empty", textSize: textSize)
+            tap(app.buttons["try-example"])
+            XCTAssertTrue(app.buttons["run-action"].waitForExistence(timeout: 5))
+            capture(app, "iphone-compact-\(name)-start-portrait-dark")
+            advance(app, "Block starten", then: "Block beenden")
+            let usual = elements(app, "next-pause").firstMatch.frame.height
+            advance(app, "Block beenden", then: "Pause beenden")
+            advance(app, "Pause beenden", then: "Block starten")
+            advance(app, "Block starten", then: "Block beenden")
+            advance(app, "Block beenden", then: "Block starten")
+            advance(app, "Block starten", then: "Zeit stoppen")
+            Thread.sleep(forTimeInterval: 1)
+            let pause = elements(app, "next-pause").firstMatch.frame
+            let block = elements(app, "next-block").firstMatch.frame
+            XCTAssertEqual(pause.height, usual, accuracy: 1, name)
+            XCTAssertLessThan(pause.height, textSize == nil ? 40 : 80, name)
+            XCTAssertLessThan(block.minY - pause.maxY, 4, name)
+            capture(app, "iphone-compact-\(name)-portrait-dark")
+        }
+    }
+
     @MainActor
     func testScreenshotsLight() { screenshots("light") }
 
@@ -214,7 +275,9 @@ final class RunMotionTests: XCTestCase {
         let app = launchPhone("empty")
         let act = { self.tap(app.buttons["run-action"].firstMatch) }
         step("open-example") { tap(app.buttons["try-example"]) }
+        step("pull-down") { pull(app, by: 160) }
         step("start") { act() }
+        step("look-back") { pull(app, by: 90) }
         step("turn-left", settle: 2) { XCUIDevice.shared.orientation = .landscapeLeft }
         step("turn-back", settle: 2) { XCUIDevice.shared.orientation = .portrait }
         step("finish-block") { act() }
@@ -224,6 +287,8 @@ final class RunMotionTests: XCTestCase {
         step("start-sport", settle: 3) { act() }
         step("stop-sport") { act() }
         step("resume-sport", settle: 3) { tap(app.buttons["run-resume"]) }
+        step("quick-stop", settle: 0.1) { act() }
+        step("quick-resume", settle: 0.1) { tap(app.buttons["run-resume"]) }
         step("stop-again") { act() }
         step("turn-stopped", settle: 2) { XCUIDevice.shared.orientation = .landscapeRight }
         step("finish-sport") { act() }
@@ -232,6 +297,29 @@ final class RunMotionTests: XCTestCase {
         step("finish-day") { act() }
         step("turn-finished", settle: 2) { XCUIDevice.shared.orientation = .portrait }
         step("scroll-up") { app.swipeDown() }
+    }
+
+    /// Scrolling on a day that is longer than the screen.
+    @MainActor
+    func testLongDay() {
+        let app = launchPhone("long")
+        step("start") { tap(app.buttons["run-action"].firstMatch) }
+        step("nudge") { pull(app, by: -60) }
+        step("nudge-back") { pull(app, by: 90) }
+        step("scroll-away") { app.swipeUp() }
         step("return") { tap(app.buttons["run-return"]) }
+        step("finish") { tap(app.buttons["run-action"].firstMatch) }
+        step("end-pause-sideways", settle: 2) {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            Thread.sleep(forTimeInterval: 2)
+            tap(app.buttons["run-action"].firstMatch)
+        }
+    }
+
+    /// Slowly by finger, let go without momentum.
+    @MainActor
+    private func pull(_ app: XCUIApplication, by dy: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: 250, thenHoldForDuration: 0.4)
     }
 }

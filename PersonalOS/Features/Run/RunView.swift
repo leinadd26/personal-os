@@ -99,8 +99,14 @@ struct RunActionButton: View {
             Button {
                 withAnimation(.planEdit) { _ = runs.perform(step) }
             } label: {
-                Label(step.title(for: run.currentBlock), systemImage: step.symbol(for: run.currentBlock))
+                let title = step.title(for: run.currentBlock)
+                ZStack {
+                    Label(title, systemImage: step.symbol(for: run.currentBlock))
+                        .id(title)
+                        .transition(.takingTurns)
+                }
             }
+            .accessibilityLabel(step.title(for: run.currentBlock))
             .buttonStyle(RunButtonStyle(tint: step.isProminent(for: run.currentBlock) ? run.tint : nil))
             .accessibilityIdentifier("run-action")
         } else if run.isExample {

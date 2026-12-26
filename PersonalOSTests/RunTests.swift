@@ -124,7 +124,9 @@ struct DayRunTests {
             #expect(kinds(run.timeline.past) == past)
             #expect(kinds(run.timeline.upcoming) == upcoming)
         }
-        check("A", "pBABA")
+        // The anchor before a waiting block is shown with the block, not a second time above it.
+        check("", "pBABA")
+        #expect(run.anchorBeforeBlock?.name == "Früh")
         run.perform(.start, at: start)
         check("A", "pBABA")
         run.perform(.finish, at: start)
@@ -133,10 +135,36 @@ struct DayRunTests {
         check("AB", "ABA")
         run.perform(.start, at: start)
         run.perform(.finish, at: start)
-        check("ABBA", "A")
+        check("ABB", "A")
+        #expect(run.anchorBeforeBlock?.name == "Mittag")
         run.perform(.start, at: start)
+        check("ABBA", "A")
         run.perform(.finish, at: start)
         check("ABBABA", "")
+    }
+
+    /// A viewport of 600 and a card of 200 points.
+    @Test func theWayBackAppearsOnlyWhenNeeded() {
+        func isAway(_ offset: CGFloat, past: CGFloat, content: CGFloat, was: Bool = false) -> Bool {
+            EntryPosition(top: past, height: 200).isAway(offset: offset, viewport: 600, content: content, wasAway: was)
+        }
+        // A short day cannot be scrolled, only pulled.
+        #expect(!isAway(-300, past: 0, content: 600))
+        #expect(!isAway(300, past: 0, content: 600))
+        // A little back into the past, and with the card still in sight
+        #expect(!isAway(210, past: 300, content: 900))
+        #expect(!isAway(-150, past: 300, content: 900))
+        // Down to the later blocks
+        #expect(!isAway(90, past: 0, content: 1500))
+        #expect(isAway(110, past: 0, content: 1500))
+        // At the limit it stays as it is.
+        #expect(isAway(90, past: 0, content: 1500, was: true))
+        #expect(!isAway(40, past: 0, content: 1500, was: true))
+        // Far up in a long past
+        #expect(isAway(0, past: 900, content: 1500))
+        #expect(!isAway(900, past: 900, content: 1500, was: true))
+        // Before anything has been measured
+        #expect(!EntryPosition(top: 0, height: 0).isAway(offset: 0, viewport: 600, content: 600, wasAway: false))
     }
 
     @Test func storedRunsKeepEveryMoment() throws {

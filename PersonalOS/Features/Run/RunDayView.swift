@@ -7,6 +7,8 @@ struct RunDayView: View {
 
     /// The current entry has been scrolled away.
     @State private var isAway = false
+    @State private var pastHeight: CGFloat = 0
+    @State private var cardHeight: CGFloat = 0
 
     private let padding: CGFloat = 20
 
@@ -18,20 +20,24 @@ struct RunDayView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             RunTimeline(rows: run.timeline.past, run: run, isPast: true)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pastHeight = $0 }
                             VStack(alignment: .leading, spacing: 0) {
                                 RunCard(runs: runs, run: run)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                                 upcoming
                             }
+                            // The rows keep their own height, free space stays below them.
+                            .fixedSize(horizontal: false, vertical: true)
                             // So that the current entry can always sit at the top.
                             .frame(minHeight: area.size.height, alignment: .top)
                             .id(ID.current)
-                            .onGeometryChange(for: Bool.self) {
-                                abs($0.frame(in: .scrollView).minY) > 80
-                            } action: { isAway = $0 }
                         }
                         .padding(.horizontal, padding)
                     }
                     .scrollIndicators(.hidden)
+                    .onScrollGeometryChange(for: Bool.self) { [wasAway = isAway, top = pastHeight, height = cardHeight] page in
+                        EntryPosition(top: top, height: height).isAway(in: page, wasAway: wasAway)
+                    } action: { _, isAway in self.isAway = isAway }
                 }
             }
             .onAppear { reader.scrollTo(ID.current, anchor: .top) }
@@ -61,14 +67,15 @@ struct RunDayView: View {
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                         .tint(.indigo)
-                        .transition(.opacity)
+                        .transition(.takingTurns)
                         .accessibilityIdentifier("run-return")
                 } else {
                     Text(position)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .frame(minHeight: 44)
-                        .transition(.opacity)
+                        .id(position)
+                        .transition(.takingTurns)
                         .accessibilityIdentifier("run-position")
                 }
             }
@@ -126,6 +133,30 @@ struct RunDayView: View {
             RunTimeline(rows: rows, run: run, isPast: false)
                 .padding(.bottom, 32)
         }
+    }
+}
+
+/// Where the current entry lies on the page.
+struct EntryPosition {
+    let top: CGFloat
+    let height: CGFloat
+
+    func isAway(in page: ScrollGeometry, wasAway: Bool) -> Bool {
+        isAway(offset: page.contentOffset.y, viewport: page.bounds.height, content: page.contentSize.height, insets: page.contentInsets, wasAway: wasAway)
+    }
+
+    /// The way back is only needed once most of the entry is out of sight. Pulling the page beyond
+    /// its ends doesn't count, it springs back by itself.
+    func isAway(offset: CGFloat, viewport: CGFloat, content: CGFloat, insets: EdgeInsets = EdgeInsets(), wasAway: Bool) -> Bool {
+        let first = -insets.top
+        let last = max(first, content + insets.bottom - viewport)
+        let start = min(max(offset, first), last) + insets.top
+        let end = start + viewport - insets.top - insets.bottom
+        let whole = min(height, end - start)
+        guard whole > 0 else { return false }
+        let visible = min(top + height, end) - max(top, start)
+        // Two limits, so that small movements at one of them don't switch back and forth.
+        return visible < whole * (wasAway ? 0.75 : 0.5)
     }
 }
 
@@ -331,14 +362,13 @@ private struct RunTimeline: View {
     }
 
     private func pause(_ minutes: Int) -> some View {
-        HStack(spacing: 14) {
-            ThreadLine().frame(width: symbolSize)
-            Text("\(minutes) min Pause")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 32)
+        Text("\(minutes) min Pause")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.leading, symbolSize + 14)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            // Behind the row, so that the line follows its height instead of stretching it.
+            .background(alignment: .leading) { ThreadLine().frame(width: symbolSize) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("next-pause")
     }

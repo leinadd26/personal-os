@@ -142,7 +142,8 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         completions.last { $0.blockID == blockID }?.seconds
     }
 
-    /// The timeline before and after the current entry. Past pauses are left out.
+    /// The timeline before and after the current entry. Past pauses are left out. The anchor right
+    /// before a waiting block belongs to that block, it joins the past with the start.
     var timeline: (past: [TimelineRow], upcoming: [TimelineRow]) {
         let rows = plan.rows(showsSlots: false)
         let current: String? = switch phase {
@@ -151,7 +152,8 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         case .finished: nil
         }
         let index = rows.firstIndex { $0.id == current } ?? rows.count
-        let past = rows[..<index].filter { if case .pause = $0 { false } else { true } }
+        var past = rows[..<index].filter { if case .pause = $0 { false } else { true } }
+        if anchorBeforeBlock != nil { past.removeLast() }
         return (past, Array(rows.dropFirst(index + 1)))
     }
 

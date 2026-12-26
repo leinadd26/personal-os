@@ -48,6 +48,10 @@
 
 **iPhone: ein Zustand, zwei Ansichten.** `DayRun` beschreibt, wo der Tag steht. Hochformat und Querformat zeigen denselben Stand; Drehen löst nichts aus. Ob iPhone oder iPad entscheidet das Gerät, nicht die Fensterbreite.
 
+**Der Anker gehört zum wartenden Block.** Steht er direkt davor, nennt ihn die Karte. In den Verlauf darüber kommt er erst mit dem Start, sonst stünde er doppelt da.
+
+**„Zum Block“ nur bei Bedarf.** Der Rückweg erscheint, wenn mehr als die Hälfte der aktuellen Karte aus dem Bild ist, und verschwindet erst wieder, wenn drei Viertel zu sehen sind. Ziehen über das Seitenende hinaus zählt nicht. Beschriftungen, die sich an einer Stelle ablösen, blenden nacheinander statt übereinander (`takingTurns`).
+
 **Zeit aus Zeitpunkten.** Gespeichert werden Beginn und bereits erfasste Dauer, nie ein laufender Zähler. Hintergrund, Sperre und Neustart verlieren deshalb nichts.
 
 **Mehrfachtipps zählen als einer.** Der Button des nächsten Schritts liegt an derselben Stelle. Tipps im Abstand unter 0,5 Sekunden gelten als eine Serie und lösen nur einen Schritt aus.

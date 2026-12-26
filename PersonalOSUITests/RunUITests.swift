@@ -210,7 +210,7 @@ final class RunUITests: XCTestCase {
 /// Plays the day while motion.yml records the iPhone.
 final class RunMotionTests: XCTestCase {
     @MainActor
-    func testRun() {
+    func testWholeDay() {
         let app = launchPhone("empty")
         let act = { self.tap(app.buttons["run-action"].firstMatch) }
         step("open-example") { tap(app.buttons["try-example"]) }

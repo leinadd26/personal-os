@@ -88,8 +88,7 @@ struct DayHeader: View {
                 if store.isPlanning { templateSection }
                 Section { saveButton }
             } label: {
-                // Small as a circle: the spring must not swing below its size.
-                MorphingLabel(progress: max(0, progress)) {
+                MorphingLabel(progress: progress, showsSecond: store.isPlanning) {
                     Image(systemName: "ellipsis")
                         .frame(width: 37, height: 37)
                 } second: {
@@ -189,7 +188,7 @@ struct PlanModeButton: View {
     var body: some View {
         Morph(progress: isPlanning ? 1 : 0) { progress in
             Button(action: action) {
-                MorphingLabel(progress: progress) {
+                MorphingLabel(progress: progress, showsSecond: isPlanning) {
                     label(editTitle, symbol: "pencil").foregroundStyle(Color.primary)
                 } second: {
                     label(finishTitle, symbol: "checkmark").foregroundStyle(Color.white)

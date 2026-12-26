@@ -14,10 +14,12 @@ struct Morph<Content: View>: View, Animatable {
     var body: some View { content(progress) }
 }
 
-/// One label turning into another: 0 shows the first, 1 the second. The size runs from one to the
-/// other, and halfway the labels change places. So there is always exactly one of them, never none.
+/// One label turning into another: 0 shows the first, 1 the second. Halfway they change places, so
+/// there is always exactly one of them, never none. The size belongs to `showsSecond` at once and is
+/// animated by the system. So touches and VoiceOver find the button where it is going to be.
 struct MorphingLabel<First: View, Second: View>: View {
     let progress: CGFloat
+    let showsSecond: Bool
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
 
@@ -28,7 +30,7 @@ struct MorphingLabel<First: View, Second: View>: View {
     private let squeeze: CGFloat = 16
 
     var body: some View {
-        MorphingLayout(progress: progress) {
+        MorphingLayout(showsSecond: showsSecond) {
             side(first, isShown: progress < 0.5, width: $firstWidth)
             side(second, isShown: progress >= 0.5, width: $secondWidth)
         }
@@ -54,14 +56,10 @@ struct MorphingLabel<First: View, Second: View>: View {
 }
 
 private struct MorphingLayout: Layout {
-    let progress: CGFloat
+    let showsSecond: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let first = subviews[0].sizeThatFits(.unspecified), second = subviews[1].sizeThatFits(.unspecified)
-        return CGSize(
-            width: max(0, first.width + (second.width - first.width) * progress),
-            height: max(0, first.height + (second.height - first.height) * progress)
-        )
+        subviews[showsSecond ? 1 : 0].sizeThatFits(.unspecified)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

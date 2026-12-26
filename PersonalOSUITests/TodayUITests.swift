@@ -126,6 +126,8 @@ final class TodayUITests: XCTestCase {
         for round in 1...10 {
             mode.tap()
             isPlanning.toggle()
+            // Right away, without waiting for the buttons to come to rest.
+            if round <= 4 { checkMenu(app, isPlanning: isPlanning) }
             check(app, isPlanning: isPlanning, "Change \(round)")
         }
         for taps in [2, 3, 5, 4, 3] {

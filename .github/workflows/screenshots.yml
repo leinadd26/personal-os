@@ -49,10 +49,10 @@ jobs:
               -only-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsLight
               -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsDark
-          - name: library-screens
-            tests: >-
-              -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsLight
-              -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsDark
+          - name: library-light
+            tests: -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsLight
+          - name: library-dark
+            tests: -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsDark
           - name: library-templates
             tests: >-
               -only-testing:PersonalOSUITests/LibraryUITests/testTemplateEditorKeepsNavigationAndDraft

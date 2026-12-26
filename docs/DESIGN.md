@@ -18,6 +18,8 @@
 
 **Heute, Morgen, Kalender als leise Textziele.** Sie stehen oben links im Planer, nur die Auswahl hat eine Fläche. Eine Leiste neben der Timeline schied aus: Auf 11 Zoll bliebe dafür nur Platz, wenn die Timeline schmaler würde oder nach links gewischte Blöcke darüberführen. Die Ziele behalten auf jeder Seite denselben Ort.
 
+**Abstand unter den Zielen.** Der Tag beginnt deutlich unter der Navigation, im Hochformat mit mehr Luft als im Querformat. Datum, Titel und Buttons bleiben immer in einer Flucht mit ihr; nach „Finish planning“ rückt nur die Timeline in die Mitte.
+
 **Ein Store pro Tag.** `DayStore` gehört zu genau einem Datum, `PlannerStore` entscheidet nur, welcher Tag zu sehen ist. Undo, offene Namen, Menüs und Rückfragen können deshalb keinen anderen Tag treffen, auch nicht um Mitternacht.
 
 **Kalendertage statt Zeitpunkte.** Pläne hängen an einem `CalendarDay` (Jahr, Monat, Tag). Reisen und Zeitumstellung verschieben sie nicht.

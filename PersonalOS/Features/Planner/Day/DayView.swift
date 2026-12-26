@@ -5,6 +5,8 @@ import SwiftUI
 struct DayView: View {
     let store: DayStore
     var isUnsaved = false
+    /// Upright, the iPad has height to spare.
+    var isUpright = false
     /// The way back to the calendar, if the day was opened there.
     var onBack: (() -> Void)?
 
@@ -22,6 +24,9 @@ struct DayView: View {
                 onBack: onBack,
                 onChooseTemplate: choose
             )
+            // As wide as the navigation above it, in both states. So title and buttons stay in line
+            // with it and only the timeline moves to the centre.
+            .frame(maxWidth: Metrics.pageMaxWidth)
             .background { headerCover }
             .zIndex(1)
 
@@ -29,12 +34,11 @@ struct DayView: View {
                 ContentUnavailableView("Kein Plan", systemImage: "calendar", description: Text("Für diesen Tag wurde nichts geplant."))
                     .accessibilityIdentifier("no-plan")
             } else {
-                workspace
+                workspace.frame(maxWidth: contentWidth)
             }
         }
-        .frame(maxWidth: contentWidth)
         .padding(.horizontal, Metrics.pagePadding(isCompact: isCompact))
-        .padding(.top, 8)
+        .padding(.top, navigationGap)
         // The keyboard may cover the palette, but must not push the header out of the page.
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .alert(
@@ -110,7 +114,9 @@ struct DayView: View {
         }
     }
 
-    private var headerGap: CGFloat { isCompact ? 12 : 20 }
+    /// Sets the day apart from the navigation, which belongs to the whole planner.
+    private var navigationGap: CGFloat { isCompact ? 12 : isUpright ? 48 : 28 }
+    private var headerGap: CGFloat { isCompact ? 12 : isUpright ? 36 : 28 }
 
     /// The timeline does not clip, so the header hides blocks that scroll up behind it.
     /// Wider than the page, because swiped blocks leave the content width.
@@ -150,7 +156,7 @@ struct DayView: View {
         }
     }
 
-    /// Header and workspace share this width, so both glide to the centre together.
+    /// Without the palette, the timeline glides to the centre.
     private var contentWidth: CGFloat {
         guard store.isPlanning, !isCompact else { return Metrics.timelineMaxWidth }
         return Metrics.pageMaxWidth

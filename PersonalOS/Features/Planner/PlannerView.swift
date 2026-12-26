@@ -6,6 +6,8 @@ struct PlannerView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    /// Measured here, so that a day has its final layout from the first moment.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +23,7 @@ struct PlannerView: View {
             page
         }
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background { Color.pageBackground.ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -49,6 +52,8 @@ struct PlannerView: View {
             DayView(
                 store: planner.store(for: day),
                 isUnsaved: planner.unsavedDays.contains(day),
+                // Told by the width, because the keyboard changes the height.
+                isUpright: width < 1100,
                 onBack: planner.cameFromCalendar ? { change { planner.go(to: .calendar) } } : nil
             )
             // Every day is a page of its own: open menus and questions never carry over to another date.

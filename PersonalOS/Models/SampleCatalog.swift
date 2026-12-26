@@ -1,6 +1,6 @@
 import Foundation
 
-/// Local sample data. Workspaces become their own feature later.
+/// Local sample data.
 enum SampleCatalog {
     static let productiveActivities = [
         Activity(id: "coding", name: "Programmieren", symbol: "laptopcomputer"),
@@ -22,13 +22,6 @@ enum SampleCatalog {
         Workspace(id: "health", name: "Gesundheit", symbol: "heart"),
         Workspace(id: "home", name: "Zuhause", symbol: "house"),
     ]
-
-    static func activities(for kind: BlockKind) -> [Activity] {
-        switch kind {
-        case .productive: productiveActivities
-        case .sport: sportActivities
-        }
-    }
 }
 
 extension DayPlan {

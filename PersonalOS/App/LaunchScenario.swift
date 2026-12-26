@@ -21,6 +21,25 @@ enum LaunchScenario: String {
         return PlannerStore(archive: .device)
     }
 
+    @MainActor
+    static func makeLibrary() -> LibraryStore {
+        #if DEBUG
+        if let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap({ LaunchScenario(rawValue: $0) }) {
+            return scenario.library
+        }
+        #endif
+        return LibraryStore(archive: .device)
+    }
+
+    /// `-computerStatus online|offline` simulates a connection in debug builds.
+    static var computerStatus: ComputerStatus {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "computerStatus").flatMap { ComputerStatus(rawValue: $0) } ?? .unknown
+        #else
+        return .unknown
+        #endif
+    }
+
     /// `-appearance light|dark` forces an appearance in debug builds; otherwise the system decides.
     static var forcedColorScheme: ColorScheme? {
         #if DEBUG
@@ -61,13 +80,37 @@ extension LaunchScenario {
         case .month:
             return PlannerStore(samples: Self.sampleMonth(around: today), now: clock)
         case .stored:
-            let folder = URL.applicationSupportDirectory.appending(path: "TestPlans")
-            if UserDefaults.standard.bool(forKey: "resetPlans") {
-                try? FileManager.default.removeItem(at: folder)
-            }
-            return PlannerStore(archive: PlanArchive(folder: folder), now: clock)
+            return PlannerStore(archive: PlanArchive(folder: Self.testFolder("TestPlans")), now: clock)
         }
     }
+
+    @MainActor
+    var library: LibraryStore {
+        if self == .stored {
+            return LibraryStore(archive: LibraryArchive(folder: Self.testFolder("TestLibrary")))
+        }
+        var samples = SampleCatalog.library
+        samples.templates.append(Self.fullTemplate)
+        return LibraryStore(samples: samples)
+    }
+
+    private static func testFolder(_ name: String) -> URL {
+        let folder = URL.applicationSupportDirectory.appending(path: name)
+        if UserDefaults.standard.bool(forKey: "resetPlans") {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        return folder
+    }
+
+    /// Nine blocks, more than fit on the screen.
+    static let fullTemplate: DayTemplate = {
+        let work = SampleCatalog.productiveActivities, sport = SampleCatalog.sportActivities
+        let anchors = Anchor.newDayDefaults().map(PlanItem.anchor)
+        let first = [0, 0, 1].map { PlanItem.block(ActivityBlock(kind: .productive, activity: work[$0], workspace: SampleCatalog.workspaces[$0])) }
+        let second = [1, 2, 3].map { PlanItem.block(ActivityBlock(kind: .productive, activity: work[$0], durationMinutes: 45)) }
+        let last = [0, 3].map { PlanItem.block(ActivityBlock(kind: .sport, activity: sport[$0])) } + [.block(ActivityBlock(kind: .productive))]
+        return DayTemplate(id: "full", name: "Voller Tag", items: [anchors[0]] + first + [anchors[1]] + second + [anchors[2]] + last)
+    }()
 
     /// `-now 2026-12-31T23:59:30` starts the app's clock at that local time.
     private static var clock: () -> Date {

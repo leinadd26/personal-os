@@ -107,6 +107,8 @@ struct MonthDayCell: View {
     let isPast: Bool
     let isSelected: Bool
 
+    @Environment(LibraryStore.self) private var library
+
     var body: some View {
         GeometryReader { area in
             VStack(alignment: .leading, spacing: 2) {
@@ -120,7 +122,7 @@ struct MonthDayCell: View {
                     }
                 }
                 if let entry {
-                    MonthDaySummary(summary: DaySummary(entry.plan), showsNames: area.size.width >= 84)
+                    MonthDaySummary(summary: DaySummary(entry.plan, current: { library.current($0) }), showsNames: area.size.width >= 84)
                 }
             }
             .padding(.horizontal, 8)
@@ -156,7 +158,7 @@ struct MonthDayCell: View {
         var parts = [day.title]
         if isToday { parts.append("Heute") }
         if let entry {
-            let summary = DaySummary(entry.plan)
+            let summary = DaySummary(entry.plan, current: { library.current($0) })
             parts += [entry.status.title, summary.countText]
             parts += summary.top(3).map { "\($0.count) mal \($0.name)" }
         } else {
@@ -220,11 +222,15 @@ private struct SummaryLine: ViewModifier {
 }
 
 private extension DaySummary {
-    var countText: String {
-        switch blockCount {
+    var countText: String { .blockCount(blockCount) }
+}
+
+extension String {
+    static func blockCount(_ count: Int) -> String {
+        switch count {
         case 0: "Keine Blöcke"
         case 1: "1 Block"
-        default: "\(blockCount) Blöcke"
+        default: "\(count) Blöcke"
         }
     }
 }

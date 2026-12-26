@@ -23,9 +23,16 @@ enum Metrics {
     static let swipeOverflow: CGFloat = 1000
 
     static func pagePadding(isCompact: Bool) -> CGFloat { isCompact ? 16 : 40 }
+    /// Sets a page apart from the navigation above it.
+    static func navigationGap(isCompact: Bool, isUpright: Bool) -> CGFloat { isCompact ? 12 : isUpright ? 48 : 28 }
+
+    static func sidebarWidth(isUpright: Bool) -> CGFloat { isUpright ? 210 : 270 }
+    static func sidebarGap(isUpright: Bool) -> CGFloat { isUpright ? 28 : 48 }
 }
 
 extension Animation {
+    /// Another section, day or template.
+    static let pageChange = Animation.easeInOut(duration: 0.22)
     /// Planning ↔ Overview. One spring drives the whole page.
     static let planTransition = Animation.spring(duration: 0.65, bounce: 0.16)
     /// Insert, move, duplicate, delete.

@@ -123,6 +123,7 @@ struct DayTimelineView: View {
 
 #Preview("Timeline – gefüllt") {
     DayTimelineView(store: DayStore(plan: .sample()))
+        .environment(LibraryStore())
         .padding(40)
         .background(Color.pageBackground)
 }

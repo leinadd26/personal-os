@@ -49,11 +49,31 @@ jobs:
               -only-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsLight
               -skip-testing:PersonalOSUITests/PlannerUITests/testCalendarScreenshotsDark
+          - name: library-screens
+            tests: >-
+              -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsLight
+              -only-testing:PersonalOSUITests/LibraryUITests/testScreenshotsDark
+          - name: library-templates
+            tests: >-
+              -only-testing:PersonalOSUITests/LibraryUITests/testTemplateEditorKeepsNavigationAndDraft
+              -only-testing:PersonalOSUITests/LibraryUITests/testTheEditorIsThePlanner
+              -only-testing:PersonalOSUITests/LibraryUITests/testADayBecomesATemplate
+              -only-testing:PersonalOSUITests/LibraryUITests/testLeavingTheEditorWhileTyping
+          - name: library
+            tests: >-
+              -only-testing:PersonalOSUITests/LibraryUITests
+              -skip-testing:PersonalOSUITests/LibraryUITests/testScreenshotsLight
+              -skip-testing:PersonalOSUITests/LibraryUITests/testScreenshotsDark
+              -skip-testing:PersonalOSUITests/LibraryUITests/testTemplateEditorKeepsNavigationAndDraft
+              -skip-testing:PersonalOSUITests/LibraryUITests/testTheEditorIsThePlanner
+              -skip-testing:PersonalOSUITests/LibraryUITests/testADayBecomesATemplate
+              -skip-testing:PersonalOSUITests/LibraryUITests/testLeavingTheEditorWhileTyping
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
               -skip-testing:PersonalOSUITests/TodayMotionTests
               -skip-testing:PersonalOSUITests/PlannerUITests
+              -skip-testing:PersonalOSUITests/LibraryUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -skip-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage
               -skip-testing:PersonalOSUITests/TodayUITests/testFullSwipeDeletesDirectly

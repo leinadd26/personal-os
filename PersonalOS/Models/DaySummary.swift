@@ -17,11 +17,12 @@ struct DaySummary: Hashable, Sendable {
     /// Most frequent first; equally frequent ones in the order of the day.
     let groups: [Group]
 
-    init(_ plan: DayPlan) {
+    /// - Parameter current: looks up what an activity is called today.
+    init(_ plan: DayPlan, current: (Activity) -> Activity = { $0 }) {
         let blocks = plan.items.compactMap(\.block)
         var groups: [Group] = []
         for block in blocks {
-            let new = Group(kind: block.kind, activity: block.activity, count: 1)
+            let new = Group(kind: block.kind, activity: block.activity.map(current), count: 1)
             if let index = groups.firstIndex(where: { $0.id == new.id }) {
                 groups[index].count += 1
             } else {

@@ -48,7 +48,7 @@ final class TodayMotionTests: XCTestCase {
             swipe(blocks(app).element(boundBy: 0), from: 0.7, to: 0.45)
             swipe(blocks(app).element(boundBy: 1), from: 0.4, to: 0.65)
         }
-        step("tap-closes-swipe") { tap(app.staticTexts["Dein Tag"].firstMatch) }
+        step("tap-closes-swipe") { tap(app.staticTexts["page-title"].firstMatch) }
         step("scroll-down") { app.swipeUp(velocity: .slow) }
         step("scroll-up") { app.swipeDown(velocity: .slow) }
     }
@@ -119,6 +119,22 @@ final class TodayMotionTests: XCTestCase {
         step("finish-future-day") { tap(app.buttons["plan-mode"]) }
         step("back-to-calendar") { tap(app.buttons["back-to-calendar"]) }
         step("open-today") { tap(app.buttons["destination-today"]) }
+    }
+
+    @MainActor
+    func testLibrary() {
+        let app = launch("filled")
+        step("open-library") { tap(app.buttons["Bibliothek"].firstMatch) }
+        step("archive-activity") { swipe(app.buttons["activity-Lesen"], from: 0.9, to: 0.05, .fast) }
+        step("open-workspaces") { tap(app.buttons["section-workspaces"]) }
+        step("other-workspace") { tap(app.buttons["entry-Studium"]) }
+        step("open-templates") { tap(app.buttons["section-templates"]) }
+        step("other-template") { tap(app.buttons["entry-Projekttag"]) }
+        step("edit-template") { tap(app.buttons["template-mode"]) }
+        step("save-template") { tap(app.buttons["template-mode"]) }
+        step("edit-template-again") { tap(app.buttons["template-mode"]) }
+        step("leave-editor") { tap(app.buttons["back-to-templates"]) }
+        step("open-planner") { tap(app.buttons["Planer"].firstMatch) }
     }
 
     @MainActor

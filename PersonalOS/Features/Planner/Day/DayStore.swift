@@ -5,7 +5,7 @@ enum PlanMode: Hashable, Sendable {
     case overview
 }
 
-/// Holds the plan of one single day and every interaction the day page offers.
+/// Holds the plan of one single day, or of one template, and every interaction its page offers.
 /// Each day has its own store. So whatever is still open when the date changes (a name being
 /// typed, an undo, a menu) can only ever reach the day it was started on.
 @MainActor
@@ -64,6 +64,15 @@ final class DayStore {
         lastRemoval = nil
         pauseResistance = [:]
         onChange?(self)
+    }
+
+    /// Starts over with other contents, for templates.
+    func reset(to items: [PlanItem], mode: PlanMode) {
+        plan = DayPlan(day: day, items: items)
+        self.mode = mode
+        renaming = nil
+        lastRemoval = nil
+        pauseResistance = [:]
     }
 
     // MARK: Editing

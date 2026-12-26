@@ -12,13 +12,13 @@ enum BlockKind: String, Codable, Hashable, Sendable, CaseIterable {
 /// A deliberately broad activity ("Lernen"), never a concrete task.
 struct Activity: Identifiable, Codable, Hashable, Sendable {
     let id: String
-    let name: String
+    var name: String
     let symbol: String
 }
 
 struct Workspace: Identifiable, Codable, Hashable, Sendable {
     let id: String
-    let name: String
+    var name: String
     let symbol: String
 }
 
@@ -52,6 +52,7 @@ enum PauseLength {
 struct ActivityBlock: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let kind: BlockKind
+    /// Linked by ID. The copy kept here is what the library knew when it was chosen.
     var activity: Activity?
     var workspace: Workspace?
     /// `nil` for sport.

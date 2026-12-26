@@ -5,6 +5,7 @@ struct ActivityBlockView: View {
     @Binding var block: ActivityBlock
     let isEditing: Bool
 
+    @Environment(LibraryStore.self) private var library
     @ScaledMetric(relativeTo: .headline) private var height = Metrics.blockHeight
 
     var body: some View {
@@ -60,17 +61,26 @@ struct ActivityBlockView: View {
         HStack(spacing: 20) {
             OptionMenu(
                 placeholder: "Aktivität",
-                options: SampleCatalog.activities(for: block.kind),
-                selection: $block.activity,
+                options: library.activities(block.kind),
+                selection: activity,
                 isEditing: isEditing
             )
             OptionMenu(
                 placeholder: "Workspace",
-                options: SampleCatalog.workspaces,
-                selection: $block.workspace,
+                options: library.workspaces().map(\.workspace),
+                selection: workspace,
                 isEditing: isEditing
             )
         }
+    }
+
+    /// Under their present names. Archived ones stay visible, but only active ones can be chosen.
+    private var activity: Binding<Activity?> {
+        Binding(get: { block.activity.map { library.current($0) } }, set: { block.activity = $0 })
+    }
+
+    private var workspace: Binding<Workspace?> {
+        Binding(get: { block.workspace.map { library.current($0) } }, set: { block.workspace = $0 })
     }
 
     private var hasDetails: Bool {
@@ -108,6 +118,7 @@ struct ActivityBlockView: View {
         ActivityBlockView(block: $filled, isEditing: true)
         ActivityBlockView(block: $sport, isEditing: true)
     }
+    .environment(LibraryStore())
     .padding(40)
     .background(Color.pageBackground)
 }
@@ -124,6 +135,7 @@ struct ActivityBlockView: View {
             isEditing: false
         )
     }
+    .environment(LibraryStore())
     .padding(40)
     .background(Color.pageBackground)
     .preferredColorScheme(.dark)

@@ -27,7 +27,7 @@ struct MorphingLabel<First: View, Second: View>: View {
     @State private var secondWidth: CGFloat = 0
 
     /// By how much a label may use up its own margins before it has to shrink.
-    private let squeeze: CGFloat = 16
+    var squeeze: CGFloat = 16
 
     var body: some View {
         MorphingLayout(showsSecond: showsSecond) {

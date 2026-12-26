@@ -88,24 +88,23 @@ struct DayHeader: View {
                 if store.isPlanning { templateSection }
                 Section { saveButton }
             } label: {
-                MorphingLabel(progress: progress, showsSecond: store.isPlanning) {
+                // The system's glass adds 20 points at the sides and 15 above and below. So the dots
+                // sit in a circle of 40, and "Vorlagen" is exactly as high as the button beside it.
+                MorphingLabel(progress: progress, showsSecond: store.isPlanning, first: {
                     Image(systemName: "ellipsis")
-                        .frame(width: 37, height: 37)
-                } second: {
+                        .frame(width: 0, height: 10)
+                }, second: {
                     HStack(spacing: 8) {
                         Image(systemName: "square.on.square")
                         if horizontalSizeClass != .compact { Text("Vorlagen") }
                     }
-                    .padding(.horizontal, 20)
-                    .frame(height: 50)
-                }
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.primary)
-                .contentShape(.capsule)
+                    .frame(height: 20)
+                }, squeeze: 24)
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
         }
         .accessibilityLabel(store.isPlanning ? "Vorlagen" : "Weitere Aktionen")
         .accessibilityIdentifier(store.isPlanning ? "templates" : "more")

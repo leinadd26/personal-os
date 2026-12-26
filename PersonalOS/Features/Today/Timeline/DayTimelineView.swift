@@ -10,9 +10,7 @@ struct DayTimelineView: View {
             Section {
                 rows
             }
-            // The list draws its closing line while something is dragged over it, even though it is hidden.
             .listSectionSeparator(.hidden)
-            .listSectionSeparatorTint(.clear)
         }
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 0)
@@ -30,7 +28,6 @@ struct DayTimelineView: View {
                 .background { ListClipDisabler(dragState: dragState, allowsSwipes: store.isPlanning) }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowSeparatorTint(.clear)
                 .listRowBackground(Color.clear)
                 // Pauses and slots too: next to rows that cannot move, the system refuses many drops.
                 // Moving one of them changes nothing, it springs back.

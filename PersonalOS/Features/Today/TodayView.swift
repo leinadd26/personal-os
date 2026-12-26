@@ -32,19 +32,10 @@ struct TodayView: View {
     }
 
     private var workspace: some View {
-        HStack(spacing: Metrics.paletteGap) {
-            timeline
-
-            if store.isPlanning && !isCompact {
-                palette(.vertical)
-                    // Stays where it is when the keyboard opens, and never makes the page taller.
-                    .frame(minHeight: 0, maxHeight: .infinity)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
-                    // Only a full swipe reaches the palette; it passes beneath the glass.
-                    .zIndex(1)
-                    .transition(.paletteExit(.trailing))
-            }
-        }
+        timeline
+            // Above the timeline: only a full swipe reaches the palette, and it passes beneath the glass.
+            .overlay(alignment: .trailing) { sidePalette }
+            .padding(.trailing, showsSidePalette ? Metrics.paletteGap + Metrics.paletteWidth : 0)
         .safeAreaInset(edge: .bottom) {
             if store.isPlanning && isCompact {
                 palette(.horizontal)
@@ -52,6 +43,23 @@ struct TodayView: View {
                     .transition(.paletteExit(.bottom))
             }
         }
+    }
+
+    private var showsSidePalette: Bool { store.isPlanning && !isCompact }
+
+    /// The container outlives the palette. So the keyboard moves the palette neither while it is
+    /// open nor when it closes together with the plan.
+    private var sidePalette: some View {
+        ZStack {
+            if showsSidePalette {
+                palette(.vertical)
+                    .transition(.paletteExit(.trailing))
+            }
+        }
+        .frame(width: Metrics.paletteWidth)
+        .frame(minHeight: 0, maxHeight: .infinity)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .offset(x: Metrics.paletteGap + Metrics.paletteWidth)
     }
 
     private var timeline: some View {

@@ -25,6 +25,7 @@
 - **Eingriff in die Systemliste.** Beim Wischen maskiert iOS die Zeile auf ihre ursprüngliche Breite und schneidet sie dadurch ab. `ListClipDisabler` erweitert diese Maske über öffentliche UIKit-API um eine breite Unteransicht. Nur den Rahmen zu vergrößern reicht nicht, weil iOS ihn beim Loslassen zurücksetzt. Entfernen darf man sie nicht, sonst stürzt die Swipe-Aktion ab. Nach größeren iOS-Updates die Swipe-Screenshots prüfen.
 - **Drag beginnt mit kurzem Halten.** Der sofort greifende System-Handle existiert nur im Edit-Modus der `List`, und der schaltet Swipe Actions ab. Der Handle am Block ist deshalb ein Hinweis; ziehen lässt sich der ganze Block.
 - **Pausenwiderstand kommt beim Loslassen.** Wird ein Block nur über eine Pause geschoben, bleibt der Plan unverändert und die Pause federt sichtbar zurück. Einen Widerstand während der Bewegung erlaubt das native Umordnen nicht; dafür wäre eine eigene Drag-Engine nötig.
+- **Feine Linie beim Ziehen aus der Palette.** Solange die Liste Platz macht, zeichnet das System unter der letzten Zeile eine Trennlinie, obwohl sie ausgeblendet ist. Sie verschwindet beim Loslassen. Abstellen ließe sie sich nur über interne Systemansichten.
 - **Undo** gilt für die letzte Löschung und verschwindet nach 5 Sekunden.
 - **Keine Speicherung.** Nach einem Neustart oder Tageswechsel beginnt ein neuer Tag.
 - **iPhone** ist lauffähig vorbereitet (Palette unten), aber noch nicht gestaltet.

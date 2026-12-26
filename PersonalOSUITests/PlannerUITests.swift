@@ -115,12 +115,14 @@ final class PlannerUITests: XCTestCase {
         XCTAssertEqual(Array(try order(app).prefix(6)), ["A", "90", "45", "A", "S", "60"])
 
         // Holding the very same spot moves the anchor and opens nothing.
-        app = launch("filled")
-        let start = symbol(app, 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: 200, thenHoldForDuration: 1.5)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.buttons["symbol-sun.max"].exists)
-        XCTAssertEqual(Array(try order(app).prefix(6)), ["A", "90", "A", "45", "S", "60"])
+        for attempt in 1...4 {
+            app = launch("filled")
+            let start = symbol(app, 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.9, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: 200, thenHoldForDuration: 1.5)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertFalse(app.buttons["symbol-sun.max"].exists)
+            XCTAssertEqual(Array(try order(app).prefix(6)), ["A", "90", "A", "45", "S", "60"], "Attempt \(attempt)")
+        }
 
         // Finished days show the symbol, but offer nothing.
         app.buttons["plan-mode"].tap()
@@ -143,6 +145,23 @@ final class PlannerUITests: XCTestCase {
         XCTAssertGreaterThan(field.frame.minY, app.buttons["plan-mode"].frame.maxY)
         app.typeText(" spät\n")
         XCTAssertTrue(app.buttons["Abendessen spät"].waitForExistence(timeout: 5))
+    }
+
+    /// The page may go away at any moment while a name is being typed; the name is kept.
+    @MainActor
+    func testLeavingTheDayWhileTyping() {
+        let app = launch("empty")
+        for round in 1...6 {
+            let typed = String(repeating: "x", count: round)
+            tapName(app, "Frühstück" + String(repeating: "x", count: round - 1))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            app.typeText("x")
+            let target = round.isMultiple(of: 2) ? "destination-calendar" : "destination-tomorrow"
+            tap(app.buttons[target])
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            tap(app.buttons["destination-today"])
+            XCTAssertTrue(app.buttons["Frühstück" + typed].waitForExistence(timeout: 5), "Round \(round)")
+        }
     }
 
     // MARK: Kept on the device

@@ -41,11 +41,12 @@ struct AnchorRow: View {
                 ThreadLine().opacity(isLast ? 0 : 1)
             }
             .accessibilityHidden(true)
-            symbol
-                .accessibilityHidden(true)
-                .overlay {
-                    if isEditing { symbolButton }
-                }
+            // The two look the same, so they are swapped without a transition.
+            if isEditing {
+                symbolButton.transition(.identity)
+            } else {
+                symbol.accessibilityHidden(true).transition(.identity)
+            }
         }
         .frame(width: Metrics.threadColumnWidth)
     }
@@ -54,7 +55,7 @@ struct AnchorRow: View {
     /// which has to stay free for moving the anchor.
     private var symbolButton: some View {
         Button { isChoosingSymbol = true } label: {
-            Color.clear
+            symbol
                 .frame(width: Metrics.threadColumnWidth, height: Metrics.anchorHeight)
                 .contentShape(.rect)
         }

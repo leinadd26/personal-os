@@ -66,8 +66,10 @@ struct PlannerView: View {
         change { planner.refreshToday() }
     }
 
-    private func change(_ action: () -> Void) {
-        withAnimation(.easeInOut(duration: 0.22), action)
+    private func change(_ action: @escaping @MainActor () -> Void) {
+        afterTyping(planner.isTyping) {
+            withAnimation(.easeInOut(duration: 0.22), action)
+        }
     }
 }
 

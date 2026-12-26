@@ -51,11 +51,13 @@ struct DayView: View {
 
     /// Only an untouched day is filled right away.
     private func choose(_ template: DayTemplate) {
-        store.commitRenaming()
-        if store.plan.isUntouched {
-            apply(template)
-        } else {
-            templateToConfirm = template
+        afterTyping(store.renaming != nil) {
+            store.commitRenaming()
+            if store.plan.isUntouched {
+                apply(template)
+            } else {
+                templateToConfirm = template
+            }
         }
     }
 

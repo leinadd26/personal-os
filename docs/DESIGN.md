@@ -41,6 +41,7 @@
 - **Pausenwiderstand kommt beim Loslassen.** Wird ein Block nur über eine Pause geschoben, bleibt der Plan unverändert und die Pause federt sichtbar zurück. Einen Widerstand während der Bewegung erlaubt das native Umordnen nicht; dafür wäre eine eigene Drag-Engine nötig.
 - **Trennlinie unter der letzten Zeile.** Das System blendet sie beim Ziehen aus der Palette ein, obwohl alle Trennlinien ausgeblendet sind. `ListClipDisabler` macht sie über eine leere Maske unsichtbar. Ordnet ein künftiges iOS die Ansichten anders an, wäre nur die Linie wieder zu sehen.
 - **Undo** gilt für die letzte Löschung und verschwindet nach 5 Sekunden.
+- **Seitenwechsel während des Tippens.** Erst schließt die Tastatur, 150 ms später wechselt die Seite (`afterTyping`). Verschwindet das Textfeld, während das System seinen Fokus noch umstellt, beendet UIKit die App.
 - **Speicherung nur auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, sind die Pläne weg. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
 - **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
 - **Vorlagen sind feste Beispiele.** Verwalten und bearbeiten folgt mit der Bibliothek.

@@ -112,6 +112,8 @@ final class PlannerStore {
         return midnight.timeIntervalSince(now)
     }
 
+    var isTyping: Bool { stores.values.contains { $0.renaming != nil } }
+
     /// Saves names still being typed with the day they belong to.
     func commitOpenInput() {
         stores.values.forEach { $0.commitRenaming() }

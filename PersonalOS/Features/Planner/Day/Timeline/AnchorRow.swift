@@ -41,29 +41,35 @@ struct AnchorRow: View {
                 ThreadLine().opacity(isLast ? 0 : 1)
             }
             .accessibilityHidden(true)
-            // A button with a popover, not a menu: a menu also opens on holding,
-            // which has to stay free for moving the anchor.
-            Button { isChoosingSymbol = true } label: {
-                symbol
-                    .frame(width: Metrics.threadColumnWidth, height: Metrics.anchorHeight)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .allowsHitTesting(isEditing)
-            .accessibilityLabel("Symbol")
-            .accessibilityValue(Anchor.symbols.first { $0.id == anchor.symbol }?.name ?? "")
-            .accessibilityIdentifier("anchor-symbol")
-            // Above the row, so that the anchor's name stays readable.
-            .popover(isPresented: $isChoosingSymbol, arrowEdge: .bottom) {
-                AnchorSymbolPicker(selection: anchor.symbol) { symbol in
-                    isChoosingSymbol = false
-                    onChooseSymbol(symbol)
+            symbol
+                .accessibilityHidden(true)
+                .overlay {
+                    if isEditing { symbolButton }
                 }
-                .presentationCompactAdaptation(.popover)
-            }
-            .accessibilityHidden(!isEditing)
         }
         .frame(width: Metrics.threadColumnWidth)
+    }
+
+    /// A button with a popover, not a menu: a menu also opens on holding,
+    /// which has to stay free for moving the anchor.
+    private var symbolButton: some View {
+        Button { isChoosingSymbol = true } label: {
+            Color.clear
+                .frame(width: Metrics.threadColumnWidth, height: Metrics.anchorHeight)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Symbol")
+        .accessibilityValue(Anchor.symbols.first { $0.id == anchor.symbol }?.name ?? "")
+        .accessibilityIdentifier("anchor-symbol")
+        // Above the row, so that the anchor's name stays readable.
+        .popover(isPresented: $isChoosingSymbol, arrowEdge: .bottom) {
+            AnchorSymbolPicker(selection: anchor.symbol) { symbol in
+                isChoosingSymbol = false
+                onChooseSymbol(symbol)
+            }
+            .presentationCompactAdaptation(.popover)
+        }
     }
 
     private var symbol: some View {

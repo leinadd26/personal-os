@@ -43,4 +43,20 @@ extension DayPlan {
             .block(ActivityBlock(kind: .productive, activity: activity[2], durationMinutes: 25)),
         ])
     }
+
+    /// The day to try out on the iPhone. The first pause and the last block are short, so that
+    /// running over can be seen after a few minutes.
+    static func example(day: CalendarDay) -> DayPlan {
+        let activity = SampleCatalog.productiveActivities
+        let workspace = SampleCatalog.workspaces
+
+        return DayPlan(day: day, items: [
+            .anchor(Anchor(name: "Frühstück", symbol: "cup.and.saucer")),
+            .block(ActivityBlock(kind: .productive, activity: activity[1], workspace: workspace[1], durationMinutes: 25, pauseAfterMinutes: 1)),
+            .block(ActivityBlock(kind: .productive, activity: activity[0], workspace: workspace[0], durationMinutes: 45)),
+            .anchor(Anchor(name: "Mittagessen", symbol: "fork.knife")),
+            .block(ActivityBlock(kind: .sport, activity: SampleCatalog.sportActivities[0], pauseAfterMinutes: 10)),
+            .block(ActivityBlock(kind: .productive, activity: activity[2], durationMinutes: 2)),
+        ])
+    }
 }

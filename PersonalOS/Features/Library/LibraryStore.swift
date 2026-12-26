@@ -22,10 +22,10 @@ final class LibraryStore {
 
     /// Templates are shown and edited by the same store as days.
     @ObservationIgnored private var stores: [String: DayStore] = [:]
-    @ObservationIgnored private let archive: LibraryArchive
+    @ObservationIgnored private let archive: any LibraryStorage
 
     /// - Parameter samples: written only if nothing has been stored yet.
-    init(archive: LibraryArchive = .none, samples: Library = SampleCatalog.library) {
+    init(archive: any LibraryStorage = LibraryArchive.none, samples: Library = SampleCatalog.library) {
         self.archive = archive
         if let stored = archive.load() {
             library = stored

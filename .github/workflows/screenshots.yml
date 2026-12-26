@@ -68,10 +68,23 @@ jobs:
               -skip-testing:PersonalOSUITests/LibraryUITests/testTheEditorIsThePlanner
               -skip-testing:PersonalOSUITests/LibraryUITests/testADayBecomesATemplate
               -skip-testing:PersonalOSUITests/LibraryUITests/testLeavingTheEditorWhileTyping
+          - name: iphone
+            device: iPhone 17
+            tests: >-
+              -only-testing:PersonalOSUITests/RunUITests
+              -skip-testing:PersonalOSUITests/RunUITests/testScreenshotsLight
+              -skip-testing:PersonalOSUITests/RunUITests/testScreenshotsDark
+          - name: iphone-screenshots
+            device: iPhone 17
+            tests: >-
+              -only-testing:PersonalOSUITests/RunUITests/testScreenshotsLight
+              -only-testing:PersonalOSUITests/RunUITests/testScreenshotsDark
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
               -skip-testing:PersonalOSUITests/TodayMotionTests
+              -skip-testing:PersonalOSUITests/RunMotionTests
+              -skip-testing:PersonalOSUITests/RunUITests
               -skip-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/LibraryUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
@@ -89,11 +102,11 @@ jobs:
       - name: Show toolchain and simulators
         run: |
           xcodebuild -version
-          xcrun simctl list devices available | grep -E '^--|iPad'
+          xcrun simctl list devices available | grep -E '^--|iPad|iPhone'
 
       - name: Test
         env:
-          DEVICE: ${{ inputs.device }}
+          DEVICE: ${{ matrix.part.device || inputs.device }}
         run: |
           xcodebuild test \
             -project PersonalOS.xcodeproj \

@@ -12,6 +12,11 @@ on:
         type: choice
         default: "27.2"
         options: ["27.2", "26.5"]
+      device:
+        description: Records RunMotionTests on the iPhone, otherwise TodayMotionTests
+        type: choice
+        default: iPad
+        options: [iPad, iPhone]
 
 permissions:
   contents: read
@@ -19,7 +24,8 @@ permissions:
 env:
   DEVELOPER_DIR: /Applications/Xcode_${{ inputs.system }}.app/Contents/Developer
   SYSTEM: ${{ inputs.system }}
-  DEVICE: iPad Pro 11-inch (M5)
+  DEVICE: ${{ inputs.device == 'iPhone' && 'iPhone 17' || 'iPad Pro 11-inch (M5)' }}
+  TESTS: ${{ inputs.device == 'iPhone' && 'RunMotionTests' || 'TodayMotionTests' }}
 
 jobs:
   record:
@@ -58,7 +64,7 @@ jobs:
             python3 -c "import time; print(time.time())" > "$out/start.txt"
             xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS \
               -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
-              -only-testing:"PersonalOSUITests/TodayMotionTests/$tour" \
+              -only-testing:"PersonalOSUITests/$TESTS/$tour" \
               -resultBundlePath "$tour.xcresult" || failed=1
             kill -INT $recorder; wait $recorder || true
             cat recorder.log

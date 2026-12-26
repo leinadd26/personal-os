@@ -197,19 +197,6 @@ final class TodayMotionTests: XCTestCase {
         step("drops-between-rows") { XCTAssertEqual(lostDrops(), [], "Lost at these offsets") }
     }
 
-    // MARK: Steps
-
-    @MainActor
-    private func step(_ name: String, settle: TimeInterval = 1.6, _ action: () -> Void) {
-        let start = Date.now.timeIntervalSince1970
-        action()
-        Thread.sleep(forTimeInterval: settle)
-        let attachment = XCTAttachment(string: "\(name) \(start) \(Date.now.timeIntervalSince1970)\n")
-        attachment.name = "step"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     // MARK: Gestures
 
     @MainActor

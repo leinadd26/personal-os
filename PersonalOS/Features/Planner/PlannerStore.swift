@@ -30,11 +30,11 @@ final class PlannerStore {
     private(set) var unsavedDays: Set<CalendarDay> = []
 
     @ObservationIgnored private var stores: [CalendarDay: DayStore] = [:]
-    @ObservationIgnored private let archive: PlanArchive
+    @ObservationIgnored private let archive: any PlanStorage
     @ObservationIgnored private let now: () -> Date
 
     /// - Parameter samples: days to start with, for previews and tests.
-    init(archive: PlanArchive = .none, samples: [DayEntry] = [], now: @escaping () -> Date = { .now }) {
+    init(archive: any PlanStorage = PlanArchive.none, samples: [DayEntry] = [], now: @escaping () -> Date = { .now }) {
         self.archive = archive
         self.now = now
         let today = CalendarDay(now())

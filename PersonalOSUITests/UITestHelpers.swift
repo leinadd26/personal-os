@@ -86,4 +86,57 @@ extension XCTestCase {
                 return duration?.replacingOccurrences(of: " Minuten", with: "") ?? "S"
             }
     }
+
+    /// For motion.yml: notes when something happened, to find it in the recording.
+    @MainActor
+    func step(_ name: String, settle: TimeInterval = 1.6, _ action: () -> Void) {
+        let start = Date.now.timeIntervalSince1970
+        action()
+        Thread.sleep(forTimeInterval: settle)
+        let attachment = XCTAttachment(string: "\(name) \(start) \(Date.now.timeIntervalSince1970)\n")
+        attachment.name = "step"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    // MARK: iPhone
+
+    /// The device has to be an iPhone.
+    @MainActor
+    func launchPhone(_ scenario: String, now: String? = nil, reset: Bool = true, orientation: UIDeviceOrientation = .portrait, appearance: String = "dark") -> XCUIApplication {
+        XCUIDevice.shared.orientation = orientation
+        let app = XCUIApplication()
+        app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-resetPlans", reset ? "YES" : "NO"] + (now.map { ["-now", $0] } ?? [])
+        app.launch()
+        let content = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["run-action", "run-repeat", "try-example"]))
+        XCTAssertTrue(content.firstMatch.waitForExistence(timeout: 30))
+        return app
+    }
+
+    @MainActor
+    func turn(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    @MainActor
+    func runTime(_ app: XCUIApplication) -> String {
+        elements(app, "run-time").firstMatch.value as? String ?? ""
+    }
+
+    /// The step the main button offers.
+    @MainActor
+    func runAction(_ app: XCUIApplication) -> String {
+        app.buttons["run-action"].firstMatch.label
+    }
+
+    /// Takes the main step and expects the next one.
+    @MainActor
+    func advance(_ app: XCUIApplication, _ step: String, then next: String?, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(runAction(app), step, file: file, line: line)
+        Thread.sleep(forTimeInterval: 0.6)
+        tap(app.buttons["run-action"].firstMatch, file: file, line: line)
+        Thread.sleep(forTimeInterval: 0.6)
+        if let next { XCTAssertEqual(runAction(app), next, file: file, line: line) }
+    }
 }

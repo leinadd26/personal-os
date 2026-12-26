@@ -53,6 +53,18 @@ jobs:
           test "$(plist CFBundleIdentifier)" = "$BUNDLE_ID"
           test "$(plist CFBundleSupportedPlatforms:0)" = "iPhoneOS"
 
+          # The iPhone runs a day upright and on its side.
+          plutil -convert json -o - "$APP/Info.plist" | python3 -c '
+          import json, sys
+          info = json.load(sys.stdin)
+          turns = {k: v for k, v in info.items() if k.startswith("UISupportedInterfaceOrientations")}
+          print(turns)
+          phone = turns.get("UISupportedInterfaceOrientations~iphone") or turns["UISupportedInterfaceOrientations"]
+          names = {"Portrait", "LandscapeLeft", "LandscapeRight"}
+          assert {"UIInterfaceOrientation" + n for n in names} == set(phone)
+          assert len(turns["UISupportedInterfaceOrientations~ipad"]) == 4
+          '
+
           mkdir -p dist/Payload
           cp -R "$APP" dist/Payload/
           cd dist

@@ -15,7 +15,7 @@ struct DayEntry: Codable, Hashable, Sendable {
 
 /// Keeps every planned day on the device, one file per day. So saving one day cannot touch
 /// another, and a damaged file costs that day at most.
-struct PlanArchive: Sendable {
+struct PlanArchive: PlanStorage {
     /// `nil` keeps nothing, for previews and tests.
     let folder: URL?
 

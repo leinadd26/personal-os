@@ -80,7 +80,7 @@ struct WorkspaceDetail<Actions: View>: View {
 }
 
 /// The PC's name and whether it can be reached.
-private struct ComputerStatusLabel: View {
+struct ComputerStatusLabel: View {
     let name: String
 
     @Environment(\.computerStatus) private var status
@@ -122,7 +122,7 @@ private extension ComputerStatus {
 }
 
 /// One monitor, softly lit by its windows.
-private struct MonitorView: View {
+struct MonitorView: View {
     let monitor: WorkspaceMonitor
 
     private let screen = RoundedRectangle(cornerRadius: 14, style: .continuous)

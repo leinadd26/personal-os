@@ -34,7 +34,7 @@ struct TemplateDraft: Codable, Hashable, Sendable {
 }
 
 /// Keeps the library in one file on the device.
-struct LibraryArchive: Sendable {
+struct LibraryArchive: LibraryStorage {
     /// `nil` keeps nothing, for previews and tests.
     let folder: URL?
 

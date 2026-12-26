@@ -8,6 +8,8 @@ enum LaunchScenario: String {
     case overview
     /// Days with very different contents, for the calendar.
     case month
+    /// A finished plan with many blocks, long names and missing values, for the iPhone.
+    case long
     /// Saves for real, but apart from the device's own plans. `-resetPlans YES` starts from scratch.
     case stored
 
@@ -18,7 +20,7 @@ enum LaunchScenario: String {
             return scenario.planner
         }
         #endif
-        return PlannerStore(archive: .device)
+        return PlannerStore(archive: AppStorages.device.plans)
     }
 
     @MainActor
@@ -28,7 +30,19 @@ enum LaunchScenario: String {
             return scenario.library
         }
         #endif
-        return LibraryStore(archive: .device)
+        return LibraryStore(archive: AppStorages.device.library)
+    }
+
+    @MainActor
+    static func makeRuns(planner: PlannerStore) -> RunStore {
+        let entry = { (day: CalendarDay) in planner.entries[day] }
+        #if DEBUG
+        if let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap({ LaunchScenario(rawValue: $0) }) {
+            let archive = RunArchive(folder: scenario == .stored ? testFolder("TestRuns") : nil)
+            return RunStore(archive: archive, now: clock, entry: entry)
+        }
+        #endif
+        return RunStore(archive: AppStorages.device.runs, entry: entry)
     }
 
     /// `-computerStatus online|offline` simulates a connection in debug builds.
@@ -89,6 +103,8 @@ extension LaunchScenario {
             return PlannerStore(samples: [DayEntry(status: .planned, plan: .sample(day: today))], now: clock)
         case .month:
             return PlannerStore(samples: Self.sampleMonth(around: today), now: clock)
+        case .long:
+            return PlannerStore(samples: [DayEntry(status: .planned, plan: Self.longPlan(today))], now: clock)
         case .stored:
             return PlannerStore(archive: PlanArchive(folder: Self.testFolder("TestPlans")), now: clock)
         }
@@ -121,6 +137,15 @@ extension LaunchScenario {
         let last = [0, 3].map { PlanItem.block(ActivityBlock(kind: .sport, activity: sport[$0])) } + [.block(ActivityBlock(kind: .productive))]
         return DayTemplate(id: "full", name: "Voller Tag", items: [anchors[0]] + first + [anchors[1]] + second + [anchors[2]] + last)
     }()
+
+    private static func longPlan(_ day: CalendarDay) -> DayPlan {
+        var items = fullTemplate.items
+        let long = Activity(id: "long", name: "Vorbereitung der Abschlusspräsentation", symbol: "doc.text")
+        items[1] = .block(ActivityBlock(kind: .productive, activity: long, workspace: SampleCatalog.workspaces[0], durationMinutes: 90))
+        items.insert(.block(ActivityBlock(kind: .sport)), at: 2)
+        items.append(.anchor(Anchor(name: "Gemeinsamer Ausklang mit der ganzen Familie")))
+        return DayPlan(day: day, items: items)
+    }
 
     /// `-now 2026-12-31T23:59:30` starts the app's clock at that local time.
     private static var clock: () -> Date {

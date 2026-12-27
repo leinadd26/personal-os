@@ -195,6 +195,8 @@ private struct TimeText: View {
                 .fixedSize()
                 // Text prefers this over the language of the format.
                 .environment(\.locale, Self.english)
+                // Digits that roll one by one would show wrong times in between, such as 24:59 after 24:00.
+                .contentTransition(.identity)
                 // Going on after a stop shows the same time, so only another kind of time takes a turn.
                 .takesTurns("\(state.phase)-\(state.isOver(isStale))-\(widest)")
         } else if isCompact {
@@ -339,12 +341,10 @@ private extension Animation {
 }
 
 private extension AnyTransition {
-    /// The old one is gone before the new one can be read.
+    /// The old one leaves at once and the new one fades in. So the two are never on top of each other,
+    /// also when the system starts a little late with one of the regions.
     static var turn: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.08)),
-            removal: .opacity.animation(.easeOut(duration: 0.08))
-        )
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.22)), removal: .identity)
     }
 }
 

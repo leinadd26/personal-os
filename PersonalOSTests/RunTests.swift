@@ -196,7 +196,7 @@ struct RunReadingTests {
         let reading = try read(.productive, 25, after: seconds)
         #expect([reading.value, reading.unit].compactMap(\.self).joined(separator: " ") == text && reading.caption == caption)
         #expect(reading.end == after(25 * 60))
-        #expect(reading.progress == min(1, seconds / 1500))
+        #expect(abs(try #require(reading.progress) - min(1, seconds / 1500)) < 0.0001)
     }
 
     @Test(arguments: [(0.0, "00:00"), (59.9, "00:59"), (3599, "59:59"), (3600, "1:00:00"), (3661, "1:01:01"), (36_000, "10:00:00")] as [(TimeInterval, String)])

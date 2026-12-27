@@ -12,8 +12,10 @@ final class DayActivityPresenter {
 
     /// - Parameter mayStart: whether the user has just started a block. Otherwise only an existing one changes.
     func show(_ run: DayRun?, library: LibraryStore, mayStart: Bool = false) async {
-        let state = run.flatMap { DayActivityAttributes.ContentState($0, library: library) }
-        let runID = run?.id
+        await show(run.flatMap { DayActivityAttributes.ContentState($0, library: library) }, runID: run?.id, mayStart: mayStart)
+    }
+
+    func show(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool) async {
         let previous = latest
         // One after the other, so that an older state never arrives last.
         let next = Task {
@@ -39,9 +41,10 @@ final class DayActivityPresenter {
         _ = try? LiveActivity.request(attributes: DayActivityAttributes(runID: runID), content: content(state))
     }
 
-    /// Becomes stale when the planned time is over, so that it is drawn again and shows the extra time.
+    /// Becomes stale when it has to be drawn again: at the end of the planned time, to count the extra
+    /// time, and when a stopwatch reaches an hour, to make room for it.
     private nonisolated static func content(_ state: DayActivityAttributes.ContentState) -> ActivityContent<DayActivityAttributes.ContentState> {
-        ActivityContent(state: state, staleDate: state.end.flatMap { $0 > .now ? $0 : nil })
+        ActivityContent(state: state, staleDate: state.nextRedraw(after: .now))
     }
 }
 
@@ -51,12 +54,13 @@ extension DayActivityAttributes.ContentState {
     init?(_ run: DayRun, library: LibraryStore) {
         guard run.hasBegun else { return nil }
         let token = run.token
+        let symbol = { (block: ActivityBlock) in block.kind == .sport ? block.activity.map { library.current($0).symbol } : nil }
         switch run.phase {
         case .finished:
             return nil
         case .ready:
             guard let block = run.currentBlock else { return nil }
-            self.init(phase: .ready, title: library.title(of: block), isSport: block.kind == .sport, minutes: block.durationMinutes, token: token)
+            self.init(phase: .ready, title: library.title(of: block), isSport: block.kind == .sport, symbol: symbol(block), minutes: block.durationMinutes, token: token)
         case .active(_, let watch):
             guard let block = run.currentBlock else { return nil }
             let isSport = block.kind == .sport
@@ -65,6 +69,7 @@ extension DayActivityAttributes.ContentState {
                 phase: watch.isRunning ? (isSport ? .sport : .focus) : .stopped,
                 title: library.title(of: block),
                 isSport: isSport,
+                symbol: symbol(block),
                 start: watch.runningSince.map { $0.addingTimeInterval(-watch.recorded) },
                 end: end,
                 recorded: watch.recorded,

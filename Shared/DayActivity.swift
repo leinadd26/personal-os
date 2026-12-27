@@ -14,6 +14,8 @@ struct DayActivityAttributes: ActivityAttributes {
         /// The block it is about, during a pause "Pause".
         var title: String
         var isSport: Bool
+        /// The symbol of the sport activity.
+        var symbol: String?
         /// During a pause the block that follows.
         var next: String?
         /// When the time began. For sport moved forward by every interruption.
@@ -29,6 +31,21 @@ struct DayActivityAttributes: ActivityAttributes {
     }
 
     let runID: UUID
+}
+
+extension DayActivityAttributes.ContentState {
+    /// The next moment at which the display needs another layout. In between the system lets the time run.
+    func nextRedraw(after now: Date) -> Date? {
+        switch phase {
+        case .focus, .pause:
+            return end.flatMap { $0 > now ? $0 : nil }
+        case .sport:
+            guard let start else { return nil }
+            return [1, 10].map { start.addingTimeInterval($0 * 3600) }.first { $0 > now }
+        case .ready, .stopped:
+            return nil
+        }
+    }
 }
 
 /// The steps the lock screen offers. The names are the ones the app's own steps use.
@@ -53,10 +70,12 @@ struct TakeStepIntent: LiveActivityIntent {
     }
 
     /// Set by the app. The extension never carries a step out itself.
-    @MainActor static var handler: (@MainActor (_ step: DayActivityStep, _ token: String) async -> Void)?
+    @MainActor static var handler: (@MainActor (_ step: DayActivityStep, _ token: String, _ tapped: Date) async -> Void)?
 
     func perform() async throws -> some IntentResult {
-        if let step = DayActivityStep(rawValue: step) { await Self.handler?(step, token) }
+        // Before anything else, so that no waiting is measured.
+        let tapped = Date.now
+        if let step = DayActivityStep(rawValue: step) { await Self.handler?(step, token, tapped) }
         return .result()
     }
 }
@@ -67,7 +86,7 @@ enum DayActivityLink {
 }
 
 enum MeasuredTime {
-    /// "24:17", from one hour on "1:00:00".
+    /// "04:17", from one hour on "1:04:17".
     static func text(_ elapsed: TimeInterval) -> String {
         // Forgives rounding of dates, which would otherwise hold back a full second.
         let seconds = max(0, Int((elapsed + 0.01).rounded(.down)))

@@ -37,19 +37,44 @@ final class DayActivityUITests: XCTestCase {
         XCTAssertEqual(runAction(app), "Pause beenden")
     }
 
+    // Every approved state in every place where the system shows it.
+
+    @MainActor func testFocusStates() { look(at: ["01-focus-ready", "02-focus", "03-focus-over", "10-last-ready", "11-last"]) }
+    @MainActor func testPauseStates() { look(at: ["04-pause", "05-pause-over", "09-pause-after-sport"]) }
+    @MainActor func testSportStates() { look(at: ["06-sport-ready", "07-sport", "08-sport-stopped"]) }
+    @MainActor func testLongStates() { look(at: ["21-long-focus", "22-long-over", "23-long-pause", "24-long-sport", "25-long-stopped"]) }
+
+    /// The system draws again by itself, without the app.
     @MainActor
-    func testTheLockScreen() {
-        let app = launchPhone("empty")
-        tap(app.buttons["try-example"])
-        advance(app, "Block starten", then: "Block beenden")
-        lock()
-        capture(app, "lock-focus")
-        lock()
-        app.activate()
-        advance(app, "Block beenden", then: "Pause beenden")
-        lock()
-        capture(app, "lock-pause")
-        app.activate()
+    func testTurningPoints() {
+        for name in ["26-hour-turns", "27-plan-ends"] {
+            let app = launchPhone("empty", extra: ["-activity", name])
+            Thread.sleep(forTimeInterval: 1)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 16)
+            capture(app, "island-\(name)-compact")
+            expand(name)
+        }
+    }
+
+    @MainActor
+    private func look(at names: [String]) {
+        for name in names {
+            let app = launchPhone("empty", extra: ["-activity", name])
+            Thread.sleep(forTimeInterval: 1)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2.5)
+            capture(app, "island-\(name)-compact")
+            expand(name)
+            XCUIDevice.shared.press(.home)
+            lock()
+            let allow = system.buttons["Allow"].firstMatch
+            if allow.exists {
+                allow.tap()
+                Thread.sleep(forTimeInterval: 1)
+            }
+            capture(app, "lock-\(name)")
+        }
     }
 
     // MARK: Helpers

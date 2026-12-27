@@ -10,45 +10,42 @@ struct PersonalOSWidgets: WidgetBundle {
 struct DayActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DayActivityAttributes.self) { context in
-            LockScreenView(state: context.state)
+            LockScreenView(state: context.state, isStale: context.isStale)
                 .widgetURL(DayActivityLink.current)
-                .environment(\.locale, Locale(identifier: "de_DE"))
+                // The system limits the height. Up to here everything has room.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         } dynamicIsland: { context in
             let state = context.state
+            let isStale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: state.symbol)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(state.tint)
-                        .padding(.leading, 4)
+                    StateSymbol(state: state)
+                        .font(.title2.weight(.medium))
+                        .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    TimeText(state: state)
-                        .font(.title3.weight(.semibold))
-                        .padding(.trailing, 4)
-                        .environment(\.locale, Locale(identifier: "de_DE"))
+                    TimeText(state: state, isStale: isStale)
+                        .font(.title2.weight(.semibold))
+                        .padding(.trailing, 6)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(state.islandTitle).font(.headline)
-                            Text(state.phase == .ready ? "Als Nächstes" : state.detail)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1)
-                        PlannedProgress(state: state)
+                    VStack(spacing: 10) {
+                        TitleLine(state: state, isStale: isStale).padding(.horizontal, 6)
+                        PlannedProgress(state: state).padding(.horizontal, 6)
                         ActionRow(state: state)
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.bottom, 2)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
             } compactLeading: {
-                Image(systemName: state.symbol).foregroundStyle(state.tint)
+                StateSymbol(state: state).font(.subheadline.weight(.semibold))
             } compactTrailing: {
-                CompactTime(state: state)
+                TimeText(state: state, isStale: isStale, isCompact: true)
                     .font(.subheadline.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.large)
             } minimal: {
-                Image(systemName: state.symbol).foregroundStyle(state.tint)
+                StateSymbol(state: state).font(.subheadline.weight(.semibold))
             }
             .widgetURL(DayActivityLink.current)
             .keylineTint(state.tint)
@@ -58,106 +55,170 @@ struct DayActivityWidget: Widget {
 
 private struct LockScreenView: View {
     let state: DayActivityAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Image(systemName: state.symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(state.tint)
-                    .frame(width: 36, height: 36)
-                    .background(state.tint.opacity(0.18), in: .rect(cornerRadius: 11, style: .continuous))
+        VStack(spacing: 12) {
+            HStack(spacing: 11) {
+                StateSymbol(state: state).font(.title2.weight(.medium))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state.label).font(.caption).foregroundStyle(.secondary)
                     Text(state.title).font(.headline)
+                    Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                Spacer(minLength: 8)
-                TimeText(state: state).font(.title2.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                TimeText(state: state, isStale: isStale)
+                    .font(.title2.weight(.semibold))
+                    .layoutPriority(1)
             }
-            Text(state.detail)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            PlannedProgress(state: state)
+            .padding(.horizontal, 4)
+            PlannedProgress(state: state).padding(.horizontal, 4)
             ActionRow(state: state)
         }
-        .padding(16)
+        .contentTransition(.identity)
+        .padding(14)
     }
 }
 
 // MARK: - Parts
 
-/// Every time runs by itself: the system draws it from points in time, without updates from the app.
-private struct TimeText: View {
+private struct StateSymbol: View {
     let state: DayActivityAttributes.ContentState
 
     var body: some View {
-        content
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .multilineTextAlignment(.trailing)
+        Group {
+            if state.phase == .stopped {
+                // Takes the size of the system's own stopwatch.
+                Image(systemName: "stopwatch").hidden().overlay { StoppedWatch().scaledToFit() }
+            } else {
+                Image(systemName: state.systemSymbol)
+            }
+        }
+        .foregroundStyle(state.tint)
+        .transition(.identity)
+        .accessibilityLabel(state.symbolLabel)
+    }
+}
+
+/// A stopwatch with a pause sign. The system has no symbol for that.
+private struct StoppedWatch: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let unit = min(proxy.size.width, proxy.size.height) / 24
+            Path { path in
+                path.addEllipse(in: CGRect(x: 3.5, y: 5, width: 17, height: 17))
+                for (from, to) in [((10, 1.5), (14, 1.5)), ((12, 1.5), (12, 5)), ((18.4, 6.6), (20, 5)), ((10, 11), (10, 16)), ((14, 11), (14, 16))] as [((Double, Double), (Double, Double))] {
+                    path.move(to: CGPoint(x: from.0, y: from.1))
+                    path.addLine(to: CGPoint(x: to.0, y: to.1))
+                }
+            }
+            .applying(CGAffineTransform(scaleX: unit, y: unit))
+            .stroke(style: StrokeStyle(lineWidth: 2.1 * unit, lineCap: .round))
+            .frame(width: 24 * unit, height: 24 * unit)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Name and status share a line. Where they don't fit, the status moves below.
+private struct TitleLine: View {
+    let state: DayActivityAttributes.ContentState
+    let isStale: Bool
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                title
+                Spacer(minLength: 0)
+                detail
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                detail
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .lineLimit(1)
+        .contentTransition(.identity)
+        .transition(.identity)
     }
 
-    /// Minutes shorten to "18 min" where "18 Minuten" has no room.
-    @ViewBuilder
-    private var content: some View {
+    private var title: some View { Text(state.title).font(.headline) }
+    private var detail: some View { Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.secondary) }
+}
+
+/// Every time runs by itself: the system draws it from points in time, without updates from the app.
+/// A running text would claim all the width there is, so the widest text it can become reserves the room.
+private struct TimeText: View {
+    let state: DayActivityAttributes.ContentState
+    let isStale: Bool
+    var isCompact = false
+
+    var body: some View {
+        if let widest {
+            Text(widest)
+                .hidden()
+                .overlay(alignment: .trailing) {
+                    time.minimumScaleFactor(0.6).multilineTextAlignment(.trailing)
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .contentTransition(.identity)
+                .transition(.identity)
+        } else if isCompact {
+            Text("Bereit").fixedSize()
+        }
+    }
+
+    private var widest: String? {
         switch state.phase {
         case .ready:
-            if let minutes = state.minutes { Text("\(minutes) min") }
+            return state.minutes.map { "\($0) min" }
+        case .focus, .pause:
+            guard let end = state.end else { return nil }
+            let minutes = Int(abs(end.timeIntervalSinceNow) / 60) + 1
+            let digits = String(repeating: "0", count: max(state.isOver(isStale) ? 2 : 1, String(minutes).count))
+            return "\(state.isOver(isStale) ? "+" : "")\(digits) min"
+        case .sport:
+            return switch hours { case 0: "00:00"; case ..<10: "0:00:00"; default: "00:00:00" }
+        case .stopped:
+            return MeasuredTime.text(state.recorded)
+        }
+    }
+
+    /// The redraw at a full hour may come a moment early.
+    private var hours: Int {
+        state.start.map { Int((Date.now.timeIntervalSince($0) + (isStale ? 2 : 0)) / 3600) } ?? 0
+    }
+
+    @ViewBuilder
+    private var time: some View {
+        switch state.phase {
+        case .ready:
+            Text(widest ?? "")
         case .focus, .pause:
             if let end = state.end {
-                if state.isOver {
-                    Text(.currentDate, format: .offset(to: end, allowedFields: [.minute], maxFieldCount: 1, sign: .always()))
-                        .textVariant(.sizeDependent)
+                if state.isOver(isStale) {
+                    Text("+\(Text(.durationOffset(to: end), format: Self.minutes(rounded: .down)))")
                 } else {
-                    // Like the app: the last minute still counts as one.
-                    Text(.currentDate, format: .offset(to: end.addingTimeInterval(59), allowedFields: [.minute], maxFieldCount: 1, sign: .never))
-                        .textVariant(.sizeDependent)
+                    Text(.durationOffset(to: end), format: Self.minutes(rounded: .up))
                 }
-            } else if let start = state.start {
-                Text(timerInterval: start...start.addingTimeInterval(172_800), countsDown: false)
             }
         case .sport:
             if let start = state.start {
-                Text(timerInterval: start...start.addingTimeInterval(172_800), countsDown: false)
+                Text(.durationOffset(to: start), format: hours == 0
+                    ? Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 2))
+                    : Duration.TimeFormatStyle(pattern: .hourMinuteSecond))
             }
         case .stopped:
             Text(MeasuredTime.text(state.recorded))
         }
     }
-}
 
-/// Beside the camera there is only room for digits. The system writes minutes out ("18 Minuten"),
-/// which would stretch the island, so time runs as "17:32" here.
-private struct CompactTime: View {
-    let state: DayActivityAttributes.ContentState
-
-    var body: some View {
-        content
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .multilineTextAlignment(.trailing)
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if state.phase == .focus || state.phase == .pause, let start = state.start, let end = state.end, start < end {
-            if state.isOver {
-                Text("+\(Text(timerInterval: end...end.addingTimeInterval(172_800), countsDown: false))")
-                    .frame(maxWidth: 52)
-            } else {
-                // A running time claims all the width it can get.
-                Text(timerInterval: start...end, countsDown: true)
-                    .frame(maxWidth: end.timeIntervalSince(start) >= 3600 ? 58 : 44)
-            }
-        } else if state.phase == .stopped || state.phase == .ready {
-            TimeText(state: state)
-        } else {
-            TimeText(state: state).frame(maxWidth: 58)
-        }
+    /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
+    private static func minutes(rounded rule: FloatingPointRoundingRule) -> Duration.UnitsFormatStyle {
+        .units(allowed: [.minutes], width: .abbreviated, fractionalPart: .hide(rounded: rule)).locale(Locale(identifier: "en_US"))
     }
 }
 
@@ -177,39 +238,34 @@ private struct ActionRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            switch state.phase {
-            case .ready:
+            if state.phase == .ready {
                 // Starting stays a tap of its own in the app.
-                Link(destination: DayActivityLink.current) { ActionLabel("Zum Block", isStrong: true, tint: state.tint) }
-            case .focus:
-                button(.finish, "Block beenden")
-            case .sport:
-                button(.stop, "Zeit stoppen")
-            case .stopped:
-                button(.resume, "Fortsetzen")
-                button(.finish, "Sport beenden", isStrong: true)
-            case .pause:
-                button(.endPause, "Pause beenden")
+                Link(destination: DayActivityLink.current) { ActionLabel("Zum Block", tint: state.tint) }
+                    .transition(.identity)
+            } else {
+                ForEach(state.actions, id: \.step) { action in
+                    Button(intent: TakeStepIntent(action.step, token: state.token)) {
+                        ActionLabel(action.title, tint: action.isStrong ? state.tint : nil)
+                    }
+                    // The old label is gone before the new ones appear, so they never overlap.
+                    .transition(.identity)
+                }
             }
         }
-    }
-
-    private func button(_ step: DayActivityStep, _ title: String, isStrong: Bool = false) -> some View {
-        Button(intent: TakeStepIntent(step, token: state.token)) {
-            ActionLabel(title, isStrong: isStrong, tint: state.tint)
-        }
         .buttonStyle(.plain)
+        .contentTransition(.identity)
+        .animation(nil, value: state)
     }
 }
 
+/// A capsule of its own for every action, with a fine light edge like glass.
 private struct ActionLabel: View {
     let title: String
-    let isStrong: Bool
-    let tint: Color
+    /// Set for the action that leads on.
+    let tint: Color?
 
-    init(_ title: String, isStrong: Bool, tint: Color) {
+    init(_ title: String, tint: Color?) {
         self.title = title
-        self.isStrong = isStrong
         self.tint = tint
     }
 
@@ -217,62 +273,73 @@ private struct ActionLabel: View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .background(isStrong ? AnyShapeStyle(tint.opacity(0.4)) : AnyShapeStyle(.fill.secondary), in: .rect(cornerRadius: 13, style: .continuous))
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(tint.map { AnyShapeStyle($0.opacity(0.32)) } ?? AnyShapeStyle(.primary.opacity(0.14)), in: .capsule)
+            .overlay { Capsule().strokeBorder(.linearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7) }
+            .contentShape(.capsule)
     }
 }
 
 // MARK: - Texts
 
 private extension DayActivityAttributes.ContentState {
-    var isOver: Bool { end.map { $0 <= .now } ?? false }
+    struct Action {
+        let step: DayActivityStep
+        let title: String
+        var isStrong = false
+    }
+
+    var actions: [Action] {
+        switch phase {
+        case .ready: []
+        case .focus: [Action(step: .finish, title: "Block beenden")]
+        case .sport: [Action(step: .stop, title: "Zeit stoppen")]
+        case .stopped: [Action(step: .resume, title: "Fortsetzen"), Action(step: .finish, title: "Sport beenden", isStrong: true)]
+        case .pause: [Action(step: .endPause, title: "Pause beenden")]
+        }
+    }
+
+    /// The system draws again when the planned time is over, perhaps a moment early.
+    func isOver(_ isStale: Bool) -> Bool {
+        guard phase == .focus || phase == .pause, let end else { return false }
+        return isStale || end <= .now
+    }
 
     var tint: Color { isSport ? .green : .indigo }
 
-    var symbol: String {
+    var systemSymbol: String {
         switch phase {
-        case .pause, .stopped: "pause.fill"
-        case .ready, .focus, .sport: isSport ? "figure.run" : "target"
+        case .ready: "play.circle"
+        case .focus: "target"
+        case .pause: "cup.and.saucer"
+        case .sport: symbol ?? "figure.run"
+        case .stopped: "stopwatch"
         }
     }
 
-    /// The kind of thing on the lock screen.
-    var label: String {
+    var symbolLabel: String {
         switch phase {
-        case .ready: "Als Nächstes"
+        case .ready: "Bereit"
         case .focus: "Fokus"
-        case .sport, .stopped: "Sport"
         case .pause: "Pause"
+        case .sport: "Sport läuft"
+        case .stopped: "Zeit gestoppt"
         }
     }
 
-    var islandTitle: String { phase == .ready ? "\(title) ist bereit" : title }
-
-    var detail: String {
+    func detail(isStale: Bool) -> String {
         switch phase {
-        case .ready: "Bereit zum Start"
-        case .focus:
-            end.map { isOver ? "Geplante Zeit erreicht" : "Voraussichtlich bis \($0.formatted(Self.clock))" } ?? "Verstrichen"
-        case .sport: "Verstrichen"
+        case .ready: "Bereit"
+        case .focus: isOver(isStale) ? "Über Plan" : end.map { "Bis \($0.formatted(Self.clock))" } ?? ""
+        case .pause: next.map { "Danach \($0)" } ?? ""
+        case .sport: "Stoppuhr"
         case .stopped: "Zeit gestoppt"
-        case .pause: next.map { "Danach · \($0)" } ?? "Danach ist der Tag geschafft"
         }
     }
 
     private static var clock: Date.FormatStyle {
         Date.FormatStyle(locale: Locale(identifier: "de_DE")).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
     }
-}
-
-// MARK: - Previews
-
-#Preview("Sperrbildschirm", as: .content, using: DayActivityAttributes(runID: UUID())) {
-    DayActivityWidget()
-} contentStates: {
-    DayActivityAttributes.ContentState(phase: .focus, title: "Lernen", isSport: false, start: .now.addingTimeInterval(-420), end: .now.addingTimeInterval(1080), token: "")
-    DayActivityAttributes.ContentState(phase: .pause, title: "Kurze Pause", isSport: false, next: "Programmieren", start: .now, end: .now.addingTimeInterval(180), token: "")
-    DayActivityAttributes.ContentState(phase: .ready, title: "Programmieren", isSport: false, minutes: 45, token: "")
-    DayActivityAttributes.ContentState(phase: .sport, title: "Krafttraining", isSport: true, start: .now.addingTimeInterval(-757), token: "")
-    DayActivityAttributes.ContentState(phase: .stopped, title: "Krafttraining", isSport: true, recorded: 757, token: "")
 }

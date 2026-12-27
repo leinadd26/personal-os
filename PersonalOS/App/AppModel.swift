@@ -13,6 +13,8 @@ final class AppModel {
     let runs: RunStore?
     let sync: SyncStore
     private let activity = DayActivityPresenter()
+    /// A step from the lock screen updates the display itself.
+    private var isTakingStep = false
 
     init() {
         isPhone = UIDevice.current.userInterfaceIdiom == .phone
@@ -25,10 +27,11 @@ final class AppModel {
         library.onChange = { [sync] in sync.noteChange() }
         guard let runs else { return }
         runs.onChange = { [weak self] in
-            self?.sync.noteChange()
-            self?.showActivity(isStep: true)
+            guard let self, !isTakingStep else { return }
+            showActivity(isStep: true)
+            sync.noteChange()
         }
-        TakeStepIntent.handler = { [weak self] step, token in await self?.take(step, token) }
+        TakeStepIntent.handler = { [weak self] step, token, tapped in await self?.take(step, token, tapped) }
         // Whatever is left over from earlier follows the run again.
         showActivity()
     }
@@ -43,16 +46,25 @@ final class AppModel {
     }
 
     /// A step from the lock screen, through the same store as in the app.
-    private func take(_ step: DayActivityStep, _ token: String) async {
+    private func take(_ step: DayActivityStep, _ token: String, _ tapped: Date) async {
         guard let runs, let step = DayRun.Step(rawValue: step.rawValue) else { return }
-        withAnimation(.planEdit) { _ = runs.perform(step, for: token) }
+        // Saved on the device first, then shown. Everything else waits until after that.
+        isTakingStep = true
+        withAnimation(.planEdit) { _ = runs.perform(step, for: token, tapped: tapped) }
+        isTakingStep = false
         // Also after a refused tap, so that an outdated display is corrected.
         await activity.show(runs.run, library: library)
+        sync.noteChange()
         if sync.pendingCount > 0 { enterBackground() }
     }
 
     /// On every return to the app.
     func becomeActive() async {
+        #if DEBUG
+        if let sample = DayActivityAttributes.ContentState.requestedSample {
+            return await activity.show(sample, runID: UUID(), mayStart: true)
+        }
+        #endif
         showActivity()
         await sync.resume()
     }

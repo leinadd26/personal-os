@@ -144,18 +144,21 @@ final class RunStore {
 
     /// - Returns: whether the step was taken.
     @discardableResult
-    func perform(_ step: DayRun.Step) -> Bool {
-        guard isDeliberate(), run?.perform(step, at: clock()) == true else { return false }
+    func perform(_ step: DayRun.Step) -> Bool { perform(step, at: clock()) }
+
+    private func perform(_ step: DayRun.Step, at date: Date) -> Bool {
+        guard isDeliberate(), run?.perform(step, at: date) == true else { return false }
         save()
         return true
     }
 
     /// A step from outside the app's own pages. It names what it was offered for, so that an old or
     /// repeated tap can never reach another block.
+    /// - Parameter tapped: when it was tapped by the device's clock. The time counts up to there.
     @discardableResult
-    func perform(_ step: DayRun.Step, for expected: String) -> Bool {
-        guard run?.token == expected else { return false }
-        return perform(step)
+    func perform(_ step: DayRun.Step, for expected: String, tapped: Date = .now) -> Bool {
+        guard let run, run.token == expected else { return false }
+        return perform(step, at: max(run.changedAt, time(at: tapped)))
     }
 
     func showCurrentEntry() { showRequests += 1 }

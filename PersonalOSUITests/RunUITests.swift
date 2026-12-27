@@ -174,11 +174,11 @@ final class RunUITests: XCTestCase {
         let top = card.frame.minY
         for next in ["Block beenden", "Pause beenden", "Block starten", "Block beenden", "Block starten", "Zeit stoppen", "Sport beenden", "Pause beenden", "Block starten", "Block beenden"] {
             advance(app, runAction(app), then: next)
-            Thread.sleep(forTimeInterval: 0.6)
+            Thread.sleep(forTimeInterval: 1)
             XCTAssertEqual(card.frame.minY, top, accuracy: 1, "Before \(next)")
         }
         advance(app, "Block beenden", then: nil)
-        Thread.sleep(forTimeInterval: 0.6)
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(card.frame.minY, top, accuracy: 1, "At the end of the day")
 
         // Also from further up, and after turning
@@ -195,8 +195,7 @@ final class RunUITests: XCTestCase {
         func check(_ name: String, inTimeline count: Int, line: UInt = #line) {
             let rows = elements(app, "run-anchor").matching(NSPredicate(format: "label CONTAINS %@", name))
             XCTAssertEqual(rows.count, count, "\(name) in the timeline", line: line)
-            let texts = app.staticTexts.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
-            let onCard = texts.filter { $0.identifier != "run-anchor" }
+            let onCard = elements(app, "run-card").firstMatch.staticTexts.matching(NSPredicate(format: "label == %@", name))
             XCTAssertEqual(onCard.count, 1 - count, "\(name) on the card", line: line)
         }
         tap(app.buttons["try-example"])
@@ -244,7 +243,8 @@ final class RunUITests: XCTestCase {
             let block = elements(app, "next-block").firstMatch.frame
             XCTAssertEqual(pause.height, usual, accuracy: 1, name)
             XCTAssertLessThan(pause.height, textSize == nil ? 40 : 80, name)
-            XCTAssertLessThan(block.minY - pause.maxY, 4, name)
+            // iOS 27 measures up to the symbol instead of the whole row.
+            XCTAssertLessThan(block.minY - pause.maxY, 9, name)
             capture(app, "iphone-compact-\(name)-portrait-dark")
         }
     }

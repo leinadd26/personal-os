@@ -11,6 +11,7 @@ struct RunDayView: View {
     /// `nil` until it has been measured.
     @State private var pastHeight: CGFloat?
     @State private var cardHeight: CGFloat = 0
+    @State private var settling: Task<Void, Never>?
 
     private let padding: CGFloat = 20
 
@@ -43,6 +44,10 @@ struct RunDayView: View {
                         .padding(.horizontal, padding)
                     }
                     .scrollIndicators(.hidden)
+                    // Whoever scrolls decides where the page stays.
+                    .onScrollPhaseChange { _, phase in
+                        if phase == .tracking || phase == .interacting { settling?.cancel() }
+                    }
                     .onScrollGeometryChange(for: Bool.self) { [wasAway = isAway, top = pastHeight ?? 0, height = cardHeight] page in
                         EntryPosition(top: top, height: height).isAway(in: page, wasAway: wasAway)
                     } action: { _, isAway in self.isAway = isAway }
@@ -52,6 +57,7 @@ struct RunDayView: View {
             // Only a step or another day moves the page, never the passing of time.
             .onChange(of: run.phase) {
                 withAnimation(.planEdit) { reader.scrollTo(ID.current, anchor: .top) }
+                settle(reader)
             }
             .onChange(of: runs.showRequests) {
                 withAnimation(.planEdit) { reader.scrollTo(ID.current, anchor: .top) }
@@ -61,6 +67,17 @@ struct RunDayView: View {
     }
 
     private enum ID { case current }
+
+    /// The rows above are still growing while the page moves, so on a busy phone it can end up a row
+    /// short. Once everything stands still, this makes up for it. Usually there is nothing left to do.
+    private func settle(_ reader: ScrollViewProxy) {
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.planEdit) { reader.scrollTo(ID.current, anchor: .top) }
+        }
+    }
 
     // MARK: Header
 

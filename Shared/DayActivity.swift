@@ -40,7 +40,8 @@ extension DayActivityAttributes.ContentState {
     func nextRedraw(after now: Date) -> Date? {
         switch phase {
         case .focus, .pause:
-            return end.flatMap { $0 > now ? $0 : nil }
+            guard let end, end > now else { return nil }
+            return isNearEnd(at: now) ? end : end - Self.nearEnd
         case .sport:
             guard let start else { return nil }
             return [1, 10].map { start.addingTimeInterval($0 * 3600) }.first { $0 > now }
@@ -48,6 +49,15 @@ extension DayActivityAttributes.ContentState {
             return nil
         }
     }
+
+    /// The last minutes show more than one kind of time, which takes the system several times as long
+    /// to draw. So this waits until they are near, and a step just taken shows at once.
+    func isNearEnd(at now: Date) -> Bool {
+        end.map { $0.timeIntervalSince(now) <= Self.nearEnd } ?? false
+    }
+
+    /// The seconds begin at six minutes. The system may draw more than a minute late.
+    private static let nearEnd: TimeInterval = 480
 }
 
 /// The steps the lock screen offers. The names are the ones the app's own steps use.

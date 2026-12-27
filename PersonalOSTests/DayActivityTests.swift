@@ -94,6 +94,16 @@ struct DayActivityTests {
         #expect(state(run)?.nextRedraw(after: after(30)) == nil)
     }
 
+    @Test func thePlannedTimeIsRedrawnBeforeItsLastMinutesAndAtItsEnd() throws {
+        var run = try makeRun(ActivityBlock(kind: .productive, durationMinutes: 25))
+        run.perform(.start, at: start)
+        #expect(state(run)?.nextRedraw(after: after(10)) == after(17 * 60))
+        #expect(state(run)?.isNearEnd(at: after(10)) == false)
+        #expect(state(run)?.isNearEnd(at: after(17 * 60)) == true)
+        #expect(state(run)?.nextRedraw(after: after(17 * 60)) == after(25 * 60))
+        #expect(state(run)?.nextRedraw(after: after(25 * 60)) == nil)
+    }
+
     @Test func theStepsHaveTheNamesTheAppUses() {
         for step in [DayActivityStep.stop, .resume, .finish, .endPause] {
             #expect(DayRun.Step(rawValue: step.rawValue) != nil)

@@ -210,7 +210,7 @@ private struct TimeText: View {
         case .focus, .pause:
             guard let end = state.end else { return nil }
             let left = end.timeIntervalSinceNow
-            if state.isOver(isStale) || left <= 0 {
+            if state.isOver {
                 return "+\(String(repeating: "0", count: max(2, String(Int(-left / 60)).count))):00"
             }
             // Followed by "+0:00", which is not wider.
@@ -221,6 +221,8 @@ private struct TimeText: View {
             return MeasuredTime.text(state.recorded)
         }
     }
+
+    private var isNearEnd: Bool { isStale || state.isNearEnd(at: .now) }
 
     /// The redraw at a full hour may come a moment early.
     private var hours: Int {
@@ -234,7 +236,7 @@ private struct TimeText: View {
             Text(widest ?? "")
         case .focus, .pause:
             if let end = state.end {
-                if state.isOver(isStale) { extra(since: end) } else { countdown(to: end) }
+                if state.isOver { extra(since: end) } else if isNearEnd { lastMinutes(to: end) } else { countdown(to: end) }
             }
         case .sport:
             if let start = state.start {
@@ -249,17 +251,33 @@ private struct TimeText: View {
         }
     }
 
+    /// Far from the end. Should the system never draw again, the time still runs on correctly, only
+    /// with "0:59" instead of "59 s".
+    private func countdown(to end: Date) -> some View {
+        let seconds = end - 359
+        return ZStack(alignment: .trailing) {
+            minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true)
+            ZStack(alignment: .trailing) {
+                Text(timerInterval: min(state.start ?? .now, end - 1)...end, countsDown: true, showsHours: false).shown(until: end + 1)
+                extra(since: end).shown(from: end + 1).accessibilityHidden(true)
+            }
+            .shown(from: seconds)
+        }
+    }
+
+    /// A minute that has begun still counts.
+    private func minutesLeft(to end: Date) -> some View {
+        Text(.dateRange(endingAt: end + 59), format: Self.minutes)
+    }
+
     /// The same reading as in the app (`PlannedTime`): whole minutes, seconds for the last six, and the
     /// extra time. All of them run from the start, and each shows only while it is its turn.
-    private func countdown(to end: Date) -> some View {
+    private func lastMinutes(to end: Date) -> some View {
         let start = min(state.start ?? .now, end - 1)
         let seconds = end - 359, last = end - 59
         return ZStack(alignment: .trailing) {
             if seconds > .now {
-                // A minute that has begun still counts.
-                Text(.dateRange(endingAt: end + 59), format: Self.minutes)
-                    .shown(until: seconds)
-                    .accessibilityHidden(true)
+                minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true)
             }
             if last > .now {
                 Text(timerInterval: start...end, countsDown: true, showsHours: false)
@@ -340,13 +358,13 @@ private struct DetailText: View {
     let alignment: Alignment
 
     var body: some View {
-        if state.phase == .focus, let end = state.end, !state.isOver(isStale) {
+        if state.phase == .focus, let end = state.end, !state.isOver, isStale || state.isNearEnd(at: .now) {
             ZStack(alignment: alignment) {
-                Text(state.detail(isStale: false)).shown(until: end + 1)
-                Text(state.detail(isStale: true)).shown(from: end + 1).accessibilityHidden(true)
+                Text(state.detail(isOver: false)).shown(until: end + 1)
+                Text(state.detail(isOver: true)).shown(from: end + 1).accessibilityHidden(true)
             }
         } else {
-            Text(state.detail(isStale: isStale))
+            Text(state.detail(isOver: state.isOver))
         }
     }
 }
@@ -482,9 +500,9 @@ private extension DayActivityAttributes.ContentState {
     var isMainStrong: Bool { phase == .ready || phase == .stopped }
 
     /// The system draws again when the planned time is over, perhaps a moment early.
-    func isOver(_ isStale: Bool) -> Bool {
+    var isOver: Bool {
         guard phase == .focus || phase == .pause, let end else { return false }
-        return isStale || end <= .now
+        return end <= .now + 1
     }
 
     /// A little lighter than in the app, to stand out on black and on glass.
@@ -510,10 +528,10 @@ private extension DayActivityAttributes.ContentState {
         }
     }
 
-    func detail(isStale: Bool) -> String {
+    func detail(isOver: Bool) -> String {
         switch phase {
         case .ready: "Bereit"
-        case .focus: isOver(isStale) ? "Über Plan" : end.map { "Bis \($0.formatted(Self.clock))" } ?? ""
+        case .focus: isOver ? "Über Plan" : end.map { "Bis \($0.formatted(Self.clock))" } ?? ""
         case .pause: next.map { "Danach \($0)" } ?? ""
         case .sport: "Stoppuhr"
         case .stopped: "Zeit gestoppt"

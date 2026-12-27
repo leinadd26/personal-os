@@ -68,7 +68,7 @@
 - **Trennlinie unter der letzten Zeile.** Das System blendet sie beim Ziehen aus der Palette ein, obwohl alle Trennlinien ausgeblendet sind. `ListClipDisabler` macht sie über eine leere Maske unsichtbar. Ordnet ein künftiges iOS die Ansichten anders an, wäre nur die Linie wieder zu sehen.
 - **Undo** gilt für die letzte Löschung und verschwindet nach 5 Sekunden.
 - **Seitenwechsel während des Tippens.** Erst schließt die Tastatur, 150 ms später wechselt die Seite (`afterTyping`). Verschwindet das Textfeld, während das System seinen Fokus noch umstellt, beendet UIKit die App.
-- **Speicherung nur auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, sind die Pläne weg. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
+- **Speicherung auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, kommen nur abgeglichene Pläne zurück. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
 - **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
 - **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
 - **Workspaces sind Beispiele.** Fenster und Startinhalte lassen sich auf dem iPad nur ansehen. Der PC-Status ist ohne Verbindung immer unbekannt; Online und Offline gibt es nur in Previews und Debug-Builds (`-computerStatus online`).
@@ -77,5 +77,5 @@
 - **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.
 - **Fortschritt auf dem iPad** steht in der Übersicht neben dem Namen des Blocks, als Uhrzeit oder gemessene Dauer. Eine mitlaufende Uhr gibt es dort nicht, weil das iPad nur den zuletzt empfangenen Stand kennt.
 - **Sperrbildschirm und Dynamic Island** zeigen denselben Zustand wie die App. „Block starten“ gibt es dort nicht: Nach der Pause führt „Zum Block“ in die App.
-- **Das iPad** weiß noch nichts von der Ausführung, daher ist beim erneuten Bearbeiten alles änderbar.
+- **Beim erneuten Bearbeiten** ist auf dem iPad alles änderbar. Was das iPhone schon begonnen oder beendet hat, bleibt dort trotzdem erhalten.
 - **Bildschirm wach** bleibt nur im Querformat, während Zeit gemessen wird.

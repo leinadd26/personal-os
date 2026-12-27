@@ -163,6 +163,31 @@ final class RunUITests: XCTestCase {
         capture(app, "iphone-history-portrait-dark")
     }
 
+    /// Every step leaves the card at the top, however much was added above it.
+    @MainActor
+    func testEveryStepKeepsTheCardAtTheTop() {
+        let app = launchPhone("empty")
+        tap(app.buttons["try-example"])
+        XCTAssertTrue(app.buttons["run-action"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        let card = elements(app, "run-card").firstMatch
+        let top = card.frame.minY
+        for next in ["Block beenden", "Pause beenden", "Block starten", "Block beenden", "Block starten", "Zeit stoppen", "Sport beenden", "Pause beenden", "Block starten", "Block beenden"] {
+            advance(app, runAction(app), then: next)
+            Thread.sleep(forTimeInterval: 0.6)
+            XCTAssertEqual(card.frame.minY, top, accuracy: 1, "Before \(next)")
+        }
+        advance(app, "Block beenden", then: nil)
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertEqual(card.frame.minY, top, accuracy: 1, "At the end of the day")
+
+        // Also from further up, and after turning
+        app.swipeDown()
+        turn(.landscapeLeft)
+        turn(.portrait)
+        XCTAssertEqual(card.frame.minY, top, accuracy: 1, "After turning")
+    }
+
     /// The anchor before the waiting block is on the card, after the start it is in the past.
     @MainActor
     func testAnAnchorIsShownOnce() {

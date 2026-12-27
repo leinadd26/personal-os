@@ -7,7 +7,8 @@ struct RunDayView: View {
 
     /// The current entry has been scrolled away.
     @State private var isAway = false
-    @State private var pastHeight: CGFloat = 0
+    /// `nil` until it has been measured.
+    @State private var pastHeight: CGFloat?
     @State private var cardHeight: CGFloat = 0
 
     private let padding: CGFloat = 20
@@ -20,7 +21,13 @@ struct RunDayView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             RunTimeline(rows: run.timeline.past, run: run, isPast: true)
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pastHeight = $0 }
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                    // Only now is it known how far a step has moved the current entry down.
+                                    withAnimation(pastHeight == nil ? nil : .planEdit) {
+                                        reader.scrollTo(ID.current, anchor: .top)
+                                    }
+                                    pastHeight = height
+                                }
                             VStack(alignment: .leading, spacing: 0) {
                                 RunCard(runs: runs, run: run)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
@@ -35,7 +42,7 @@ struct RunDayView: View {
                         .padding(.horizontal, padding)
                     }
                     .scrollIndicators(.hidden)
-                    .onScrollGeometryChange(for: Bool.self) { [wasAway = isAway, top = pastHeight, height = cardHeight] page in
+                    .onScrollGeometryChange(for: Bool.self) { [wasAway = isAway, top = pastHeight ?? 0, height = cardHeight] page in
                         EntryPosition(top: top, height: height).isAway(in: page, wasAway: wasAway)
                     } action: { _, isAway in self.isAway = isAway }
                 }
@@ -369,6 +376,7 @@ private struct RunTimeline: View {
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             // Behind the row, so that the line follows its height instead of stretching it.
             .background(alignment: .leading) { ThreadLine().frame(width: symbolSize) }
+            .geometryGroup()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("next-pause")
     }

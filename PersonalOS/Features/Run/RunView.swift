@@ -105,6 +105,8 @@ struct RunActionButton: View {
                         .id(title)
                         .transition(.takingTurns)
                 }
+                // The new title moves along with the button.
+                .geometryGroup()
             }
             .accessibilityLabel(step.title(for: run.currentBlock))
             .buttonStyle(RunButtonStyle(tint: step.isProminent(for: run.currentBlock) ? run.tint : nil))

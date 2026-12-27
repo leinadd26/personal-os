@@ -50,7 +50,7 @@ final class DayActivityUITests: XCTestCase {
     /// The time changes its format by itself, without the app.
     @MainActor
     func testTurningPoints() {
-        for (name, times, pause) in [("26-hour-turns", 3, 10.0), ("28-six-minutes", 8, 4), ("29-last-minute", 20, 4)] {
+        for (name, times, pause) in [("26-hour-turns", 3, 10.0), ("28-six-minutes", 6, 4), ("29-last-minute", 24, 2.5)] {
             let app = launchPhone("empty", extra: ["-activity", name])
             Thread.sleep(forTimeInterval: 1)
             XCUIDevice.shared.press(.home)

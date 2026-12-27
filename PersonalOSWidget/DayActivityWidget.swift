@@ -265,15 +265,29 @@ private struct TimeText: View {
                 Text(timerInterval: start...end, countsDown: true, showsHours: false)
                     .shown(from: seconds, until: last)
             }
-            Text(.dateRange(endingAt: end + 0.99), format: Self.seconds)
-                // Writes "59 s", which English and German don't.
-                .environment(\.locale, Locale(identifier: "fr_FR"))
-                .shown(from: last, until: end)
-                .accessibilityHidden(true)
-            extra(since: end)
-                .shown(from: end)
-                .accessibilityHidden(true)
+            if end - 9 > .now {
+                lastSeconds(start...end, digits: "00").shown(from: last, until: end - 9).accessibilityHidden(true)
+            }
+            lastSeconds(start...end, digits: "0").shown(from: end - 9, until: end + 1).accessibilityHidden(true)
+            extra(since: end).shown(from: end + 1).accessibilityHidden(true)
         }
+    }
+
+    /// "59 s" and "9 s". No format of the system counts seconds alone and keeps running, so this
+    /// shows only the last digits of "0:59".
+    private func lastSeconds(_ range: ClosedRange<Date>, digits: String) -> some View {
+        HStack(spacing: 0) {
+            Text(digits)
+                .hidden()
+                .overlay(alignment: .trailing) {
+                    Text(timerInterval: range, countsDown: true, showsHours: false)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 90, alignment: .trailing)
+                }
+                .clipped()
+            Text(" s")
+        }
+        .minimumScaleFactor(1)
     }
 
     private func extra(since end: Date) -> some View {
@@ -282,7 +296,6 @@ private struct TimeText: View {
 
     /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
     private static let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: english, fields: [.minute])
-    private static let seconds = Date.ComponentsFormatStyle(style: .abbreviated, locale: Locale(identifier: "fr_FR"), fields: [.second])
     private static let minutesAndSeconds = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
     private static let english = Locale(identifier: "en_US")
 }
@@ -329,8 +342,8 @@ private struct DetailText: View {
     var body: some View {
         if state.phase == .focus, let end = state.end, !state.isOver(isStale) {
             ZStack(alignment: alignment) {
-                Text(state.detail(isStale: false)).shown(until: end)
-                Text(state.detail(isStale: true)).shown(from: end).accessibilityHidden(true)
+                Text(state.detail(isStale: false)).shown(until: end + 1)
+                Text(state.detail(isStale: true)).shown(from: end + 1).accessibilityHidden(true)
             }
         } else {
             Text(state.detail(isStale: isStale))

@@ -170,6 +170,8 @@ private struct TimeText: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
+                // Text prefers this over the language of the format.
+                .environment(\.locale, Self.english)
                 .contentTransition(.identity)
                 .transition(.identity)
         } else if isCompact {
@@ -206,9 +208,10 @@ private struct TimeText: View {
         case .focus, .pause:
             if let end = state.end {
                 if state.isOver(isStale) {
-                    Text("+\(Text(.durationOffset(to: end), format: Self.minutes(rounded: .down)))")
+                    Text("+\(Text(.dateRange(startingAt: end), format: Self.minutes))")
                 } else {
-                    Text(.durationOffset(to: end), format: Self.minutes(rounded: .up))
+                    // Like in the app, a minute that has begun still counts.
+                    Text(.dateRange(endingAt: end.addingTimeInterval(59)), format: Self.minutes)
                 }
             }
         case .sport:
@@ -223,9 +226,8 @@ private struct TimeText: View {
     }
 
     /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
-    private static func minutes(rounded rule: FloatingPointRoundingRule) -> Duration.UnitsFormatStyle {
-        .units(allowed: [.minutes], width: .abbreviated, fractionalPart: .hide(rounded: rule)).locale(Locale(identifier: "en_US"))
-    }
+    private static let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: english, fields: [.minute])
+    private static let english = Locale(identifier: "en_US")
 }
 
 private struct PlannedProgress: View {

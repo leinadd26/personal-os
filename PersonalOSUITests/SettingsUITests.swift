@@ -101,4 +101,37 @@ final class PhoneSettingsUITests: XCTestCase {
         tap(app.buttons["settings-close"])
         XCTAssertEqual(runAction(app), "Block beenden")
     }
+
+    /// Trying the example out beside a real day, and back to exactly that day.
+    @MainActor
+    func testTheExampleLeavesTheRealDayAlone() {
+        let app = launchPhone("overview")
+        let name = elements(app, "run-name").firstMatch.label
+        let position = elements(app, "run-position").firstMatch.label
+        tap(app.buttons["settings"])
+        capture(app, "iphone-settings-example")
+        tap(app.buttons["start-example"])
+        XCTAssertTrue(app.buttons["example-menu"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["settings-close"].exists)
+        advance(app, "Block starten", then: "Block beenden")
+
+        // Turning back in the middle of a block
+        tap(app.buttons["example-menu"])
+        tap(app.buttons["Beispieltag zurücksetzen"].firstMatch)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(runAction(app), "Block starten")
+        XCTAssertEqual(elements(app, "run-position").firstMatch.label, "Block 1 von 4")
+
+        tap(app.buttons["example-menu"])
+        tap(app.buttons["Zurück zu meinem Tag"].firstMatch)
+        XCTAssertTrue(app.buttons["example-menu"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(elements(app, "run-name").firstMatch.label, name)
+        XCTAssertEqual(elements(app, "run-position").firstMatch.label, position)
+
+        // Not while the real day is under way
+        advance(app, "Block starten", then: "Block beenden")
+        tap(app.buttons["settings"])
+        XCTAssertTrue(app.buttons["start-example"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["start-example"].isEnabled)
+    }
 }

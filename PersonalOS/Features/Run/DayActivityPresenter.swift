@@ -1,6 +1,9 @@
 import ActivityKit
 import Foundation
 
+/// Not to be confused with the app's own `Activity`.
+private typealias LiveActivity = ActivityKit.Activity<DayActivityAttributes>
+
 /// Shows the running day on the lock screen and in the Dynamic Island. It only ever repeats what the
 /// run says. Without permission, or if the user takes it away, everything else works as before.
 @MainActor
@@ -23,7 +26,7 @@ final class DayActivityPresenter {
 
     private nonisolated static func apply(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool) async {
         var isShown = false
-        for activity in Activity<DayActivityAttributes>.activities {
+        for activity in LiveActivity.activities {
             let isAlive = activity.activityState == .active || activity.activityState == .stale
             guard let state, activity.attributes.runID == runID, isAlive, !isShown else {
                 await activity.end(nil, dismissalPolicy: .immediate)
@@ -33,7 +36,7 @@ final class DayActivityPresenter {
             if activity.content.state != state { await activity.update(content(state)) }
         }
         guard let state, let runID, !isShown, mayStart, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        _ = try? Activity.request(attributes: DayActivityAttributes(runID: runID), content: content(state))
+        _ = try? LiveActivity.request(attributes: DayActivityAttributes(runID: runID), content: content(state))
     }
 
     /// Becomes stale when the planned time is over, so that it is drawn again and shows the extra time.

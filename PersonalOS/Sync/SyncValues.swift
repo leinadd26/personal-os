@@ -14,11 +14,12 @@ extension SyncValue {
 
     /// `nil` if a newer app has written it, or if it is damaged.
     static func read(_ payload: Data) -> Self? {
-        struct Format: Decodable { let version: Int }
-        guard let format = try? JSONDecoder().decode(Format.self, from: payload), format.version <= currentVersion else { return nil }
+        guard let format = try? JSONDecoder().decode(SyncFormat.self, from: payload), format.version <= currentVersion else { return nil }
         return try? JSONDecoder().decode(Self.self, from: payload)
     }
 }
+
+private struct SyncFormat: Decodable { let version: Int }
 
 /// A confirmed plan. Drafts never leave the device.
 struct PlanValue: SyncValue {

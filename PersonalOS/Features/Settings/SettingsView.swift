@@ -46,7 +46,7 @@ struct SettingsView: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .frame(width: isPad ? 440 : nil, height: isPad ? 560 : nil)
+        .frame(width: isPad ? 440 : nil, height: isPad ? 480 : nil)
         .presentationSizing(.fitted)
         .presentationDetents(isPad ? [.large] : [.medium, .large])
         .environment(\.locale, Locale(identifier: "de_DE"))

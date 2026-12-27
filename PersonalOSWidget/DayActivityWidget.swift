@@ -64,8 +64,8 @@ private struct LockScreenView: View {
                 StateSymbol(state: state).font(.title2.weight(.medium))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.title).font(.headline).takesTurns(state.title)
-                    Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.primary.opacity(0.78))
-                        .takesTurns(state.detail(isStale: isStale))
+                    DetailText(state: state, isStale: isStale, alignment: .leading).font(.subheadline).foregroundStyle(.primary.opacity(0.78))
+                        .takesTurns("\(state.title)-\(state.phase)")
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -150,7 +150,7 @@ private struct IslandDetails: View {
         }
         .lineLimit(1)
         // As one piece, because another name may also need another arrangement.
-        .takesTurns("\(state.title)-\(state.detail(isStale: isStale))")
+        .takesTurns("\(state.title)-\(state.phase)")
         .animation(.step, value: state)
     }
 
@@ -166,7 +166,7 @@ private struct IslandDetails: View {
     }
 
     private var title: some View { Text(state.title) }
-    private var detail: some View { Text(state.detail(isStale: isStale)).foregroundStyle(.secondary) }
+    private var detail: some View { DetailText(state: state, isStale: isStale, alignment: .trailing).foregroundStyle(.secondary) }
 }
 
 /// Every time runs by itself: the system draws it from points in time, without updates from the app.
@@ -179,7 +179,6 @@ private struct TimeText: View {
     var body: some View {
         ZStack(alignment: .trailing) { content }
             .animation(.step, value: state)
-            .animation(.step, value: isStale)
     }
 
     @ViewBuilder
@@ -197,8 +196,8 @@ private struct TimeText: View {
                 .environment(\.locale, Self.english)
                 // Digits that roll one by one would show wrong times in between, such as 24:59 after 24:00.
                 .contentTransition(.identity)
-                // Going on after a stop shows the same time, so only another kind of time takes a turn.
-                .takesTurns("\(state.phase)-\(state.isOver(isStale))-\(widest)")
+                // The late redraw after the end of the plan shows nothing new, so it takes no turn.
+                .takesTurns("\(state.phase)-\(state.phase == .sport ? "" : state.token)")
         } else if isCompact {
             Text("Bereit").fixedSize().takesTurns("ready")
         }
@@ -210,10 +209,12 @@ private struct TimeText: View {
             return state.minutes.map { "\($0) min" }
         case .focus, .pause:
             guard let end = state.end else { return nil }
-            // Counting down only gets shorter. The extra time has room to grow.
-            let minutes = Int(abs(end.timeIntervalSinceNow) / 60)
-            let digits = String(repeating: "0", count: max(state.isOver(isStale) ? 2 : 1, String(minutes).count))
-            return "\(state.isOver(isStale) ? "+" : "")\(digits):00"
+            let left = end.timeIntervalSinceNow
+            if state.isOver(isStale) || left <= 0 {
+                return "+\(String(repeating: "0", count: max(2, String(Int(-left / 60)).count))):00"
+            }
+            // Followed by "+0:00", which is not wider.
+            return left > 359 ? "\(String(repeating: "0", count: String(Int(left / 60) + 1).count)) min" : "+0:00"
         case .sport:
             return switch hours { case 0: "00:00"; case ..<10: "0:00:00"; default: "00:00:00" }
         case .stopped:
@@ -233,14 +234,7 @@ private struct TimeText: View {
             Text(widest ?? "")
         case .focus, .pause:
             if let end = state.end {
-                if state.isOver(isStale) {
-                    Text("+\(Text(.durationOffset(to: end), format: Self.minutesAndSeconds))")
-                } else if let start = state.start, start < end {
-                    // The app changes from minutes to seconds near the end. Here that would need another
-                    // drawing at the right moment, which the system doesn't promise while the app sleeps.
-                    // So the seconds run all along, and the one drawing it does offer marks the end.
-                    Text(timerInterval: start...end, countsDown: true, showsHours: false)
-                }
+                if state.isOver(isStale) { extra(since: end) } else { countdown(to: end) }
             }
         case .sport:
             if let start = state.start {
@@ -255,8 +249,92 @@ private struct TimeText: View {
         }
     }
 
+    /// The same reading as in the app (`PlannedTime`): whole minutes, seconds for the last six, and the
+    /// extra time. All of them run from the start, and each shows only while it is its turn.
+    private func countdown(to end: Date) -> some View {
+        let start = min(state.start ?? .now, end - 1)
+        let seconds = end - 359, last = end - 59
+        return ZStack(alignment: .trailing) {
+            if seconds > .now {
+                // A minute that has begun still counts.
+                Text(.dateRange(endingAt: end + 59), format: Self.minutes)
+                    .shown(until: seconds)
+                    .accessibilityHidden(true)
+            }
+            if last > .now {
+                Text(timerInterval: start...end, countsDown: true, showsHours: false)
+                    .shown(from: seconds, until: last)
+            }
+            Text(.dateRange(endingAt: end + 0.99), format: Self.seconds)
+                // Writes "59 s", which English and German don't.
+                .environment(\.locale, Locale(identifier: "fr_FR"))
+                .shown(from: last, until: end)
+                .accessibilityHidden(true)
+            extra(since: end)
+                .shown(from: end)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func extra(since end: Date) -> some View {
+        Text("+\(Text(.durationOffset(to: end), format: Self.minutesAndSeconds))")
+    }
+
+    /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
+    private static let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: english, fields: [.minute])
+    private static let seconds = Date.ComponentsFormatStyle(style: .abbreviated, locale: Locale(identifier: "fr_FR"), fields: [.second])
     private static let minutesAndSeconds = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
     private static let english = Locale(identifier: "en_US")
+}
+
+/// Shows something from or until a point in time without another drawing. The system redraws a Live
+/// Activity up to half a minute late while the app sleeps, but it always moves progress lines on time.
+/// So such a line serves as a mask: empty it hides the content, full it shows all of it.
+private struct Gate: ViewModifier {
+    let time: Date
+    let opens: Bool
+
+    func body(content: Content) -> some View {
+        // Twice, because the empty line is not quite invisible.
+        content.mask { line }.mask { line }
+    }
+
+    private var line: some View {
+        ProgressView(timerInterval: time...(time + 0.1), countsDown: !opens) { EmptyView() } currentValueLabel: { EmptyView() }
+            .progressViewStyle(.linear)
+            .tint(.white)
+            .scaleEffect(x: 1.3, y: 16)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func shown(from start: Date? = nil, until end: Date? = nil) -> some View {
+        switch (start.flatMap { $0 > .now ? $0 : nil }, end) {
+        case (let start?, let end?): modifier(Gate(time: start, opens: true)).modifier(Gate(time: end, opens: false))
+        case (let start?, nil): modifier(Gate(time: start, opens: true))
+        case (nil, let end?): modifier(Gate(time: end, opens: false))
+        case (nil, nil): self
+        }
+    }
+}
+
+/// The second line of every state. "Bis 10:30" becomes "Über Plan" at exactly that time.
+private struct DetailText: View {
+    let state: DayActivityAttributes.ContentState
+    let isStale: Bool
+    let alignment: Alignment
+
+    var body: some View {
+        if state.phase == .focus, let end = state.end, !state.isOver(isStale) {
+            ZStack(alignment: alignment) {
+                Text(state.detail(isStale: false)).shown(until: end)
+                Text(state.detail(isStale: true)).shown(from: end).accessibilityHidden(true)
+            }
+        } else {
+            Text(state.detail(isStale: isStale))
+        }
+    }
 }
 
 private struct PlannedProgress: View {
@@ -295,9 +373,21 @@ private struct ActionRow: View {
         .animation(.step, value: state)
     }
 
+    /// A toggle, because the system shows its other state right at the touch, before the app has even
+    /// been woken. A button would look untouched until the step has been taken.
     private func button(_ action: DayActivityAttributes.ContentState.Action) -> some View {
-        Button(intent: TakeStepIntent(action.step, token: state.token)) { ActionLabel(action.title) }
-            .takesTurns(action.title)
+        Toggle(isOn: false, intent: TakeStepIntent(action.step, token: state.token)) { ActionLabel(action.title) }
+            .toggleStyle(StepStyle())
+            .accessibilityRemoveTraits(.isToggle)
+            .accessibilityAddTraits(.isButton)
+            // Also a refused tap needs a fresh one.
+            .takesTurns("\(action.title)-\(state.refusals ?? 0)")
+    }
+}
+
+private struct StepStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isOn ? 0.4 : 1)
     }
 }
 

@@ -10,33 +10,41 @@ private typealias LiveActivity = ActivityKit.Activity<DayActivityAttributes>
 final class DayActivityPresenter {
     private var latest: Task<Void, Never>?
 
-    /// - Parameter mayStart: whether the user has just started a block. Otherwise only an existing one changes.
-    func show(_ run: DayRun?, library: LibraryStore, mayStart: Bool = false) async {
-        await show(run.flatMap { DayActivityAttributes.ContentState($0, library: library) }, runID: run?.id, mayStart: mayStart)
+    /// - Parameters:
+    ///   - mayStart: whether the user has just started a block. Otherwise only an existing one changes.
+    ///   - wasRefused: a tap took no step. Its action looks touched until it is drawn again.
+    func show(_ run: DayRun?, library: LibraryStore, mayStart: Bool = false, wasRefused: Bool = false) async {
+        await show(run.flatMap { DayActivityAttributes.ContentState($0, library: library) }, runID: run?.id, mayStart: mayStart, wasRefused: wasRefused)
     }
 
-    func show(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool) async {
+    func show(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool, wasRefused: Bool = false) async {
         let previous = latest
         // One after the other, so that an older state never arrives last.
         // Not on the main thread, where the app may be redrawing its own page at this moment.
         let next = Task.detached(priority: .userInitiated) {
             await previous?.value
-            await Self.apply(state, runID: runID, mayStart: mayStart)
+            await Self.apply(state, runID: runID, mayStart: mayStart, wasRefused: wasRefused)
         }
         latest = next
         await next.value
     }
 
-    private nonisolated static func apply(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool) async {
+    private nonisolated static func apply(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool, wasRefused: Bool) async {
         var isShown = false
         for activity in LiveActivity.activities {
             let isAlive = activity.activityState == .active || activity.activityState == .stale
-            guard let state, activity.attributes.runID == runID, isAlive, !isShown else {
+            guard var state, activity.attributes.runID == runID, isAlive, !isShown else {
                 await activity.end(nil, dismissalPolicy: .immediate)
                 continue
             }
             isShown = true
-            if activity.content.state != state { await activity.update(content(state)) }
+            let refusals = activity.content.state.refusals
+            state.refusals = refusals
+            if activity.content.state == state {
+                guard wasRefused else { continue }
+                state.refusals = (refusals ?? 0) + 1
+            }
+            await activity.update(content(state))
         }
         guard let state, let runID, !isShown, mayStart, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         _ = try? LiveActivity.request(attributes: DayActivityAttributes(runID: runID), content: content(state))

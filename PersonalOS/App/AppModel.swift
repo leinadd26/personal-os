@@ -50,10 +50,10 @@ final class AppModel {
         guard let runs, let step = DayRun.Step(rawValue: step.rawValue) else { return }
         // Saved on the device first, then shown. Everything else waits until after that.
         isTakingStep = true
-        _ = runs.perform(step, for: token, tapped: tapped)
+        let isTaken = runs.perform(step, for: token, tapped: tapped)
         isTakingStep = false
         // Also after a refused tap, so that an outdated display is corrected.
-        await activity.show(runs.run, library: library)
+        await activity.show(runs.run, library: library, wasRefused: !isTaken)
         // The system waits for this to return before it accepts the step as done.
         Task {
             sync.noteChange()

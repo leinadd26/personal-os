@@ -13,9 +13,9 @@ final class DayActivityUITests: XCTestCase {
         leave(app, "focus")
 
         expand("focus", showing: "Block beenden")
-        tapOutside("Block beenden")
+        tapOutside("Block beenden", then: "Pause beenden")
         capture(app, "island-pause-expanded")
-        tapOutside("Pause beenden")
+        tapOutside("Pause beenden", then: "Zum Block")
         capture(app, "island-ready-expanded")
         // Ending the pause has started nothing.
         app.activate()
@@ -27,13 +27,13 @@ final class DayActivityUITests: XCTestCase {
         advance(app, "Block starten", then: "Zeit stoppen")
         leave(app, "sport")
         expand("sport", showing: "Zeit stoppen")
-        tapOutside("Zeit stoppen")
+        tapOutside("Zeit stoppen", then: "Sport beenden")
         capture(app, "island-stopped-expanded")
-        tapOutside("Fortsetzen")
+        tapOutside("Fortsetzen", then: "Zeit stoppen")
         capture(app, "island-resumed-expanded")
-        tapOutside("Zeit stoppen")
+        tapOutside("Zeit stoppen", then: "Sport beenden")
         capture(app, "island-stopped-again-expanded")
-        tapOutside("Sport beenden")
+        tapOutside("Sport beenden", then: "Pause beenden")
         capture(app, "island-sport-ended-expanded")
         app.activate()
         XCTAssertTrue(app.buttons["run-action"].waitForExistence(timeout: 10))
@@ -47,16 +47,17 @@ final class DayActivityUITests: XCTestCase {
     @MainActor func testSportStates() { look(at: ["06-sport-ready", "07-sport", "08-sport-stopped"]) }
     @MainActor func testLongStates() { look(at: ["21-long-focus", "22-long-over", "23-long-pause", "24-long-sport", "25-long-stopped"]) }
 
-    /// The system draws again by itself, without the app.
+    /// The time changes its format by itself, without the app.
     @MainActor
     func testTurningPoints() {
-        for name in ["26-hour-turns", "27-plan-ends"] {
+        for (name, times, pause) in [("26-hour-turns", 3, 10.0), ("28-six-minutes", 8, 4), ("29-last-minute", 20, 4)] {
             let app = launchPhone("empty", extra: ["-activity", name])
             Thread.sleep(forTimeInterval: 1)
             XCUIDevice.shared.press(.home)
-            for second in [16, 30, 50, 80] {
-                Thread.sleep(forTimeInterval: second == 16 ? 15 : second == 80 ? 27 : 14)
-                capture(app, "island-\(name)-compact-\(second)")
+            Thread.sleep(forTimeInterval: 2)
+            for shot in 0..<times {
+                capture(app, "island-\(name)-compact-\(shot + 10)")
+                Thread.sleep(forTimeInterval: pause)
             }
             expand(name)
         }
@@ -107,18 +108,26 @@ final class DayActivityUITests: XCTestCase {
     private func expand(_ name: String, showing title: String) {
         for _ in 1...6 {
             expand(name)
-            if system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch.waitForExistence(timeout: 4) { return }
+            if outside(title).waitForExistence(timeout: 4) { return }
         }
     }
 
     @MainActor
-    private func tapOutside(_ title: String, line: UInt = #line) {
-        let button = system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
-        guard button.waitForExistence(timeout: 8) else {
+    private func tapOutside(_ title: String, then next: String, line: UInt = #line) {
+        guard outside(title).waitForExistence(timeout: 8) else {
             return XCTFail("\(title) is not offered: \(system.debugDescription.suffix(3000))", line: line)
         }
-        button.tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        outside(title).tap()
+        let start = Date.now
+        let isShown = outside(next).waitForExistence(timeout: 25)
+        print("TAP \(title) -> \(next): \(isShown) after \(Date.now.timeIntervalSince(start)) s")
+        XCTAssertTrue(isShown, "\(next) after \(title)", line: line)
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    @MainActor
+    private func outside(_ title: String) -> XCUIElement {
+        system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
     }
 
     /// Locks and wakes the screen. There is no public way to do that in a test.

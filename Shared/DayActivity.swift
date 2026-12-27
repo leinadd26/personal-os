@@ -28,6 +28,8 @@ struct DayActivityAttributes: ActivityAttributes {
         var minutes: Int?
         /// The state of the run that this was made from. A step only counts for exactly this one.
         var token: String
+        /// Counts taps that took no step, so that the action touched is drawn anew.
+        var refusals: Int?
     }
 
     let runID: UUID

@@ -31,8 +31,7 @@ struct DayActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 10) {
-                        TitleLine(state: state, isStale: isStale).padding(.horizontal, 6)
-                        PlannedProgress(state: state).padding(.horizontal, 6)
+                        IslandDetails(state: state, isStale: isStale).padding(.horizontal, 6)
                         ActionRow(state: state)
                     }
                     .padding(.bottom, 2)
@@ -65,9 +64,10 @@ private struct LockScreenView: View {
                 StateSymbol(state: state).font(.title2.weight(.medium))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.title).font(.headline)
-                    Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.primary.opacity(0.78))
                 }
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 TimeText(state: state, isStale: isStale)
                     .font(.title2.weight(.semibold))
@@ -82,7 +82,7 @@ private struct LockScreenView: View {
         .environment(\.colorScheme, reducesTransparency ? colorScheme : .dark)
         // Lets the system's glass through, a little darker so that white text stays readable on any
         // picture. Without a color the system draws its own, nearly solid surface.
-        .activityBackgroundTint(reducesTransparency ? nil : .black.opacity(0.25))
+        .activityBackgroundTint(reducesTransparency ? nil : .black.opacity(0.35))
     }
 }
 
@@ -126,22 +126,22 @@ private struct StoppedWatch: View {
     }
 }
 
-/// Name and status share a line. Where they don't fit, the status moves below.
-private struct TitleLine: View {
+/// Name, status and progress. The two texts share a line. Where they don't fit even a little smaller,
+/// the status moves below and takes the place of the progress, because the island cannot grow further
+/// and the action has to stay whole.
+private struct IslandDetails: View {
     let state: DayActivityAttributes.ContentState
     let isStale: Bool
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                title
-                Spacer(minLength: 0)
-                detail
-            }
+            oneLine(title: .headline, detail: .subheadline)
+            oneLine(title: .subheadline.weight(.semibold), detail: .footnote)
             VStack(alignment: .leading, spacing: 0) {
-                title
-                detail
+                title.font(.headline)
+                detail.font(.subheadline)
             }
+            .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .lineLimit(1)
@@ -149,8 +149,19 @@ private struct TitleLine: View {
         .transition(.identity)
     }
 
-    private var title: some View { Text(state.title).font(.headline) }
-    private var detail: some View { Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.secondary) }
+    private func oneLine(title titleFont: Font, detail detailFont: Font) -> some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                title.font(titleFont)
+                Spacer(minLength: 0)
+                detail.font(detailFont)
+            }
+            PlannedProgress(state: state)
+        }
+    }
+
+    private var title: some View { Text(state.title) }
+    private var detail: some View { Text(state.detail(isStale: isStale)).foregroundStyle(.secondary) }
 }
 
 /// Every time runs by itself: the system draws it from points in time, without updates from the app.
@@ -315,7 +326,8 @@ private extension DayActivityAttributes.ContentState {
         return isStale || end <= .now
     }
 
-    var tint: Color { isSport ? .green : .indigo }
+    /// A little lighter than in the app, to stand out on black and on glass.
+    var tint: Color { (isSport ? Color.green : .indigo).mix(with: .white, by: 0.22) }
 
     var systemSymbol: String {
         switch phase {

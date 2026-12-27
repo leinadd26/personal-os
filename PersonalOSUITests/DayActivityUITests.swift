@@ -51,8 +51,10 @@ final class DayActivityUITests: XCTestCase {
             let app = launchPhone("empty", extra: ["-activity", name])
             Thread.sleep(forTimeInterval: 1)
             XCUIDevice.shared.press(.home)
-            Thread.sleep(forTimeInterval: 16)
-            capture(app, "island-\(name)-compact")
+            for second in [16, 30, 50, 80] {
+                Thread.sleep(forTimeInterval: second == 16 ? 15 : second == 80 ? 27 : 14)
+                capture(app, "island-\(name)-compact-\(second)")
+            }
             expand(name)
         }
     }

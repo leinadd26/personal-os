@@ -100,6 +100,8 @@ private struct TimeText: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.trailing)
+            // "18 min" instead of "18 Minuten" where it is narrow.
+            .textVariant(.sizeDependent)
     }
 
     @ViewBuilder

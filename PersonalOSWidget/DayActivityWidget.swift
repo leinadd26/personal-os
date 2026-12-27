@@ -208,9 +208,10 @@ private struct TimeText: View {
             return state.minutes.map { "\($0) min" }
         case .focus, .pause:
             guard let end = state.end else { return nil }
-            let minutes = Int(abs(end.timeIntervalSinceNow) / 60) + 1
+            // Counting down only gets shorter. The extra time has room to grow.
+            let minutes = Int(abs(end.timeIntervalSinceNow) / 60)
             let digits = String(repeating: "0", count: max(state.isOver(isStale) ? 2 : 1, String(minutes).count))
-            return "\(state.isOver(isStale) ? "+" : "")\(digits) min"
+            return "\(state.isOver(isStale) ? "+" : "")\(digits):00"
         case .sport:
             return switch hours { case 0: "00:00"; case ..<10: "0:00:00"; default: "00:00:00" }
         case .stopped:
@@ -231,10 +232,12 @@ private struct TimeText: View {
         case .focus, .pause:
             if let end = state.end {
                 if state.isOver(isStale) {
-                    Text("+\(Text(.dateRange(startingAt: end), format: Self.minutes))")
-                } else {
-                    // Like in the app, a minute that has begun still counts.
-                    Text(.dateRange(endingAt: end.addingTimeInterval(59)), format: Self.minutes)
+                    Text("+\(Text(.durationOffset(to: end), format: Self.minutesAndSeconds))")
+                } else if let start = state.start, start < end {
+                    // The app changes from minutes to seconds near the end. Here that would need another
+                    // drawing at the right moment, which the system doesn't promise while the app sleeps.
+                    // So the seconds run all along, and the one drawing it does offer marks the end.
+                    Text(timerInterval: start...end, countsDown: true, showsHours: false)
                 }
             }
         case .sport:
@@ -250,8 +253,7 @@ private struct TimeText: View {
         }
     }
 
-    /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
-    private static let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: english, fields: [.minute])
+    private static let minutesAndSeconds = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
     private static let english = Locale(identifier: "en_US")
 }
 

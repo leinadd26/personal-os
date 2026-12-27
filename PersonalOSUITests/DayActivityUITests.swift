@@ -12,7 +12,7 @@ final class DayActivityUITests: XCTestCase {
         advance(app, "Block starten", then: "Block beenden")
         leave(app, "focus")
 
-        expand("focus")
+        expand("focus", showing: "Block beenden")
         tapOutside("Block beenden")
         capture(app, "island-pause-expanded")
         tapOutside("Pause beenden")
@@ -26,12 +26,15 @@ final class DayActivityUITests: XCTestCase {
         advance(app, "Block beenden", then: "Block starten")
         advance(app, "Block starten", then: "Zeit stoppen")
         leave(app, "sport")
-        expand("sport")
+        expand("sport", showing: "Zeit stoppen")
         tapOutside("Zeit stoppen")
         capture(app, "island-stopped-expanded")
         tapOutside("Fortsetzen")
+        capture(app, "island-resumed-expanded")
         tapOutside("Zeit stoppen")
+        capture(app, "island-stopped-again-expanded")
         tapOutside("Sport beenden")
+        capture(app, "island-sport-ended-expanded")
         app.activate()
         XCTAssertTrue(app.buttons["run-action"].waitForExistence(timeout: 10))
         XCTAssertEqual(runAction(app), "Pause beenden")
@@ -97,6 +100,15 @@ final class DayActivityUITests: XCTestCase {
         shot.name = "island-\(name)-expanded"
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// Right after the first start the system may take a while to draw the island.
+    @MainActor
+    private func expand(_ name: String, showing title: String) {
+        for _ in 1...6 {
+            expand(name)
+            if system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch.waitForExistence(timeout: 4) { return }
+        }
     }
 
     @MainActor

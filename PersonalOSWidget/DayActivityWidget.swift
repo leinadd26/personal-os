@@ -56,6 +56,7 @@ struct DayActivityWidget: Widget {
 private struct LockScreenView: View {
     let state: DayActivityAttributes.ContentState
     let isStale: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
 
     var body: some View {
         VStack(spacing: 12) {
@@ -77,6 +78,9 @@ private struct LockScreenView: View {
         }
         .contentTransition(.identity)
         .padding(14)
+        // Lets the system's glass through, a little darker so that white text stays readable on any
+        // picture. Without a color the system draws its own, nearly solid surface.
+        .activityBackgroundTint(reducesTransparency ? nil : .black.opacity(0.25))
     }
 }
 

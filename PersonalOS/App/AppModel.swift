@@ -12,6 +12,7 @@ final class AppModel {
     /// Only the iPhone carries out a day.
     let runs: RunStore?
     let sync: SyncStore
+    private let activity = DayActivityPresenter()
 
     init() {
         isPhone = UIDevice.current.userInterfaceIdiom == .phone
@@ -22,7 +23,38 @@ final class AppModel {
 
         planner.onChange = { [sync] in sync.noteChange() }
         library.onChange = { [sync] in sync.noteChange() }
-        runs?.onChange = { [sync] in sync.noteChange() }
+        guard let runs else { return }
+        runs.onChange = { [weak self] in
+            self?.sync.noteChange()
+            self?.showActivity(isStep: true)
+        }
+        TakeStepIntent.handler = { [weak self] step, token in await self?.take(step, token) }
+        // Whatever is left over from earlier follows the run again.
+        showActivity()
+    }
+
+    // MARK: Lock screen and Dynamic Island
+
+    private func showActivity(isStep: Bool = false) {
+        guard let runs else { return }
+        // Only starting a block creates one. Whoever removes it doesn't get it back by opening the app.
+        let mayStart = isStep && runs.run?.hasJustStarted == true
+        Task { await activity.show(runs.run, library: library, mayStart: mayStart) }
+    }
+
+    /// A step from the lock screen, through the same store as in the app.
+    private func take(_ step: DayActivityStep, _ token: String) async {
+        guard let runs, let step = DayRun.Step(rawValue: step.rawValue) else { return }
+        withAnimation(.planEdit) { _ = runs.perform(step, for: token) }
+        // Also after a refused tap, so that an outdated display is corrected.
+        await activity.show(runs.run, library: library)
+        if sync.pendingCount > 0 { enterBackground() }
+    }
+
+    /// On every return to the app.
+    func becomeActive() async {
+        showActivity()
+        await sync.resume()
     }
 
     /// Gives what was changed last the chance to leave before the system suspends the app.

@@ -42,7 +42,7 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         case finished
     }
 
-    enum Step: Hashable, Sendable {
+    enum Step: String, Hashable, Sendable {
         case start
         /// Freezes the time of a sport block.
         case stop
@@ -166,21 +166,22 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         return (past, Array(rows.dropFirst(upcomingStart)))
     }
 
-    /// Identifies one state of one run. Every step leads to a new one.
-    struct Moment: Hashable, Sendable {
-        let runID: UUID
-        let entryID: UUID?
-        let changedAt: Date
+    /// Whether starting the current block was the last step.
+    var hasJustStarted: Bool {
+        if case .active(_, let watch) = phase { watch.isRunning && watch.startedAt == changedAt } else { false }
     }
 
-    var moment: Moment { Moment(runID: id, entryID: entryID, changedAt: changedAt) }
-
-    /// The block it is about, during a pause the one before it.
-    private var entryID: UUID? {
-        switch phase {
-        case .ready(let id), .active(let id, _), .pause(let id, _): id
-        case .finished: nil
+    /// Identifies one state of one run by its ID, the block, what is happening and the last step.
+    /// Every step leads to a new one.
+    var token: String {
+        let place = switch phase {
+        case .ready(let id): "ready-\(id)"
+        case .active(let id, let watch): "\(watch.isRunning ? "running" : "stopped")-\(id)"
+        case .pause(let id, _): "pause-\(id)"
+        case .finished: "finished"
         }
+        // Exact, unlike a written date.
+        return "\(id)/\(place)/\(changedAt.timeIntervalSinceReferenceDate.bitPattern)"
     }
 
     // MARK: Steps

@@ -153,8 +153,8 @@ final class RunStore {
     /// A step from outside the app's own pages. It names what it was offered for, so that an old or
     /// repeated tap can never reach another block.
     @discardableResult
-    func perform(_ step: DayRun.Step, for expected: DayRun.Moment) -> Bool {
-        guard run?.moment == expected else { return false }
+    func perform(_ step: DayRun.Step, for expected: String) -> Bool {
+        guard run?.token == expected else { return false }
         return perform(step)
     }
 

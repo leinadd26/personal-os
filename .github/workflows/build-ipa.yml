@@ -53,6 +53,15 @@ jobs:
           test "$(plist CFBundleIdentifier)" = "$BUNDLE_ID"
           test "$(plist CFBundleSupportedPlatforms:0)" = "iPhoneOS"
 
+          # The lock screen and the Dynamic Island come from the embedded extension.
+          EXT="$APP/PlugIns/PersonalOSWidget.appex"
+          ext() { /usr/libexec/PlistBuddy -c "Print :$1" "$EXT/Info.plist"; }
+          test "$(lipo -archs "$EXT/PersonalOSWidget")" = "arm64"
+          test "$(ext CFBundleIdentifier)" = "$BUNDLE_ID.activity"
+          test "$(ext NSExtension:NSExtensionPointIdentifier)" = "com.apple.widgetkit-extension"
+          test "$(ext CFBundleVersion)" = "$(plist CFBundleVersion)"
+          test "$(plist NSSupportsLiveActivities)" = "true"
+
           # The iPhone runs a day upright and on its side.
           plutil -convert json -o - "$APP/Info.plist" | python3 -c '
           import json, sys

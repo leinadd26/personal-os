@@ -1,6 +1,6 @@
 # Personal OS
 
-Native SwiftUI-App für iPad und iPhone. Aktueller Stand: auf dem iPad der Planer mit Heute, Morgen und Monatskalender sowie die Bibliothek mit Aktivitäten, Workspaces und Tagesvorlagen; auf dem iPhone die Tagesausführung, im Hochformat als Tagesverlauf, im Querformat als Vollbild. Alles wird auf dem jeweiligen Gerät gespeichert, einen Abgleich gibt es noch nicht.
+Native SwiftUI-App für iPad und iPhone. Aktueller Stand: auf dem iPad der Planer mit Heute, Morgen und Monatskalender sowie die Bibliothek mit Aktivitäten, Workspaces und Tagesvorlagen; auf dem iPhone die Tagesausführung, im Hochformat als Tagesverlauf, im Querformat als Vollbild. Beide Geräte gleichen sich über ein privates Konto ab und funktionieren auch ohne Netz. Auf dem iPhone zeigen Sperrbildschirm und Dynamic Island den laufenden Block.
 
 - Mindestversion: iPadOS / iOS 26.0
 - Build: Xcode 27.2 auf dem GitHub-Runner `xcode-27` (ARM64)
@@ -37,4 +37,4 @@ Ohne fertig geplanten Tag zeigt das iPhone „Heute ist nichts geplant“. **Bei
 | `PersonalOS/Features/Run` | Tagesausführung auf dem iPhone |
 | `PersonalOSTests`, `PersonalOSUITests` | Planlogik; Gesten und Screenshots |
 
-Neue Dateien in diesen Ordnern gehören automatisch zum Target. Designentscheidungen und Grenzen: [docs/DESIGN.md](docs/DESIGN.md). Datenaufbau und späterer Abgleich: [docs/DATA.md](docs/DATA.md).
+Neue Dateien in diesen Ordnern gehören automatisch zum Target. Designentscheidungen und Grenzen: [docs/DESIGN.md](docs/DESIGN.md). Datenaufbau und Abgleich: [docs/DATA.md](docs/DATA.md).

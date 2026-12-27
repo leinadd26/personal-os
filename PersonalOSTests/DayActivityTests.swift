@@ -1,0 +1,62 @@
+import Foundation
+import Testing
+@testable import PersonalOS
+
+/// What the lock screen and the Dynamic Island are told about a run.
+@MainActor
+struct DayActivityTests {
+    private let start = Date(timeIntervalSince1970: 1_798_300_000)
+    private let library = LibraryStore()
+    private func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+
+    private func makeRun(_ blocks: ActivityBlock...) throws -> DayRun {
+        try #require(DayRun(plan: DayPlan(day: CalendarDay(id: "2026-12-26")!, items: blocks.map(PlanItem.block)), at: start))
+    }
+
+    private func state(_ run: DayRun) -> DayActivityAttributes.ContentState? { .init(run, library: library) }
+
+    @Test func aFocusBlockAndItsPause() throws {
+        let first = ActivityBlock(kind: .productive, durationMinutes: 25, pauseAfterMinutes: 5)
+        let second = ActivityBlock(kind: .sport)
+        var run = try makeRun(first, second)
+        #expect(state(run) == nil, "Nothing is shown before the first start")
+        run.perform(.start, at: start)
+        #expect(run.hasJustStarted)
+        #expect(state(run)?.phase == .focus && state(run)?.start == start && state(run)?.end == after(1500))
+        run.perform(.finish, at: after(1600))
+        #expect(state(run)?.phase == .pause && state(run)?.end == after(1900) && state(run)?.next == "Sport")
+        run.perform(.endPause, at: after(1700))
+        #expect(state(run)?.phase == .ready && !run.hasJustStarted, "Ending a pause starts nothing")
+    }
+
+    @Test func interruptionsAreLeftOutOfTheTime() throws {
+        var run = try makeRun(ActivityBlock(kind: .sport))
+        run.perform(.start, at: start)
+        run.perform(.stop, at: after(100))
+        #expect(state(run)?.phase == .stopped && state(run)?.recorded == 100)
+        run.perform(.resume, at: after(500))
+        // 100 seconds are on the clock already.
+        #expect(state(run)?.phase == .sport && state(run)?.start == after(400) && !run.hasJustStarted)
+        run.perform(.finish, at: after(600))
+        #expect(state(run) == nil)
+    }
+
+    @Test func everyStateHasItsOwnToken() throws {
+        var run = try makeRun(ActivityBlock(kind: .sport), ActivityBlock(kind: .productive))
+        var tokens = [run.token]
+        for (index, step) in [DayRun.Step.start, .stop, .resume, .finish, .endPause, .start, .finish].enumerated() {
+            run.perform(step, at: after(Double(index)))
+            tokens.append(run.token)
+        }
+        #expect(Set(tokens).count == tokens.count)
+        // The same after a restart.
+        let restored = try JSONDecoder().decode(DayRun.self, from: JSONEncoder().encode(run))
+        #expect(restored.token == run.token)
+    }
+
+    @Test func theStepsHaveTheNamesTheAppUses() {
+        for step in [DayActivityStep.stop, .resume, .finish, .endPause] {
+            #expect(DayRun.Step(rawValue: step.rawValue) != nil)
+        }
+    }
+}

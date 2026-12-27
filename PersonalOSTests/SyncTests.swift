@@ -387,7 +387,7 @@ struct SyncTests {
         let runs = try #require(phone.runs)
         runs.refresh()
         runs.perform(.start)
-        let offered = try #require(runs.run?.moment)
+        let offered = try #require(runs.run?.token)
         clock.now += 60
         let first = runs.perform(.stop, for: offered)
         clock.now += 60

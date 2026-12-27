@@ -73,6 +73,9 @@
 - **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
 - **Workspaces sind Beispiele.** Fenster und Startinhalte lassen sich auf dem iPad nur ansehen. Der PC-Status ist ohne Verbindung immer unbekannt; Online und Offline gibt es nur in Previews und Debug-Builds (`-computerStatus online`).
 - **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
-- **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht mehr, und ohne Abgleich kennt es die Pläne des iPads nicht.
+- **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht. Die bestätigten Pläne kommen über den Abgleich.
+- **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.
+- **Fortschritt auf dem iPad** steht in der Übersicht neben dem Namen des Blocks, als Uhrzeit oder gemessene Dauer. Eine mitlaufende Uhr gibt es dort nicht, weil das iPad nur den zuletzt empfangenen Stand kennt.
+- **Sperrbildschirm und Dynamic Island** zeigen denselben Zustand wie die App. „Block starten“ gibt es dort nicht: Nach der Pause führt „Zum Block“ in die App.
 - **Das iPad** weiß noch nichts von der Ausführung, daher ist beim erneuten Bearbeiten alles änderbar.
 - **Bildschirm wach** bleibt nur im Querformat, während Zeit gemessen wird.

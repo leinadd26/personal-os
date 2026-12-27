@@ -1,0 +1,77 @@
+import ActivityKit
+import AppIntents
+import Foundation
+
+/// The day on the lock screen and in the Dynamic Island. Belongs to the app and to the widget
+/// extension. The state carries everything the extension shows, so the two need no shared storage.
+struct DayActivityAttributes: ActivityAttributes {
+    enum Phase: String, Codable, Hashable, Sendable {
+        case ready, focus, sport, stopped, pause
+    }
+
+    struct ContentState: Codable, Hashable, Sendable {
+        var phase: Phase
+        /// The block it is about, during a pause "Pause".
+        var title: String
+        var isSport: Bool
+        /// During a pause the block that follows.
+        var next: String?
+        /// When the time began. For sport moved forward by every interruption.
+        var start: Date?
+        /// When the planned time is over. Nothing happens at that moment.
+        var end: Date?
+        /// The frozen time of a stopped sport block.
+        var recorded: TimeInterval = 0
+        /// The planned minutes of a waiting block.
+        var minutes: Int?
+        /// The state of the run that this was made from. A step only counts for exactly this one.
+        var token: String
+    }
+
+    let runID: UUID
+}
+
+/// The steps the lock screen offers. The names are the ones the app's own steps use.
+enum DayActivityStep: String, Sendable {
+    case stop, resume, finish, endPause
+}
+
+/// Takes a step in the run. The system carries this out inside the app, which it starts for that if
+/// necessary. So the step goes through the same store as every tap in the app.
+struct TakeStepIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Tagesablauf fortsetzen"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Schritt") var step: String
+    @Parameter(title: "Stand") var token: String
+
+    init() {}
+
+    init(_ step: DayActivityStep, token: String) {
+        self.step = step.rawValue
+        self.token = token
+    }
+
+    /// Set by the app. The extension never carries a step out itself.
+    @MainActor static var handler: ((_ step: DayActivityStep, _ token: String) async -> Void)?
+
+    func perform() async throws -> some IntentResult {
+        if let step = DayActivityStep(rawValue: step) { await Self.handler?(step, token) }
+        return .result()
+    }
+}
+
+enum DayActivityLink {
+    /// Opens the app at the current block.
+    static let current = URL(string: "personal-os://current")!
+}
+
+enum MeasuredTime {
+    /// "24:17", from one hour on "1:00:00".
+    static func text(_ elapsed: TimeInterval) -> String {
+        // Forgives rounding of dates, which would otherwise hold back a full second.
+        let seconds = max(0, Int((elapsed + 0.01).rounded(.down)))
+        let short = String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60)
+        return seconds < 3600 ? short : "\(seconds / 3600):\(short)"
+    }
+}

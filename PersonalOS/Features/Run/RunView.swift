@@ -37,6 +37,11 @@ struct RunView: View {
             runs.retrySaving()
             library.retrySaving()
         }
+        // A tap on the lock screen or the Dynamic Island.
+        .onOpenURL { _ in
+            showsSettings = false
+            runs.showCurrentEntry()
+        }
         // Also covers a changed clock or time zone.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refresh()

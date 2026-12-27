@@ -55,9 +55,7 @@ struct RunReading: Equatable {
 
     /// "24:17", from one hour on "1:00:00".
     static func stopwatch(_ elapsed: TimeInterval) -> String {
-        let seconds = wholeSeconds(elapsed)
-        let short = String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60)
-        return seconds < 3600 ? short : "\(seconds / 3600):\(short)"
+        MeasuredTime.text(elapsed)
     }
 
     /// Forgives rounding of dates, which would otherwise hold back a full second.

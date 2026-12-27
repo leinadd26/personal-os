@@ -77,5 +77,7 @@
 - **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.
 - **Fortschritt auf dem iPad** steht in der Übersicht neben dem Namen des Blocks, als Uhrzeit oder gemessene Dauer. Eine mitlaufende Uhr gibt es dort nicht, weil das iPad nur den zuletzt empfangenen Stand kennt.
 - **Sperrbildschirm und Dynamic Island** zeigen denselben Zustand wie die App. „Block starten“ gibt es dort nicht: Nach der Pause führt „Zum Block“ in die App.
+- **Zeiten der Live Activity** zeichnet das System aus Zeitpunkten. Ein laufender Text beansprucht dort die ganze verfügbare Breite. Deshalb hält der breiteste mögliche Text unsichtbar den Platz frei (`TimeText`), und die Island bleibt schmal. Zum Ende der geplanten Zeit und zur vollen Stunde der Stoppuhr zeichnet das System neu (`nextRedraw`).
+- **Schritte vom Sperrbildschirm** zählen bis zum Tippen, nicht bis die App wach ist. Zuerst wird lokal gespeichert, dann die Anzeige erneuert, danach abgeglichen. Beschriftungen wechseln dort ohne Überblendung, damit sich eine und zwei Aktionen nie überlagern.
 - **Beim erneuten Bearbeiten** ist auf dem iPad alles änderbar. Was das iPhone schon begonnen oder beendet hat, bleibt dort trotzdem erhalten.
 - **Bildschirm wach** bleibt nur im Querformat, während Zeit gemessen wird.

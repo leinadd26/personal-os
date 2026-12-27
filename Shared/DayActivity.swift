@@ -53,7 +53,7 @@ struct TakeStepIntent: LiveActivityIntent {
     }
 
     /// Set by the app. The extension never carries a step out itself.
-    @MainActor static var handler: ((_ step: DayActivityStep, _ token: String) async -> Void)?
+    @MainActor static var handler: (@MainActor (_ step: DayActivityStep, _ token: String) async -> Void)?
 
     func perform() async throws -> some IntentResult {
         if let step = DayActivityStep(rawValue: step) { await Self.handler?(step, token) }

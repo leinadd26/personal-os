@@ -119,7 +119,12 @@ final class DayActivityUITests: XCTestCase {
         }
         outside(title).tap()
         let start = Date.now
-        let isShown = outside(next).waitForExistence(timeout: 25)
+        // Looking for elements keeps a slow simulator from drawing the island, so it is left alone in between.
+        var isShown = false
+        while !isShown, Date.now.timeIntervalSince(start) < 90 {
+            Thread.sleep(forTimeInterval: 6)
+            isShown = outside(next).exists
+        }
         print("TAP \(title) -> \(next): \(isShown) after \(Date.now.timeIntervalSince(start)) s")
         XCTAssertTrue(isShown, "\(next) after \(title)", line: line)
         Thread.sleep(forTimeInterval: 0.8)

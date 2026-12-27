@@ -45,10 +45,8 @@ struct DayActivityWidget: Widget {
             } compactLeading: {
                 Image(systemName: state.symbol).foregroundStyle(state.tint)
             } compactTrailing: {
-                TimeText(state: state)
+                CompactTime(state: state)
                     .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: state.phase == .sport ? 62 : nil)
-                    .environment(\.locale, Locale(identifier: "de_DE"))
             } minimal: {
                 Image(systemName: state.symbol).foregroundStyle(state.tint)
             }
@@ -126,6 +124,38 @@ private struct TimeText: View {
             }
         case .stopped:
             Text(MeasuredTime.text(state.recorded))
+        }
+    }
+}
+
+/// Beside the camera there is only room for digits. The system writes minutes out ("18 Minuten"),
+/// which would stretch the island, so time runs as "17:32" here.
+private struct CompactTime: View {
+    let state: DayActivityAttributes.ContentState
+
+    var body: some View {
+        content
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.trailing)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if state.phase == .focus || state.phase == .pause, let start = state.start, let end = state.end, start < end {
+            if state.isOver {
+                Text("+\(Text(timerInterval: end...end.addingTimeInterval(172_800), countsDown: false))")
+                    .frame(maxWidth: 52)
+            } else {
+                // A running time claims all the width it can get.
+                Text(timerInterval: start...end, countsDown: true)
+                    .frame(maxWidth: end.timeIntervalSince(start) >= 3600 ? 58 : 44)
+            }
+        } else if state.phase == .stopped || state.phase == .ready {
+            TimeText(state: state)
+        } else {
+            TimeText(state: state).frame(maxWidth: 58)
         }
     }
 }

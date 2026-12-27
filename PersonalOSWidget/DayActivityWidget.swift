@@ -295,8 +295,9 @@ private struct Gate: ViewModifier {
     let opens: Bool
 
     func body(content: Content) -> some View {
-        // Twice, because the empty line is not quite invisible.
-        content.mask { line }.mask { line }
+        // Three times, because an empty line still lets a fifth through. Once more than the eye needs
+        // on a bright screen, but the island is black.
+        content.mask { line }.mask { line }.mask { line }
     }
 
     private var line: some View {

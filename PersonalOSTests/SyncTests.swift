@@ -324,7 +324,7 @@ struct SyncTests {
 
         let phone = device(.iPhone)
         await phone.sync.resume()
-        #expect(phone.library.library.activities.contains { $0.name == "Klavier" })
+        #expect(phone.library.library.activities.contains(where: { $0.activity.name == "Klavier" }))
         #expect(phone.planner.entries.count == 2)
     }
 

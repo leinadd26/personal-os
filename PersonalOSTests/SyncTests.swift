@@ -42,6 +42,7 @@ struct PlanAdoptionTests {
         #expect(run.adopt(plan(next, other)) == .changed)
         #expect(run.blocks.map(\.id) == [running.id, next.id, other.id])
         #expect(run.isActive)
+        run.perform(.stop, at: after(60))
         run.perform(.finish, at: after(60))
         #expect(run.blockAfterPause == next)
     }
@@ -59,10 +60,11 @@ struct PlanAdoptionTests {
     }
 
     @Test func aWaitingDayMovesToTheNextBlockAndAFinishedOneGoesOn() throws {
-        let first = block(pause: 0), second = block(), third = block()
+        let first = block(), second = block(), third = block()
         var run = try #require(DayRun(plan: plan(first, second), at: start))
         run.perform(.start, at: start)
         run.perform(.finish, at: after(60))
+        run.perform(.endPause, at: after(70))
         #expect(run.adopt(plan(first, third, second)) == .changed)
         #expect(run.phase == .ready(third.id))
         #expect(run.adopt(plan(first)) == .changed)

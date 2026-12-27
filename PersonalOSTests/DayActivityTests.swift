@@ -37,14 +37,16 @@ struct DayActivityTests {
         run.perform(.resume, at: after(500))
         // 100 seconds are on the clock already.
         #expect(state(run)?.phase == .sport && state(run)?.start == after(400) && !run.hasJustStarted)
-        run.perform(.finish, at: after(600))
+        run.perform(.stop, at: after(600))
+        #expect(state(run)?.recorded == 200)
+        run.perform(.finish, at: after(700))
         #expect(state(run) == nil)
     }
 
     @Test func everyStateHasItsOwnToken() throws {
         var run = try makeRun(ActivityBlock(kind: .sport), ActivityBlock(kind: .productive))
         var tokens = [run.token]
-        for (index, step) in [DayRun.Step.start, .stop, .resume, .finish, .endPause, .start, .finish].enumerated() {
+        for (index, step) in [DayRun.Step.start, .stop, .resume, .stop, .finish, .endPause, .start, .finish].enumerated() {
             run.perform(step, at: after(Double(index)))
             tokens.append(run.token)
         }

@@ -12,19 +12,17 @@ struct RunArchive: RunStorage {
     private static let exampleName = "example"
 
     func loadExample() -> DayRun? { load(Self.exampleName) }
-    func load(_ day: CalendarDay) -> DayRun? { load(day.id) }
 
-    /// The latest day that was begun.
-    func loadLatest() -> DayRun? {
-        guard let folder, let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return nil }
-        let days = files.filter { $0.hasSuffix(".json") }.compactMap { CalendarDay(id: String($0.dropLast(5))) }
-        return days.sorted(by: >).lazy.compactMap { load($0) }.first
+    func loadAll() -> [DayRun] {
+        guard let folder, let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
+        return files.filter { $0.hasSuffix(".json") }.compactMap { CalendarDay(id: String($0.dropLast(5))) }.compactMap { load($0.id) }
     }
 
+    /// Readable while the phone is locked, because steps are also taken on the lock screen.
     func save(_ run: DayRun) throws {
         guard let folder else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try JSONEncoder().encode(run).write(to: file(run.isExample ? Self.exampleName : run.day.id, in: folder), options: .atomic)
+        try JSONEncoder().encode(run).write(to: file(run.isExample ? Self.exampleName : run.day.id, in: folder), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func removeExample() {

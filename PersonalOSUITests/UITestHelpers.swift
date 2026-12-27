@@ -103,11 +103,11 @@ extension XCTestCase {
 
     /// The device has to be an iPhone.
     @MainActor
-    func launchPhone(_ scenario: String, now: String? = nil, reset: Bool = true, orientation: UIDeviceOrientation = .portrait, appearance: String = "dark", textSize: String? = nil) -> XCUIApplication {
+    func launchPhone(_ scenario: String, now: String? = nil, reset: Bool = true, orientation: UIDeviceOrientation = .portrait, appearance: String = "dark", textSize: String? = nil, extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
         app.launchArguments = ["-scenario", scenario, "-appearance", appearance, "-resetPlans", reset ? "YES" : "NO"] + (now.map { ["-now", $0] } ?? [])
-            + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+            + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []) + extra
         app.launch()
         let content = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["run-action", "run-repeat", "try-example"]))
         XCTAssertTrue(content.firstMatch.waitForExistence(timeout: 30))

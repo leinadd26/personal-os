@@ -223,7 +223,7 @@ private final class MemoryStorage: RunStorage, @unchecked Sendable {
     var isFull = false
 
     func load(_ day: CalendarDay) -> DayRun? { runs[day] }
-    func loadLatest() -> DayRun? { runs.max { $0.key < $1.key }?.value }
+    func loadAll() -> [DayRun] { Array(runs.values) }
     func save(_ run: DayRun) throws {
         if isFull { throw Full() }
         if run.isExample { example = run } else { runs[run.day] = run }

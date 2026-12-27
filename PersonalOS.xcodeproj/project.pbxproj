@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5B1E0A7C41D2F3A6908C7E11 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 5B1E0A7C41D2F3A6908C7E12 /* Supabase */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		9B383FB4F3D269DEA8635DB5 = {
 			isa = PBXContainerItemProxy;
@@ -53,6 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5B1E0A7C41D2F3A6908C7E11 /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -113,6 +118,9 @@
 				E9E06975CFCAC8C7C12A6767 /* PersonalOS */,
 			);
 			name = PersonalOS;
+			packageProductDependencies = (
+				5B1E0A7C41D2F3A6908C7E12 /* Supabase */,
+			);
 			productName = PersonalOS;
 			productReference = 11C1BC930C6390172AC0B608 /* PersonalOS.app */;
 			productType = "com.apple.product-type.application";
@@ -191,6 +199,9 @@
 			);
 			mainGroup = FAD58DE7366495DB4650CFEF;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5B1E0A7C41D2F3A6908C7E13 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
 			projectDirPath = "";
@@ -430,6 +441,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5B1E0A7C41D2F3A6908C7E13 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 2.56.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5B1E0A7C41D2F3A6908C7E12 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5B1E0A7C41D2F3A6908C7E13 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 	};
 	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;

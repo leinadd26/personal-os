@@ -16,7 +16,9 @@ struct PlannerView: View {
                 title: \.title,
                 identifier: { "destination-\($0.rawValue)" },
                 onSelect: { destination in change { planner.go(to: destination) } }
-            ) {}
+            ) {
+                SettingsButton()
+            }
 
             page
         }

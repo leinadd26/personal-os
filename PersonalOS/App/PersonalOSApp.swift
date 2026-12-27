@@ -2,28 +2,30 @@ import SwiftUI
 
 @main
 struct PersonalOSApp: App {
-    @State private var planner: PlannerStore
-    @State private var library: LibraryStore
-    @State private var runs: RunStore
+    private let model = AppModel.shared
 
-    init() {
-        let planner = LaunchScenario.makePlanner()
-        _planner = State(initialValue: planner)
-        _library = State(initialValue: LaunchScenario.makeLibrary())
-        _runs = State(initialValue: LaunchScenario.makeRuns(planner: planner))
-    }
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             Group {
                 // The device decides, not the width: a narrow iPad window keeps the planner.
-                if UIDevice.current.userInterfaceIdiom == .phone {
-                    RunView(runs: runs, library: library)
+                if let runs = model.runs {
+                    RunView(runs: runs, library: model.library)
                 } else {
-                    RootView(planner: planner, library: library)
+                    RootView(planner: model.planner, library: model.library)
                 }
             }
+            .environment(model.sync)
             .preferredColorScheme(LaunchScenario.forcedColorScheme)
+        }
+        // Also runs at launch.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            switch phase {
+            case .active: Task { await model.sync.resume() }
+            case .background: model.enterBackground()
+            default: break
+            }
         }
     }
 }

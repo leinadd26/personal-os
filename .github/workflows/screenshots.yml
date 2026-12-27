@@ -68,6 +68,11 @@ jobs:
               -skip-testing:PersonalOSUITests/LibraryUITests/testTheEditorIsThePlanner
               -skip-testing:PersonalOSUITests/LibraryUITests/testADayBecomesATemplate
               -skip-testing:PersonalOSUITests/LibraryUITests/testLeavingTheEditorWhileTyping
+          - name: settings
+            tests: -only-testing:PersonalOSUITests/SettingsUITests
+          - name: iphone-settings
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/PhoneSettingsUITests
           - name: iphone
             device: iPhone 17
             tests: >-
@@ -85,6 +90,8 @@ jobs:
               -skip-testing:PersonalOSUITests/TodayMotionTests
               -skip-testing:PersonalOSUITests/RunMotionTests
               -skip-testing:PersonalOSUITests/RunUITests
+              -skip-testing:PersonalOSUITests/SettingsUITests
+              -skip-testing:PersonalOSUITests/PhoneSettingsUITests
               -skip-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/LibraryUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal

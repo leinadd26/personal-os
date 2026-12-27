@@ -75,7 +75,7 @@ struct DayTimelineView: View {
             }
 
         case .block(let block):
-            ActivityBlockView(block: binding(for: block), isEditing: store.isPlanning)
+            ActivityBlockView(block: binding(for: block), isEditing: store.isPlanning, progress: store.run?.progress(of: block.id))
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if store.isPlanning { deleteButton(for: block.id) }
                 }
@@ -87,6 +87,7 @@ struct DayTimelineView: View {
             PauseRow(
                 minutes: minutes,
                 isEditing: store.isPlanning,
+                since: store.run?.pauseStart(after: blockID),
                 resistance: store.pauseResistance[blockID, default: 0],
                 isHidden: dragState.isReordering
             ) { minutes in

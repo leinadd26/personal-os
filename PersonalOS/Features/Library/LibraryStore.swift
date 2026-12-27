@@ -23,6 +23,8 @@ final class LibraryStore {
     /// Templates are shown and edited by the same store as days.
     @ObservationIgnored private var stores: [String: DayStore] = [:]
     @ObservationIgnored private let archive: any LibraryStorage
+    /// Called after every change.
+    @ObservationIgnored var onChange: (() -> Void)?
 
     /// - Parameter samples: written only if nothing has been stored yet.
     init(archive: any LibraryStorage = LibraryArchive.none, samples: Library = SampleCatalog.library) {
@@ -52,6 +54,7 @@ final class LibraryStore {
         } catch {
             isUnsaved = true
         }
+        onChange?()
     }
 
     func retrySaving() {
@@ -271,6 +274,28 @@ final class LibraryStore {
         persist()
     }
 
+    // MARK: From other devices
+
+    /// Known entries keep their place, new ones come last.
+    func adopt(_ activity: LibraryActivity) {
+        library.activities.put(activity)
+        persist()
+    }
+
+    /// The window arrangement does not travel, so an unknown workspace comes without one.
+    func adopt(_ workspace: Workspace, isArchived: Bool) {
+        let setup = library.workspaces.first { $0.id == workspace.id }?.setup ?? WorkspaceSetup(computer: "PC", monitors: [], startItems: [])
+        library.workspaces.put(LibraryWorkspace(workspace: workspace, setup: setup, isArchived: isArchived))
+        persist()
+    }
+
+    /// An open draft of the same template stays.
+    func adopt(_ template: DayTemplate) {
+        library.templates.put(template)
+        if library.draft?.templateID != template.id { stores[template.id]?.reset(to: template.items, mode: .overview) }
+        persist()
+    }
+
     // MARK: Open input
 
     var isTyping: Bool { stores.values.contains { $0.renaming != nil } }
@@ -297,6 +322,12 @@ enum NameProblem: Equatable {
         case .taken: "Diesen Namen gibt es schon."
         case .archived: "Dieser Name liegt im Archiv und lässt sich dort reaktivieren."
         }
+    }
+}
+
+private extension Array where Element: Identifiable {
+    mutating func put(_ element: Element) {
+        if let index = firstIndex(where: { $0.id == element.id }) { self[index] = element } else { append(element) }
     }
 }
 

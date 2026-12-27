@@ -28,14 +28,21 @@ final class PlannerStore {
     private(set) var entries: [CalendarDay: DayEntry]
     /// Days whose latest change could not be written yet.
     private(set) var unsavedDays: Set<CalendarDay> = []
+    /// How the iPhone carried out the days, as far as it is known here.
+    private(set) var runs: [CalendarDay: DayRun]
 
+    /// Called after every change to a stored day.
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var stores: [CalendarDay: DayStore] = [:]
     @ObservationIgnored private let archive: any PlanStorage
+    @ObservationIgnored private let runArchive: any RunStorage
     @ObservationIgnored private let now: () -> Date
 
     /// - Parameter samples: days to start with, for previews and tests.
-    init(archive: any PlanStorage = PlanArchive.none, samples: [DayEntry] = [], now: @escaping () -> Date = { .now }) {
+    init(archive: any PlanStorage = PlanArchive.none, runs runArchive: any RunStorage = RunArchive.none, samples: [DayEntry] = [], now: @escaping () -> Date = { .now }) {
         self.archive = archive
+        self.runArchive = runArchive
+        runs = Dictionary(runArchive.loadAll().map { ($0.day, $0) }, uniquingKeysWith: { $1 })
         self.now = now
         let today = CalendarDay(now())
         self.today = today
@@ -130,19 +137,43 @@ final class PlannerStore {
             mode: entry?.status == .planned ? .overview : .planning
         )
         store.isReadOnly = day < today
+        store.run = runs[day]
         store.onChange = { [weak self] in self?.save($0) }
         stores[day] = store
         return store
     }
 
     private func save(_ store: DayStore) {
+        let confirmed = store.status == .draft ? entries[store.day]?.confirmedPlan : nil
         // A day that is back to its initial state is no draft any more.
-        if store.status == .draft, store.plan.isUntouched {
+        if store.status == .draft, store.plan.isUntouched, confirmed == nil {
             entries[store.day] = nil
         } else {
-            entries[store.day] = DayEntry(status: store.status, plan: store.plan)
+            entries[store.day] = DayEntry(status: store.status, plan: store.plan, confirmed: confirmed)
         }
         write(store.day)
+        onChange?()
+    }
+
+    // MARK: From other devices
+
+    /// A plan that was confirmed elsewhere. A draft on this device stays as it is.
+    func adopt(_ plan: DayPlan) {
+        let day = plan.day
+        if entries[day]?.status == .draft {
+            entries[day]?.confirmed = plan
+        } else {
+            entries[day] = DayEntry(status: .planned, plan: plan)
+            stores[day]?.reset(to: plan.items, mode: .overview)
+        }
+        write(day)
+    }
+
+    /// Progress of a day, received from the iPhone.
+    func adopt(_ run: DayRun) throws {
+        try runArchive.save(run)
+        runs[run.day] = run
+        stores[run.day]?.run = run
     }
 
     private func write(_ day: CalendarDay) {

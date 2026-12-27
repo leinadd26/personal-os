@@ -23,6 +23,7 @@ struct LibraryView: View {
             ) {
                 if library.isUnsaved { UnsavedLabel() }
                 archiveButton
+                SettingsButton().padding(.leading, 12)
             }
 
             page

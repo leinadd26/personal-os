@@ -67,10 +67,13 @@ struct RunReading: Equatable {
 
     /// "bis 10:30"
     var endText: String? {
-        end.map { "\(isOver ? "geplant bis" : "bis") \($0.formatted(Self.timeStyle))" }
+        end.map { "\(isOver ? "geplant bis" : "bis") \(Self.clock($0))" }
     }
 
     private static let timeStyle = Date.FormatStyle(locale: Locale(identifier: "de_DE")).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+
+    /// "10:30"
+    static func clock(_ date: Date) -> String { date.formatted(timeStyle) }
 
     var spoken: String {
         if unit != nil { return "\(value) Minuten, \(caption)" }

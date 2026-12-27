@@ -7,6 +7,8 @@ struct RunView: View {
     let library: LibraryStore
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Here and not at the button, so that turning the phone doesn't close the settings.
+    @State private var showsSettings = false
 
     var body: some View {
         GeometryReader { area in
@@ -15,15 +17,16 @@ struct RunView: View {
                     if area.size.width > area.size.height {
                         RunnerView(runs: runs, run: run)
                     } else {
-                        RunDayView(runs: runs, run: run)
+                        RunDayView(runs: runs, run: run) { showsSettings = true }
                     }
                 } else {
-                    EmptyRunView { withAnimation(.planEdit) { runs.startExample() } }
+                    EmptyRunView(onSettings: { showsSettings = true }) { withAnimation(.planEdit) { runs.startExample() } }
                 }
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background { Color.pageBackground.ignoresSafeArea() }
+        .sheet(isPresented: $showsSettings) { SettingsView(runs: runs) }
         .environment(library)
         .environment(\.locale, Locale(identifier: "de_DE"))
         .sensoryFeedback(.impact(weight: .medium), trigger: runs.run?.phase) { old, new in
@@ -53,18 +56,26 @@ struct RunView: View {
 
 /// No finished plan for today.
 private struct EmptyRunView: View {
+    let onSettings: () -> Void
     let onTryExample: () -> Void
+
+    @Environment(SyncStore.self) private var sync: SyncStore?
 
     var body: some View {
         ContentUnavailableView {
             Label("Heute ist nichts geplant", systemImage: "calendar")
         } description: {
-            Text("Hier läuft dein fertig geplanter Tag. Der Abgleich mit dem iPad kommt später.")
+            Text(sync?.account == nil
+                ? "Hier läuft dein fertig geplanter Tag. Melde dich in den Einstellungen an, damit er vom iPad kommt."
+                : "Sobald du den Tag auf dem iPad fertig planst, erscheint er hier.")
         } actions: {
             Button("Beispieltag ausprobieren", action: onTryExample)
                 .buttonStyle(RunButtonStyle(tint: .indigo))
                 .fixedSize()
                 .accessibilityIdentifier("try-example")
+        }
+        .overlay(alignment: .topTrailing) {
+            SettingsGear(action: onSettings).padding(.horizontal, 20).padding(.top, 8)
         }
     }
 }

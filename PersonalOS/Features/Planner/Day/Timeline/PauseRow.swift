@@ -4,6 +4,8 @@ import SwiftUI
 struct PauseRow: View {
     let minutes: Int
     let isEditing: Bool
+    /// When the pause began, while the iPhone is in it.
+    var since: Date?
     /// Changes whenever a drag tried to squeeze this pause away.
     let resistance: Int
     var isHidden = false
@@ -41,7 +43,7 @@ struct PauseRow: View {
     }
 
     private var timeLabel: some View {
-        Text("\(minutes) min")
+        Text("\(minutes) min" + (since.map { " · seit \(RunReading.clock($0))" } ?? ""))
             .font(.caption)
             .monospacedDigit()
             .foregroundStyle(Color.chosenValue)

@@ -4,6 +4,8 @@ import SwiftUI
 struct ActivityBlockView: View {
     @Binding var block: ActivityBlock
     let isEditing: Bool
+    /// What the iPhone last reported about this block.
+    var progress: DayRun.BlockProgress?
 
     @Environment(LibraryStore.self) private var library
     @ScaledMetric(relativeTo: .headline) private var height = Metrics.blockHeight
@@ -40,6 +42,11 @@ struct ActivityBlockView: View {
         HStack(spacing: 14) {
             Text(block.kind.title)
                 .font(.headline)
+
+            if let progress {
+                BlockProgressLabel(progress: progress, kind: block.kind)
+                    .transition(.opacity)
+            }
 
             Spacer(minLength: 8)
 
@@ -100,6 +107,49 @@ struct ActivityBlockView: View {
 
     private var background: some View {
         shape.fill(Color.blockBackground)
+    }
+}
+
+/// Points in time instead of a running timer: the iPad shows what it was told last.
+private struct BlockProgressLabel: View {
+    let progress: DayRun.BlockProgress
+    let kind: BlockKind
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).imageScale(.small)
+            Text(text).monospacedDigit()
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(isRunning ? AnyShapeStyle(kind.tint) : AnyShapeStyle(.secondary))
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityIdentifier("block-progress")
+    }
+
+    private var isRunning: Bool {
+        if case .running = progress { true } else { false }
+    }
+
+    private var symbol: String {
+        switch progress {
+        case .running: "play.fill"
+        case .stopped: "pause.fill"
+        case .ended: "checkmark"
+        }
+    }
+
+    private var text: String {
+        switch progress {
+        case .running(let since): "Läuft seit \(RunReading.clock(since))"
+        case .stopped(let seconds): "Gestoppt bei \(measured(seconds))"
+        case .ended(let seconds): "Beendet · \(measured(seconds))"
+        }
+    }
+
+    private func measured(_ seconds: TimeInterval) -> String {
+        kind == .sport ? RunReading.stopwatch(seconds) : "\(Int((seconds / 60).rounded())) min"
     }
 }
 

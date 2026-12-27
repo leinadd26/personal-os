@@ -9,7 +9,15 @@ final class RunStore {
     private(set) var today: CalendarDay
     /// The latest step could not be written yet.
     private(set) var isUnsaved = false
+    /// Every day that was begun, without the example.
+    private(set) var history: [CalendarDay: DayRun]
+    /// A newly confirmed plan that has nothing in common with the running day. The user decides.
+    private(set) var unclearPlan: DayPlan?
+    /// Counts up whenever the current entry should come into view.
+    private(set) var showRequests = 0
 
+    /// Called after every saved step.
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let archive: any RunStorage
     @ObservationIgnored private let entry: (CalendarDay) -> DayEntry?
     @ObservationIgnored private let clock: () -> Date
@@ -24,7 +32,8 @@ final class RunStore {
         self.entry = entry
         self.clock = clock
         today = CalendarDay(clock())
-        run = archive.loadExample() ?? archive.loadLatest()
+        history = Dictionary(archive.loadAll().map { ($0.day, $0) }, uniquingKeysWith: { $1 })
+        run = archive.loadExample() ?? history.max { $0.key < $1.key }?.value
         refresh()
     }
 
@@ -33,9 +42,10 @@ final class RunStore {
     /// Call whenever the date or the plan may have changed: at launch, at midnight, on return to the app.
     func refresh() {
         today = CalendarDay(clock())
+        defer { adoptPlan() }
         if let run, staysOpen(run) { return }
         if run?.isExample == true { archive.removeExample() }
-        var next = archive.load(today) ?? newRun()
+        var next = history[today] ?? newRun()
         // Today again after travelling.
         next?.isLeft = false
         // Without a new point in time for an unchanged day.
@@ -48,13 +58,47 @@ final class RunStore {
         guard !run.isLeft else { return false }
         if run.isActive { return true }
         if case .pause = run.phase { return true }
-        if run.day == today { return run.isExample || run.hasBegun }
+        if run.isExample, run.day == today {
+            // Makes room for a real plan, but not in the middle of trying it out.
+            return run.hasBegun && run.phase != .finished || history[today] == nil && newRun() == nil
+        }
+        if run.day == today { return run.hasBegun }
         return CalendarDay(run.changedAt) == today
     }
 
     private func newRun() -> DayRun? {
-        guard let entry = entry(today), entry.status == .planned else { return nil }
-        return DayRun(plan: entry.plan, at: clock())
+        entry(today)?.confirmedPlan.flatMap { DayRun(plan: $0, at: clock()) }
+    }
+
+    /// Brings a plan that was changed meanwhile into the day that is being carried out.
+    private func adoptPlan() {
+        unclearPlan = nil
+        guard var changed = run, let plan = entry(changed.day)?.confirmedPlan else { return }
+        switch changed.adopt(plan) {
+        case .unchanged: break
+        case .unclear: unclearPlan = plan
+        case .changed:
+            run = changed
+            // A day that hasn't begun follows its plan and needs no file.
+            if changed.hasBegun { save() }
+        }
+    }
+
+    /// The answer to `unclearPlan`: carry on with the new plan, or keep the day as it is.
+    func resolveUnclearPlan(adopt: Bool) {
+        guard let plan = unclearPlan, var changed = run else { return }
+        if adopt { _ = changed.adopt(plan, evenIfUnclear: true) } else { changed.declinedPlan = plan }
+        run = changed
+        unclearPlan = nil
+        save()
+    }
+
+    /// Takes over a day that was carried out before this app was installed again.
+    func adopt(_ received: DayRun) throws {
+        try archive.save(received)
+        history[received.day] = received
+        if let run, !run.isExample, run.day == received.day { self.run = received }
+        refresh()
     }
 
     /// An earlier day is still open although a new one has begun.
@@ -93,6 +137,7 @@ final class RunStore {
         archive.removeExample()
         run = nil
         refresh()
+        onChange?()
     }
 
     // MARK: Steps
@@ -105,6 +150,16 @@ final class RunStore {
         return true
     }
 
+    /// A step from outside the app's own pages. It names what it was offered for, so that an old or
+    /// repeated tap can never reach another block.
+    @discardableResult
+    func perform(_ step: DayRun.Step, for expected: DayRun.Moment) -> Bool {
+        guard run?.moment == expected else { return false }
+        return perform(step)
+    }
+
+    func showCurrentEntry() { showRequests += 1 }
+
     /// Every tap of a series pushes the end of the series further away.
     private func isDeliberate() -> Bool {
         let now = clock()
@@ -115,6 +170,8 @@ final class RunStore {
 
     private func save() {
         guard let run else { return }
+        if !run.isExample { history[run.day] = run }
+        defer { onChange?() }
         do {
             try archive.save(run)
             isUnsaved = false

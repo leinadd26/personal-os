@@ -62,8 +62,8 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
 
     var version = 1
     let id: UUID
-    /// The plan as it was at the first start.
-    let plan: DayPlan
+    /// The plan as it was at the first start, with later changes to what had not begun yet.
+    private(set) var plan: DayPlan
     let isExample: Bool
     private(set) var phase: Phase
     private(set) var completions: [Completion] = []
@@ -71,6 +71,8 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
     private(set) var changedAt: Date
     /// The user has moved on to another day.
     var isLeft = false
+    /// A new plan the user decided against.
+    var declinedPlan: DayPlan?
 
     /// `nil` if the plan has no block to carry out.
     init?(plan: DayPlan, isExample: Bool = false, at now: Date) {
@@ -107,7 +109,8 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
 
     /// Only while a pause runs.
     var pauseMinutes: Int? {
-        if case .pause(let id, _) = phase { pauseMinutes(after: id) } else { nil }
+        // Also if the block that was to follow has been taken off the plan meanwhile.
+        if case .pause(let id, _) = phase { block(id)?.pauseAfterMinutes } else { nil }
     }
 
     /// The anchor right before the waiting block.
@@ -151,10 +154,33 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         case .pause(let id, _): TimelineRow.pause(after: id, minutes: 0).id
         case .finished: nil
         }
-        let index = rows.firstIndex { $0.id == current } ?? rows.count
-        var past = rows[..<index].filter { if case .pause = $0 { false } else { true } }
+        var pastCount = rows.count, upcomingStart = rows.count
+        if let index = rows.firstIndex(where: { $0.id == current }) {
+            (pastCount, upcomingStart) = (index, index + 1)
+        } else if case .pause(let id, _) = phase, let index = rows.firstIndex(where: { $0.itemID == id }) {
+            // The pause runs, although the changed plan has none here any more.
+            (pastCount, upcomingStart) = (index + 1, index + 1)
+        }
+        var past = rows[..<pastCount].filter { if case .pause = $0 { false } else { true } }
         if anchorBeforeBlock != nil { past.removeLast() }
-        return (past, Array(rows.dropFirst(index + 1)))
+        return (past, Array(rows.dropFirst(upcomingStart)))
+    }
+
+    /// Identifies one state of one run. Every step leads to a new one.
+    struct Moment: Hashable, Sendable {
+        let runID: UUID
+        let entryID: UUID?
+        let changedAt: Date
+    }
+
+    var moment: Moment { Moment(runID: id, entryID: entryID, changedAt: changedAt) }
+
+    /// The block it is about, during a pause the one before it.
+    private var entryID: UUID? {
+        switch phase {
+        case .ready(let id), .active(let id, _), .pause(let id, _): id
+        case .finished: nil
+        }
     }
 
     // MARK: Steps
@@ -196,6 +222,88 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         }
         changedAt = now
         return true
+    }
+
+    // MARK: A changed plan
+
+    enum Adoption: Hashable, Sendable {
+        case unchanged
+        case changed
+        /// Nothing in the new plan can be recognised. The run stays as it is until the user decides.
+        case unclear
+    }
+
+    /// Takes over what a newly confirmed plan changes about the part that has not begun.
+    /// - Parameter evenIfUnclear: the user wants the new plan although nothing in it can be recognised.
+    mutating func adopt(_ new: DayPlan, evenIfUnclear: Bool = false) -> Adoption {
+        guard new.day == day, !isExample, evenIfUnclear || new != declinedPlan else { return .unchanged }
+        guard let combined = combined(with: new, evenIfUnclear: evenIfUnclear) else { return .unclear }
+        guard combined != plan, combined.items.contains(where: { !$0.isAnchor }) else { return .unchanged }
+        plan = combined
+        switch phase {
+        // Never starts anything: the next block only waits.
+        case .ready, .finished: phase = firstWaiting.map { .ready($0.id) } ?? .finished
+        case .active, .pause: break
+        }
+        return .changed
+    }
+
+    /// What has been carried out and what is running, followed by the rest of the new plan. An actual
+    /// start counts more than a change. `nil` if the two plans have nothing in common.
+    func combined(with new: DayPlan, evenIfUnclear: Bool = false) -> DayPlan? {
+        guard let latest = latestBegun, let index = plan.index(of: latest) else { return new }
+        var begun = Array(plan.items[...index])
+        let known = Set(plan.items.map(\.id)), begunIDs = Set(begun.map(\.id))
+        guard evenIfUnclear || new.items.contains(where: { known.contains($0.id) }) else { return nil }
+
+        // The pause after a running block has not begun either.
+        if isActive, var block = begun[index].block, let changed = new.index(of: latest).flatMap({ new.items[$0].block }) {
+            block.pauseAfterMinutes = changed.pauseAfterMinutes
+            begun[index] = .block(block)
+        }
+
+        // How far the day has come in the order of the new plan.
+        let reached = new.items.lastIndex { !$0.isAnchor && begunIDs.contains($0.id) }
+            ?? new.items.lastIndex { begunIDs.contains($0.id) } ?? -1
+        let rest = new.items.enumerated().filter { position, item in
+            // A block that was added further up is still to be done, an anchor there has passed.
+            !begunIDs.contains(item.id) && (position > reached || !item.isAnchor)
+        }
+        return DayPlan(day: day, items: begun + rest.map(\.element))
+    }
+
+    /// The last block that was started.
+    private var latestBegun: UUID? {
+        switch phase {
+        case .active(let id, _), .pause(let id, _): id
+        case .ready, .finished: completions.last?.blockID
+        }
+    }
+
+    private var firstWaiting: ActivityBlock? {
+        guard let latestBegun else { return blocks.first }
+        return block(after: latestBegun)
+    }
+
+    // MARK: Progress of a block
+
+    enum BlockProgress: Hashable, Sendable {
+        case running(since: Date)
+        case stopped(TimeInterval)
+        case ended(TimeInterval)
+    }
+
+    /// `nil` if the block has not begun.
+    func progress(of blockID: UUID) -> BlockProgress? {
+        if case .active(blockID, let watch) = phase {
+            return watch.isRunning ? .running(since: watch.startedAt) : .stopped(watch.recorded)
+        }
+        return seconds(of: blockID).map { .ended($0) }
+    }
+
+    /// When the pause after a block began, while it is still running.
+    func pauseStart(after blockID: UUID) -> Date? {
+        if case .pause(blockID, let since) = phase { since } else { nil }
     }
 
     // MARK: Plan

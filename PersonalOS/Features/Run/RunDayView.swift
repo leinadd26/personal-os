@@ -4,6 +4,7 @@ import SwiftUI
 struct RunDayView: View {
     let runs: RunStore
     let run: DayRun
+    let onSettings: () -> Void
 
     /// The current entry has been scrolled away.
     @State private var isAway = false
@@ -52,6 +53,9 @@ struct RunDayView: View {
             .onChange(of: run.phase) {
                 withAnimation(.planEdit) { reader.scrollTo(ID.current, anchor: .top) }
             }
+            .onChange(of: runs.showRequests) {
+                withAnimation(.planEdit) { reader.scrollTo(ID.current, anchor: .top) }
+            }
             .onChange(of: run.day) { reader.scrollTo(ID.current, anchor: .top) }
         }
     }
@@ -62,32 +66,35 @@ struct RunDayView: View {
 
     private func header(onReturn: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.largeTitle.bold())
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("run-title")
-                Spacer(minLength: 12)
-                if isAway {
-                    Button(returnTitle, action: onReturn)
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                        .tint(.indigo)
-                        .transition(.takingTurns)
-                        .accessibilityIdentifier("run-return")
-                } else {
-                    Text(position)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44)
-                        .id(position)
-                        .transition(.takingTurns)
-                        .accessibilityIdentifier("run-position")
+            HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                        .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("run-title")
+                    Spacer(minLength: 12)
+                    if isAway {
+                        Button(returnTitle, action: onReturn)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                            .tint(.indigo)
+                            .transition(.takingTurns)
+                            .accessibilityIdentifier("run-return")
+                    } else {
+                        Text(position)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(minHeight: 44)
+                            .id(position)
+                            .transition(.takingTurns)
+                            .accessibilityIdentifier("run-position")
+                    }
                 }
+                .lineLimit(1)
+                .animation(.pageChange, value: isAway)
+                SettingsGear(isWaiting: runs.unclearPlan != nil, action: onSettings)
             }
-            .lineLimit(1)
-            .animation(.pageChange, value: isAway)
 
             Text(run.day.title)
                 .font(.subheadline)

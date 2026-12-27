@@ -10,6 +10,8 @@ enum LaunchScenario: String {
     case month
     /// A finished plan with many blocks, long names and missing values, for the iPhone.
     case long
+    /// A finished plan the iPhone is in the middle of.
+    case progress
     /// Saves for real, but apart from the device's own plans. `-resetPlans YES` starts from scratch.
     case stored
 
@@ -20,7 +22,9 @@ enum LaunchScenario: String {
             return scenario.planner
         }
         #endif
-        return PlannerStore(archive: AppStorages.device.plans)
+        // On the iPhone the runs belong to the run store.
+        let runs: any RunStorage = UIDevice.current.userInterfaceIdiom == .phone ? RunArchive.none : AppStorages.device.runs
+        return PlannerStore(archive: AppStorages.device.plans, runs: runs)
     }
 
     @MainActor
@@ -43,6 +47,25 @@ enum LaunchScenario: String {
         }
         #endif
         return RunStore(archive: AppStorages.device.runs, entry: entry)
+    }
+
+    @MainActor
+    static func makeSync(planner: PlannerStore, library: LibraryStore, runs: RunStore?) -> SyncStore {
+        let lanes = SyncStore.appLanes(planner: planner, library: library, runs: runs)
+        let kind: DeviceValue.Kind = runs == nil ? .iPad : .iPhone
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "scenario") != nil {
+            return SyncStore(backend: testBackend(besides: kind), folder: nil, deviceID: "test", name: kind.rawValue, kind: kind, lanes: lanes)
+        }
+        #endif
+        return SyncStore(
+            backend: SupabaseBackend(),
+            folder: URL.applicationSupportDirectory.appending(path: "Sync"),
+            deviceID: DeviceIdentity.load(),
+            name: UIDevice.current.name,
+            kind: kind,
+            lanes: lanes
+        )
     }
 
     /// `-computerStatus online|offline` simulates a connection in debug builds.
@@ -105,6 +128,16 @@ extension LaunchScenario {
             return PlannerStore(samples: Self.sampleMonth(around: today), now: clock)
         case .long:
             return PlannerStore(samples: [DayEntry(status: .planned, plan: Self.longPlan(today))], now: clock)
+        case .progress:
+            let planner = PlannerStore(samples: [DayEntry(status: .planned, plan: .sample(day: today))], now: clock)
+            if let entry = planner.entries[today], var run = DayRun(plan: entry.plan, at: clock()) {
+                let steps: [(DayRun.Step, TimeInterval)] = [
+                    (.start, -9000), (.finish, -3780), (.endPause, -2600), (.start, -2500), (.finish, -700), (.start, -600),
+                ]
+                for (step, offset) in steps { run.perform(step, at: clock().addingTimeInterval(offset)) }
+                try? planner.adopt(run)
+            }
+            return planner
         case .stored:
             return PlannerStore(archive: PlanArchive(folder: Self.testFolder("TestPlans")), now: clock)
         }
@@ -118,6 +151,15 @@ extension LaunchScenario {
         var samples = SampleCatalog.library
         samples.templates.append(Self.fullTemplate)
         return LibraryStore(samples: samples)
+    }
+
+    /// `-sync connected|offline` signs the test account in on a server in memory. Otherwise it is signed out.
+    private static func testBackend(besides kind: DeviceValue.Kind) -> MemoryBackend {
+        let mode = UserDefaults.standard.string(forKey: "sync")
+        let server = MemoryServer()
+        let other = DeviceValue(name: kind == .iPad ? "iPhone" : "iPad", kind: kind == .iPad ? .iPhone : .iPad, seenAt: .now.addingTimeInterval(-7200))
+        if let payload = try? JSONEncoder().encode(other) { _ = server.write(payload, to: "other", in: .devices, after: nil) }
+        return MemoryBackend(server: server, isSignedIn: mode != nil, failure: mode == "offline" ? .offline : nil, reportsEvents: true)
     }
 
     private static func testFolder(_ name: String) -> URL {

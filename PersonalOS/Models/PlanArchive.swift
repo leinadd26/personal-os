@@ -11,6 +11,11 @@ struct DayEntry: Codable, Hashable, Sendable {
     var version = 1
     var status: PlanStatus
     var plan: DayPlan
+    /// What was confirmed last, while a draft changes it again.
+    var confirmed: DayPlan?
+
+    /// The version other devices get. A draft alone has none.
+    var confirmedPlan: DayPlan? { status == .planned ? plan : confirmed }
 }
 
 /// Keeps every planned day on the device, one file per day. So saving one day cannot touch

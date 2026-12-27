@@ -15,9 +15,8 @@ protocol PlanStorage: Sendable {
 
 /// What was carried out, one run per day.
 protocol RunStorage: Sendable {
-    func load(_ day: CalendarDay) -> DayRun?
-    /// The latest day that was begun.
-    func loadLatest() -> DayRun?
+    /// Every day that was begun, without the example.
+    func loadAll() -> [DayRun]
     func save(_ run: DayRun) throws
 
     /// The example belongs to this device only and never mixes with real days.

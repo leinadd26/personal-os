@@ -34,6 +34,8 @@ final class DayStore {
 
     /// Past days can only be looked at.
     var isReadOnly = false
+    /// How the iPhone carried out this day so far.
+    var run: DayRun?
     /// Called after every change to the plan or its status.
     @ObservationIgnored var onChange: ((DayStore) -> Void)?
 
@@ -45,7 +47,11 @@ final class DayStore {
     var day: CalendarDay { plan.day }
     var status: PlanStatus { mode == .planning ? .draft : .planned }
     var isPlanning: Bool { mode == .planning && !isReadOnly }
-    var rows: [TimelineRow] { plan.rows(showsSlots: isPlanning) }
+    /// The overview also keeps what was carried out differently. Planning only ever shows the plan itself.
+    var rows: [TimelineRow] {
+        let shown = isPlanning ? plan : run?.combined(with: plan) ?? plan
+        return shown.rows(showsSlots: isPlanning)
+    }
 
     // MARK: Mode
 

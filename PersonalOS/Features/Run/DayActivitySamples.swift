@@ -45,7 +45,7 @@ extension DayActivityAttributes.ContentState {
             "26-hour-turns": sport("Krafttraining", 3585),
             "28-six-minutes": focus("Programmieren", -18.6, 6.35),
             "29-last-minute": pause("Lesen", -8.75, 1.25),
-            "30-nine-minutes": focus("Programmieren", -16.8, 8.2),
+            "30-last-minutes": focus("Programmieren", -22.2, 2.8),
             "27-plan-ends": focus("Programmieren", -24.8, 0.2),
         ]
     }

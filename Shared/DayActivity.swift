@@ -56,8 +56,8 @@ extension DayActivityAttributes.ContentState {
         end.map { $0.timeIntervalSince(now) <= Self.nearEnd } ?? false
     }
 
-    /// The seconds begin at six minutes. The system may draw more than a minute late.
-    private static let nearEnd: TimeInterval = 480
+    /// The last minute is the first to need it. The system may draw more than a minute late.
+    private static let nearEnd: TimeInterval = 150
 }
 
 /// The steps the lock screen offers. The names are the ones the app's own steps use.

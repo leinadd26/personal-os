@@ -66,14 +66,14 @@ final class DayActivityUITests: XCTestCase {
     /// Drawn while the last minutes were still far.
     @MainActor
     func testTheLastMinutesComeByThemselves() {
-        let app = launchPhone("empty", extra: ["-activity", "30-nine-minutes"])
+        let app = launchPhone("empty", extra: ["-activity", "30-last-minutes"])
         Thread.sleep(forTimeInterval: 1)
         XCUIDevice.shared.press(.home)
-        for shot in 0..<9 {
-            Thread.sleep(forTimeInterval: shot == 0 ? 3 : 18)
-            capture(app, "island-30-nine-minutes-compact-\(shot + 10)")
+        for shot in 0..<14 {
+            Thread.sleep(forTimeInterval: shot == 0 ? 3 : 12)
+            capture(app, "island-30-last-minutes-compact-\(shot + 10)")
         }
-        expand("30-nine-minutes")
+        expand("30-last-minutes")
     }
 
     @MainActor

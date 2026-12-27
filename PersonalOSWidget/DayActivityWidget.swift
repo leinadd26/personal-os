@@ -256,7 +256,7 @@ private struct TimeText: View {
     private func countdown(to end: Date) -> some View {
         let seconds = end - 359
         return ZStack(alignment: .trailing) {
-            minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true)
+            if seconds > .now { minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true) }
             ZStack(alignment: .trailing) {
                 Text(timerInterval: min(state.start ?? .now, end - 1)...end, countsDown: true, showsHours: false).shown(until: end + 1)
                 extra(since: end).shown(from: end + 1).accessibilityHidden(true)
@@ -270,18 +270,15 @@ private struct TimeText: View {
         Text(.dateRange(endingAt: end + 59), format: Self.minutes)
     }
 
-    /// The same reading as in the app (`PlannedTime`): whole minutes, seconds for the last six, and the
-    /// extra time. All of them run from the start, and each shows only while it is its turn.
+    /// The same reading as in the app (`PlannedTime`), also in the last minute. All formats run from the
+    /// start, and each shows only while it is its turn.
     private func lastMinutes(to end: Date) -> some View {
         let start = min(state.start ?? .now, end - 1)
-        let seconds = end - 359, last = end - 59
+        let last = end - 59
         return ZStack(alignment: .trailing) {
-            if seconds > .now {
-                minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true)
-            }
             if last > .now {
                 Text(timerInterval: start...end, countsDown: true, showsHours: false)
-                    .shown(from: seconds, until: last)
+                    .shown(until: last)
             }
             if end - 9 > .now {
                 lastSeconds(start...end, digits: "00").shown(from: last, until: end - 9).accessibilityHidden(true)

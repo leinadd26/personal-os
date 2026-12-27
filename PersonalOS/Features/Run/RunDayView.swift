@@ -189,7 +189,7 @@ private struct RunCard: View {
             RunTimeView(runs: runs, run: run) { reading in
                 VStack(alignment: .leading, spacing: 18) {
                     heading(reading)
-                    if showsTime { time(reading) }
+                    if showsTime { time(reading).transition(.afterTheButton) }
                 }
             }
             VStack(spacing: 4) {
@@ -273,7 +273,8 @@ private struct RunCard: View {
             return [length, workspace].compactMap(\.self).joined(separator: " · ")
         case .active: return workspace
         case .pause: return run.blockAfterPause.map { "Danach \(library.title(of: $0))" }
-        case .finished: return reading.caption
+        // The header counts the blocks.
+        case .finished: return nil
         }
     }
 

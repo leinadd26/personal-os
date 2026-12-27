@@ -185,12 +185,16 @@ struct RunReadingTests {
     }
 
     @Test(arguments: [
-        (0.0, "25", "Verbleibend"), (59, "25", "Verbleibend"), (60, "24", "Verbleibend"), (24 * 60 + 59, "1", "Verbleibend"),
-        (25 * 60, "0", "Geplante Zeit erreicht"), (26 * 60, "+1", "Zusätzlich"), (100 * 60, "+75", "Zusätzlich"),
+        (0.0, "25 min", "Verbleibend"), (1, "25 min", "Verbleibend"), (59, "25 min", "Verbleibend"), (60, "24 min", "Verbleibend"),
+        (1500 - 360, "6 min", "Verbleibend"), (1500 - 359.5, "6 min", "Verbleibend"), (1500 - 359, "5:59", "Verbleibend"),
+        (1500 - 320, "5:20", "Verbleibend"), (1500 - 61, "1:01", "Verbleibend"), (1500 - 60, "1:00", "Verbleibend"),
+        (1500 - 59, "59 s", "Verbleibend"), (1500 - 9, "9 s", "Verbleibend"), (1500 - 0.4, "1 s", "Verbleibend"),
+        (1500, "0 s", "Geplante Zeit erreicht"), (1500.9, "0 s", "Geplante Zeit erreicht"), (1501, "+1 s", "Zusätzlich"),
+        (1560, "+1:00", "Zusätzlich"), (1859, "+5:59", "Zusätzlich"), (1860, "+6 min", "Zusätzlich"), (100 * 60, "+75 min", "Zusätzlich"),
     ] as [(TimeInterval, String, String)])
-    func plannedTimeCountsDownAndThenUp(seconds: TimeInterval, value: String, caption: String) throws {
+    func plannedTimeCountsDownAndThenUp(seconds: TimeInterval, text: String, caption: String) throws {
         let reading = try read(.productive, 25, after: seconds)
-        #expect(reading.value == value && reading.unit == "min" && reading.caption == caption)
+        #expect([reading.value, reading.unit].compactMap(\.self).joined(separator: " ") == text && reading.caption == caption)
         #expect(reading.end == after(25 * 60))
         #expect(reading.progress == min(1, seconds / 1500))
     }
@@ -210,8 +214,8 @@ struct RunReadingTests {
         var run = try #require(DayRun(plan: plan([block(pause: 5), block()]), at: start))
         run.perform(.start, at: start)
         run.perform(.finish, at: start)
-        #expect(RunReading(run, at: after(0)).value == "5")
-        #expect(RunReading(run, at: after(8 * 60)).value == "+3")
+        #expect(RunReading(run, at: after(0)).value == "5:00")
+        #expect(RunReading(run, at: after(8 * 60)).value == "+3:00")
     }
 }
 
@@ -387,12 +391,66 @@ struct RunStoreTests {
         store.closeExample()
         #expect(store.run == nil && files.isEmpty)
 
-        // A real day comes first and offers no example.
-        world.add(plan(today, [block()]))
-        store.refresh()
-        wait(1)
+    }
+
+    @Test func theExampleLeavesARealDayAlone() throws {
+        world.add(plan(today, [block(pause: 10), block()]))
+        var store = makeStore()
+        #expect(store.run?.isExample == false && store.canStartExample)
+        store.perform(.start)
+        wait(60)
+        #expect(!store.canStartExample, "Not beside a running block")
         store.startExample()
         #expect(store.run?.isExample == false)
+        store.perform(.finish)
+        wait(60)
+        #expect(!store.canStartExample, "Nor beside a pause")
+        store.perform(.endPause)
+        wait(1)
+        let real = store.run
+
+        store.startExample()
+        #expect(store.run?.isExample == true && store.hasRealDay)
+        // It stays through a changed plan and a restart, and its reset makes old taps worthless.
+        wait(1)
+        store.perform(.start)
+        let old = try #require(store.run?.token)
+        store.refresh()
+        store = makeStore()
+        #expect(store.run?.isExample == true && store.run?.isActive == true)
+        wait(1)
+        store.startExample()
+        let late = store.perform(.finish, for: old)
+        #expect(!late && store.run?.hasBegun == false && store.run?.isExample == true)
+
+        wait(1)
+        store.closeExample()
+        #expect(store.run == real && makeStore().run == real)
+    }
+
+    @Test func anExampleStaysWhenARealPlanArrives() {
+        let store = makeStore()
+        store.startExample()
+        world.add(plan(today, [block(), block(), block()]))
+        store.refresh()
+        #expect(store.run?.isExample == true && store.run?.blocks.count == 4 && store.hasRealDay)
+        wait(1)
+        store.closeExample()
+        #expect(store.run?.isExample == false && store.run?.blocks.count == 3)
+    }
+
+    @Test func aFinishedRealDayIsNeverReset() {
+        world.add(plan(today, [block()]))
+        let store = makeStore()
+        store.perform(.start)
+        wait(60)
+        store.perform(.finish)
+        wait(1)
+        let real = store.run
+        store.startExample()
+        wait(1)
+        store.closeExample()
+        #expect(real?.phase == .finished && store.run == real)
     }
 
     @Test func anExampleOfYesterdayIsGone() {

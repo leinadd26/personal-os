@@ -58,6 +58,8 @@ enum DayActivityStep: String, Sendable {
 struct TakeStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Tagesablauf fortsetzen"
     static let isDiscoverable = false
+    /// Nothing private is shown. The system may still ask to unlock before it lets a tap through.
+    static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
     @Parameter(title: "Schritt") var step: String
     @Parameter(title: "Stand") var token: String
@@ -92,5 +94,34 @@ enum MeasuredTime {
         let seconds = max(0, Int((elapsed + 0.01).rounded(.down)))
         let short = String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60)
         return seconds < 3600 ? short : "\(seconds / 3600):\(short)"
+    }
+}
+
+/// How the time of a planned block or pause reads, in the app and outside of it: whole minutes while
+/// there is plenty, seconds for the last six, and with a plus once the planned time is over.
+enum PlannedTime {
+    struct Reading: Equatable {
+        var value: String
+        var unit: String?
+        var text: String { unit.map { "\(value) \($0)" } ?? value }
+    }
+
+    /// - Parameter left: seconds until the planned end, negative after it.
+    static func reading(left: TimeInterval) -> Reading {
+        // Forgives rounding of dates, which would otherwise shift the display by a second.
+        if left > 0.01 {
+            let seconds = Int((left - 0.01).rounded(.up))
+            return reading(seconds, minutes: (seconds + 59) / 60)
+        }
+        let seconds = Int((-left + 0.01).rounded(.down))
+        var reading = reading(seconds, minutes: seconds / 60)
+        if seconds > 0 { reading.value = "+" + reading.value }
+        return reading
+    }
+
+    private static func reading(_ seconds: Int, minutes: Int) -> Reading {
+        if seconds >= 360 { return Reading(value: "\(minutes)", unit: "min") }
+        if seconds >= 60 { return Reading(value: String(format: "%d:%02d", seconds / 60, seconds % 60)) }
+        return Reading(value: "\(seconds)", unit: "s")
     }
 }

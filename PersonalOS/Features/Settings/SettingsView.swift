@@ -38,8 +38,9 @@ struct SettingsView: View {
                             SyncSection(sync: sync)
                             if runs?.unclearPlan != nil || !sync.conflicts.isEmpty { openQuestions(sync) }
                             DeviceSection(sync: sync)
-                            signOut(sync)
                         }
+                        if let runs { ExampleSection(runs: runs) { dismiss() } }
+                        if sync.account != nil { signOut(sync) }
                     }
                     .padding(20)
                 }
@@ -327,6 +328,40 @@ private struct DeviceSection: View {
 }
 
 // MARK: - Building blocks
+
+/// The way to the example day when a real one is planned.
+private struct ExampleSection: View {
+    let runs: RunStore
+    let onStart: () -> Void
+
+    var body: some View {
+        if runs.run?.isExample != true {
+            SettingsGroup("Ausprobieren") {
+                Button {
+                    withAnimation(.pageChange) { runs.startExample() }
+                    onStart()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Beispieltag testen").font(.subheadline.weight(.semibold))
+                        Text(runs.canStartExample
+                            ? "Bleibt auf diesem iPhone. Dein eigener Tag ändert sich nicht."
+                            : "Geht erst, wenn dein laufender Block oder deine Pause beendet ist.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(!runs.canStartExample)
+                .accessibilityIdentifier("start-example")
+            }
+        }
+    }
+}
 
 private struct SettingsGroup<Content: View>: View {
     let title: String

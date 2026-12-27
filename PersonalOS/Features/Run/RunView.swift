@@ -175,10 +175,10 @@ struct ExampleMenu: View {
 
     var body: some View {
         Menu {
-            Button("Neu beginnen", systemImage: "arrow.counterclockwise") {
+            Button("Beispieltag zurücksetzen", systemImage: "arrow.counterclockwise") {
                 withAnimation(.planEdit) { runs.startExample() }
             }
-            Button("Beispieltag schließen", systemImage: "xmark") {
+            Button(runs.hasRealDay ? "Zurück zu meinem Tag" : "Beispieltag schließen", systemImage: runs.hasRealDay ? "arrow.uturn.backward" : "xmark") {
                 withAnimation(.pageChange) { runs.closeExample() }
             }
         } label: {

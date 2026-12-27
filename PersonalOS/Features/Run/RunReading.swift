@@ -3,7 +3,7 @@ import SwiftUI
 /// What the timer shows at a point in time. Both orientations read the same.
 struct RunReading: Equatable {
     var value: String
-    /// `nil` for the stopwatch.
+    /// `nil` where the value explains itself, like "5:20".
     var unit: String?
     var caption: String
     /// 0 to 1, `nil` without a planned duration.
@@ -39,16 +39,17 @@ struct RunReading: Equatable {
         self.caption = caption
     }
 
-    /// Counts down in whole minutes and goes on upwards after that.
+    /// Counts down and goes on upwards after that.
     private init(planned: Int, elapsed: TimeInterval, since start: Date) {
-        let minutes = Self.wholeSeconds(elapsed) / 60
-        let left = planned - minutes
+        let left = Double(planned) * 60 - elapsed
+        let reading = PlannedTime.reading(left: left)
+        let isOver = left <= 0.01
         self.init(
-            value: left < 0 ? "+\(-left)" : "\(left)",
-            unit: "min",
-            caption: left > 0 ? "Verbleibend" : left == 0 ? "Geplante Zeit erreicht" : "Zusätzlich"
+            value: reading.value,
+            unit: reading.unit,
+            caption: !isOver ? "Verbleibend" : reading.value == "0" ? "Geplante Zeit erreicht" : "Zusätzlich"
         )
-        isOver = left <= 0
+        self.isOver = isOver
         end = start.addingTimeInterval(TimeInterval(planned) * 60)
         progress = planned > 0 ? min(1, max(0, elapsed / (Double(planned) * 60))) : 1
     }
@@ -56,11 +57,6 @@ struct RunReading: Equatable {
     /// "24:17", from one hour on "1:00:00".
     static func stopwatch(_ elapsed: TimeInterval) -> String {
         MeasuredTime.text(elapsed)
-    }
-
-    /// Forgives rounding of dates, which would otherwise hold back a full second.
-    private static func wholeSeconds(_ elapsed: TimeInterval) -> Int {
-        max(0, Int((elapsed + 0.01).rounded(.down)))
     }
 
     /// "bis 10:30"
@@ -74,7 +70,7 @@ struct RunReading: Equatable {
     static func clock(_ date: Date) -> String { date.formatted(timeStyle) }
 
     var spoken: String {
-        if unit != nil { return "\(value) Minuten, \(caption)" }
+        if let unit { return "\(value) \(unit == "s" ? "Sekunden" : "Minuten"), \(caption)" }
         let parts = value.split(separator: ":").compactMap { Int($0) }
         guard parts.count > 1 else { return value }
         let names = ["Stunden", "Minuten", "Sekunden"].suffix(parts.count)

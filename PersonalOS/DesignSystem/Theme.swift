@@ -48,6 +48,14 @@ extension AnyTransition {
             removal: .opacity.animation(.easeOut(duration: 0.1))
         )
     }
+
+    /// For what appears where a button has just been: only once the button has moved out of the way.
+    static var afterTheButton: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.22)),
+            removal: .opacity.animation(.easeOut(duration: 0.07))
+        )
+    }
 }
 
 extension Color {

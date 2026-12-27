@@ -58,10 +58,8 @@ final class RunStore {
         guard !run.isLeft else { return false }
         if run.isActive { return true }
         if case .pause = run.phase { return true }
-        if run.isExample, run.day == today {
-            // Makes room for a real plan, but not in the middle of trying it out.
-            return run.hasBegun && run.phase != .finished || history[today] == nil && newRun() == nil
-        }
+        // Chosen by the user, so it stays until they close it, also when a real plan arrives meanwhile.
+        if run.isExample, run.day == today { return true }
         if run.day == today { return run.hasBegun }
         return CalendarDay(run.changedAt) == today
     }
@@ -125,9 +123,21 @@ final class RunStore {
 
     // MARK: Example
 
-    /// Opens the example day, or starts it all over.
+    /// The example never runs beside a real block or pause.
+    var canStartExample: Bool {
+        guard let run, !run.isExample else { return true }
+        if run.isActive { return false }
+        if case .pause = run.phase { return false }
+        return true
+    }
+
+    /// There is a real day to go back to from the example.
+    var hasRealDay: Bool { history[today] != nil || newRun() != nil }
+
+    /// Opens the example day, or starts it all over. A real day stays saved as it is. The new run has
+    /// its own identity, so that taps meant for the old one reach nothing.
     func startExample() {
-        guard run == nil || run?.isExample == true, isDeliberate() else { return }
+        guard canStartExample, isDeliberate() else { return }
         run = DayRun(plan: .example(day: today), isExample: true, at: clock())
         save()
     }
@@ -135,7 +145,7 @@ final class RunStore {
     func closeExample() {
         guard run?.isExample == true, isDeliberate() else { return }
         archive.removeExample()
-        run = nil
+        run = history.max { $0.key < $1.key }?.value
         refresh()
         onChange?()
     }

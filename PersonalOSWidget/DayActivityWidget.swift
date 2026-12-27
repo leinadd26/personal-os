@@ -63,8 +63,9 @@ private struct LockScreenView: View {
             HStack(spacing: 11) {
                 StateSymbol(state: state).font(.title2.weight(.medium))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state.title).font(.headline)
+                    Text(state.title).font(.headline).takesTurns(state.title)
                     Text(state.detail(isStale: isStale)).font(.subheadline).foregroundStyle(.primary.opacity(0.78))
+                        .takesTurns(state.detail(isStale: isStale))
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -77,7 +78,7 @@ private struct LockScreenView: View {
             PlannedProgress(state: state).padding(.horizontal, 4)
             ActionRow(state: state)
         }
-        .contentTransition(.identity)
+        .animation(.step, value: state)
         .padding(14)
         .environment(\.colorScheme, reducesTransparency ? colorScheme : .dark)
         // Lets the system's glass through, a little darker so that white text stays readable on any
@@ -92,16 +93,19 @@ private struct StateSymbol: View {
     let state: DayActivityAttributes.ContentState
 
     var body: some View {
-        Group {
-            if state.phase == .stopped {
-                // Takes the size of the system's own stopwatch.
-                Image(systemName: "stopwatch").hidden().overlay { StoppedWatch().scaledToFit() }
-            } else {
-                Image(systemName: state.systemSymbol)
+        ZStack {
+            Group {
+                if state.phase == .stopped {
+                    // Takes the size of the system's own stopwatch.
+                    Image(systemName: "stopwatch").hidden().overlay { StoppedWatch().scaledToFit() }
+                } else {
+                    Image(systemName: state.systemSymbol)
+                }
             }
+            .foregroundStyle(state.tint)
+            .takesTurns("\(state.phase)-\(state.systemSymbol)")
         }
-        .foregroundStyle(state.tint)
-        .transition(.identity)
+        .animation(.step, value: state)
         .accessibilityLabel(state.symbolLabel)
     }
 }
@@ -145,8 +149,9 @@ private struct IslandDetails: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .lineLimit(1)
-        .contentTransition(.identity)
-        .transition(.identity)
+        // As one piece, because another name may also need another arrangement.
+        .takesTurns("\(state.title)-\(state.detail(isStale: isStale))")
+        .animation(.step, value: state)
     }
 
     private func oneLine(title titleFont: Font, detail detailFont: Font) -> some View {
@@ -172,6 +177,13 @@ private struct TimeText: View {
     var isCompact = false
 
     var body: some View {
+        ZStack(alignment: .trailing) { content }
+            .animation(.step, value: state)
+            .animation(.step, value: isStale)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let widest {
             Text(widest)
                 .hidden()
@@ -183,10 +195,10 @@ private struct TimeText: View {
                 .fixedSize()
                 // Text prefers this over the language of the format.
                 .environment(\.locale, Self.english)
-                .contentTransition(.identity)
-                .transition(.identity)
+                // Going on after a stop shows the same time, so only another kind of time takes a turn.
+                .takesTurns("\(state.phase)-\(state.isOver(isStale))-\(widest)")
         } else if isCompact {
-            Text("Bereit").fixedSize()
+            Text("Bereit").fixedSize().takesTurns("ready")
         }
     }
 
@@ -227,9 +239,11 @@ private struct TimeText: View {
             }
         case .sport:
             if let start = state.start {
+                // Only full seconds count, as in the stopped time. By default the format rounds to the
+                // nearest one: it was up to half a second ahead and seemed to jump back on stopping.
                 Text(.durationOffset(to: start), format: hours == 0
-                    ? Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 2))
-                    : Duration.TimeFormatStyle(pattern: .hourMinuteSecond))
+                    ? Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 2, roundFractionalSeconds: .down))
+                    : Duration.TimeFormatStyle(pattern: .hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: .down)))
             }
         case .stopped:
             Text(MeasuredTime.text(state.recorded))
@@ -248,45 +262,60 @@ private struct PlannedProgress: View {
         if state.phase == .focus || state.phase == .pause, let start = state.start, let end = state.end, start < end {
             ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .tint(state.tint)
+                // A new line instead of the old one running back.
+                .takesTurns("\(start)")
         }
     }
 }
 
+/// The capsules stay while their labels change. The one on the right always leads on; "Fortsetzen"
+/// joins it from the left, so one action becomes two and back without a gap in between.
 private struct ActionRow: View {
     let state: DayActivityAttributes.ContentState
 
     var body: some View {
         HStack(spacing: 8) {
-            if state.phase == .ready {
-                // Starting stays a tap of its own in the app.
-                Link(destination: DayActivityLink.current) { ActionLabel("Zum Block", tint: state.tint) }
-                    .transition(.identity)
-            } else {
-                ForEach(state.actions, id: \.step) { action in
-                    Button(intent: TakeStepIntent(action.step, token: state.token)) {
-                        ActionLabel(action.title, tint: action.isStrong ? state.tint : nil)
-                    }
-                    // The old label is gone before the new ones appear, so they never overlap.
-                    .transition(.identity)
+            if let action = state.sideAction {
+                ActionCapsule(tint: nil) { button(action) }.transition(.turn)
+            }
+            ActionCapsule(tint: state.isMainStrong ? state.tint : nil) {
+                if let action = state.mainAction {
+                    button(action)
+                } else {
+                    // Starting stays a tap of its own in the app.
+                    Link(destination: DayActivityLink.current) { ActionLabel("Zum Block") }.takesTurns("open")
                 }
             }
         }
         .buttonStyle(.plain)
-        .contentTransition(.identity)
-        .animation(nil, value: state)
+        .animation(.step, value: state)
+    }
+
+    private func button(_ action: DayActivityAttributes.ContentState.Action) -> some View {
+        Button(intent: TakeStepIntent(action.step, token: state.token)) { ActionLabel(action.title) }
+            .takesTurns(action.title)
     }
 }
 
-/// A capsule of its own for every action, with a fine light edge like glass.
-private struct ActionLabel: View {
-    let title: String
+/// With a fine light edge like glass.
+private struct ActionCapsule<Content: View>: View {
     /// Set for the action that leads on.
     let tint: Color?
+    @ViewBuilder let content: Content
 
-    init(_ title: String, tint: Color?) {
-        self.title = title
-        self.tint = tint
+    var body: some View {
+        ZStack { content }
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(tint?.opacity(0.32) ?? .primary.opacity(0.14), in: .capsule)
+            .overlay { Capsule().strokeBorder(.linearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7).allowsHitTesting(false) }
     }
+}
+
+/// Fills its capsule, so that all of it can be tapped.
+private struct ActionLabel: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
 
     var body: some View {
         Text(title)
@@ -295,10 +324,30 @@ private struct ActionLabel: View {
             .minimumScaleFactor(0.75)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 42)
-            .background(tint.map { AnyShapeStyle($0.opacity(0.32)) } ?? AnyShapeStyle(.primary.opacity(0.14)), in: .capsule)
-            .overlay { Capsule().strokeBorder(.linearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7) }
             .contentShape(.capsule)
     }
+}
+
+// MARK: - Motion
+
+private extension Animation {
+    /// One short movement for every part, so that symbol, texts, time and actions change together
+    /// although the system animates each region of the island by itself.
+    static let step = Animation.smooth(duration: 0.28)
+}
+
+private extension AnyTransition {
+    /// The old one is gone before the new one can be read.
+    static var turn: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.08)),
+            removal: .opacity.animation(.easeOut(duration: 0.08))
+        )
+    }
+}
+
+private extension View {
+    func takesTurns(_ id: String) -> some View { self.id(id).transition(.turn) }
 }
 
 // MARK: - Texts
@@ -307,18 +356,24 @@ private extension DayActivityAttributes.ContentState {
     struct Action {
         let step: DayActivityStep
         let title: String
-        var isStrong = false
     }
 
-    var actions: [Action] {
+    /// `nil` while the next block waits, which only the app starts.
+    var mainAction: Action? {
         switch phase {
-        case .ready: []
-        case .focus: [Action(step: .finish, title: "Block beenden")]
-        case .sport: [Action(step: .stop, title: "Zeit stoppen")]
-        case .stopped: [Action(step: .resume, title: "Fortsetzen"), Action(step: .finish, title: "Sport beenden", isStrong: true)]
-        case .pause: [Action(step: .endPause, title: "Pause beenden")]
+        case .ready: nil
+        case .focus: Action(step: .finish, title: "Block beenden")
+        case .sport: Action(step: .stop, title: "Zeit stoppen")
+        case .stopped: Action(step: .finish, title: "Sport beenden")
+        case .pause: Action(step: .endPause, title: "Pause beenden")
         }
     }
+
+    var sideAction: Action? {
+        phase == .stopped ? Action(step: .resume, title: "Fortsetzen") : nil
+    }
+
+    var isMainStrong: Bool { phase == .ready || phase == .stopped }
 
     /// The system draws again when the planned time is over, perhaps a moment early.
     func isOver(_ isStale: Bool) -> Bool {

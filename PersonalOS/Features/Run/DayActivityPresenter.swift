@@ -18,7 +18,8 @@ final class DayActivityPresenter {
     func show(_ state: DayActivityAttributes.ContentState?, runID: UUID?, mayStart: Bool) async {
         let previous = latest
         // One after the other, so that an older state never arrives last.
-        let next = Task {
+        // Not on the main thread, where the app may be redrawing its own page at this moment.
+        let next = Task.detached(priority: .userInitiated) {
             await previous?.value
             await Self.apply(state, runID: runID, mayStart: mayStart)
         }

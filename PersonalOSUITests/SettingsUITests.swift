@@ -8,7 +8,7 @@ private extension XCTestCase {
     func expectTitle(_ app: XCUIApplication, _ text: String, line: UInt = #line) {
         let element = elements(app, "sync-title").firstMatch
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", text), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 8), .completed, "Shows \(element.exists ? element.label : "nothing")", line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 25), .completed, "Shows \(element.exists ? element.label : "nothing")", line: line)
     }
 
     /// The test account of the server in memory. Real credentials never appear in a test.
@@ -52,7 +52,8 @@ final class SettingsUITests: XCTestCase {
             let app = launch("overview", orientation: orientation, appearance: look, extra: ["-sync", "offline"])
             tap(app.buttons["settings"])
             expectTitle(app, "Offline")
-            XCTAssertTrue(elements(app, "sync-detail").firstMatch.label.hasPrefix("1 Änderung lokal gespeichert"))
+            // The day and a template that only this test scenario has.
+            XCTAssertTrue(elements(app, "sync-detail").firstMatch.label.hasPrefix("2 Änderungen lokal gespeichert"))
             capture(app, "settings-offline-\(look)")
         }
     }

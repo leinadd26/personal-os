@@ -98,10 +98,9 @@ private struct TimeText: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.trailing)
-            // "18 min" instead of "18 Minuten" where it is narrow.
-            .textVariant(.sizeDependent)
     }
 
+    /// Minutes shorten to "18 min" where "18 Minuten" has no room.
     @ViewBuilder
     private var content: some View {
         switch state.phase {
@@ -111,9 +110,11 @@ private struct TimeText: View {
             if let end = state.end {
                 if state.isOver {
                     Text(.currentDate, format: .offset(to: end, allowedFields: [.minute], maxFieldCount: 1, sign: .always()))
+                        .textVariant(.sizeDependent)
                 } else {
                     // Like the app: the last minute still counts as one.
                     Text(.currentDate, format: .offset(to: end.addingTimeInterval(59), allowedFields: [.minute], maxFieldCount: 1, sign: .never))
+                        .textVariant(.sizeDependent)
                 }
             } else if let start = state.start {
                 Text(timerInterval: start...start.addingTimeInterval(172_800), countsDown: false)

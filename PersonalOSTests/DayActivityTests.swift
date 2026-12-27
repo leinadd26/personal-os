@@ -56,6 +56,44 @@ struct DayActivityTests {
         #expect(restored.token == run.token)
     }
 
+    @Test func theTimeCountsUpToTheTap() throws {
+        var now = start
+        let plan = DayPlan(day: CalendarDay(start), items: [.block(ActivityBlock(kind: .sport)), .block(ActivityBlock(kind: .productive))])
+        let runs = RunStore(now: { now }) { _ in DayEntry(status: .planned, plan: plan) }
+        #expect(runs.perform(.start))
+        let running = try #require(runs.run?.token)
+        // The app needed two seconds to wake up.
+        now = after(102)
+        let offset = now.timeIntervalSinceNow
+        #expect(runs.perform(.stop, for: running, tapped: after(100).addingTimeInterval(-offset)))
+        let seconds = try #require(runs.run.flatMap(state)?.recorded)
+        #expect(abs(seconds - 100) < 0.5)
+        // The same tap again and one that comes too late change nothing.
+        let stopped = runs.run
+        now = after(110)
+        #expect(!runs.perform(.stop, for: running) && !runs.perform(.finish, for: running))
+        #expect(runs.run == stopped)
+    }
+
+    @Test func sportShowsItsActivity() throws {
+        let strength = Activity(id: "strength", name: "Krafttraining", symbol: "dumbbell")
+        var run = try makeRun(ActivityBlock(kind: .sport, activity: strength), ActivityBlock(kind: .sport))
+        run.perform(.start, at: start)
+        #expect(state(run)?.symbol == "dumbbell")
+        // An activity from an earlier version knows no symbol.
+        let old = #"{"phase":"sport","title":"Sport","isSport":true,"recorded":0,"token":""}"#
+        #expect(try JSONDecoder().decode(DayActivityAttributes.ContentState.self, from: Data(old.utf8)).symbol == nil)
+    }
+
+    @Test func theDisplayIsRedrawnWhenItsLayoutChanges() throws {
+        var run = try makeRun(ActivityBlock(kind: .sport))
+        run.perform(.start, at: start)
+        #expect(state(run)?.nextRedraw(after: after(10)) == after(3600))
+        #expect(state(run)?.nextRedraw(after: after(3600)) == after(36000))
+        run.perform(.stop, at: after(20))
+        #expect(state(run)?.nextRedraw(after: after(30)) == nil)
+    }
+
     @Test func theStepsHaveTheNamesTheAppUses() {
         for step in [DayActivityStep.stop, .resume, .finish, .endPause] {
             #expect(DayRun.Step(rawValue: step.rawValue) != nil)

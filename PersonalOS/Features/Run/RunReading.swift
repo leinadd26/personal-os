@@ -109,6 +109,18 @@ struct RunTimeView<Content: View>: View {
 extension DayRun {
     var tint: Color { currentBlock?.kind.tint ?? .indigo }
 
+    /// The block or pause that is shown. Its texts give way to the next one's instead of mixing with them.
+    var placeID: String {
+        switch phase {
+        case .ready(let id), .active(let id, _): "block-\(id)"
+        case .pause(let id, _): "pause-\(id)"
+        case .finished: "finished"
+        }
+    }
+
+    /// Changes with what the line below the time says.
+    var captionID: String { "\(placeID)-\(isActive)-\(isMeasuring)" }
+
     var symbol: String {
         switch phase {
         case .ready, .active: currentBlock?.kind.symbol ?? BlockKind.productive.symbol

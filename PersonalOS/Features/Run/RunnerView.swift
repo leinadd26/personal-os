@@ -112,8 +112,12 @@ struct RunnerView: View {
                 .font(.title3)
                 .foregroundStyle(run.isActive && !run.isMeasuring ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .lineLimit(1)
+                .id(run.captionID)
+                .transition(.takingTurns)
         }
         .frame(maxWidth: .infinity)
+        .id(run.placeID)
+        .transition(.takingTurns)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(reading.spoken), \(detail(reading))")
         .accessibilityValue(reading.value)

@@ -306,6 +306,8 @@ private struct RunCard: View {
         Text(reading.caption)
             .font(.subheadline)
             .foregroundStyle(isStopped ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .id(run.captionID)
+            .transition(.takingTurns)
     }
 }
 

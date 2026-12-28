@@ -104,13 +104,13 @@ struct Solids {
                       + s.yxy * shape(i, lp + s.yxy * e) + s.xxx * shape(i, lp + s.xxx * e));
     float3 n = toWorld(i, ln);
     float3 key = normalize(float3(-0.40 + light.x, 0.66 + light.y, 0.86));
-    bool bowed = B.z > 0.5 && B.z < 1.5, device = B.z > 1.5 && B.z < 2.5;
+    bool bowed = B.z > 0.5 && B.z < 1.5, isScreen = B.z > 1.5 && B.z < 2.5;
     float up = bowed ? clamp(0.5 + 0.5 * n.y, 0.0, 1.0) : clamp(0.5 + 0.5 * lp.y / h.y, 0.0, 1.0);
     float3 base = mix(D.rgb, C.rgb, up);
     float gloss = 0.5, shine = 0.0;
     float3 add = float3(0.0);
     float face = ramp(0.90, 0.985, ln.z);
-    if (device && ln.z > 0.5) {
+    if (isScreen && ln.z > 0.5) {
       float edge = -box(lp.xy, h.xy, B.x);
       float glass = ramp(0.030, 0.030 + 1.6 * px, edge);
       float3 screen = mix(float3(0.024, 0.019, 0.062), float3(0.085, 0.064, 0.215), up);

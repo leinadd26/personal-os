@@ -60,6 +60,14 @@
 
 **Der begonnene Plan gilt.** Mit dem ersten Start wird der Plan mit der Ausführung gespeichert. Spätere Planänderungen verschieben keinen laufenden Tag.
 
+**Erster Start: eine Szene, drei Schritte.** Fokus, Pause und Sport kommen als drei Körper an, jeder mit eigenem Gewicht. Sie werden zu den Ringen eines Zahlenschlosses und drehen sich dabei einmal ganz. Ihre Marken leuchten mit dem Ausfüllen auf, die Ringe suchen, solange der Server gefragt wird. Nach dem Abgleich springt der Bügel auf, die Blöcke legen sich auf die Bildschirme, und der Bügel schließt sich zum Siegel. „Fertig“ führt durch den eigenen Bildschirm in die App.
+
+**Federn statt Zeitleiste.** `SceneDirector` gibt jedem Teil nur neue Ziele, manche etwas später. Ein früher Tipp, eine Drehung oder die Tastatur ändern Ziele, nie Positionen; deshalb springt nichts. Haptik gibt es nur bei Berührungen in der Szene. Liegt alles still, wird nichts mehr gezeichnet.
+
+**Erfolg heißt Abgleich.** „Verbunden“ erscheint erst, wenn der Server seit dieser Anmeldung geantwortet hat (`SyncStore.isConfirmed`), nicht wegen eines gespeicherten Zeitpunkts. Gezeigt werden nur bekannte Geräte, und verbunden heißt das andere nur, solange der Server es meldet.
+
+**Wer den ersten Start sieht.** Nur Geräte ohne Daten und ohne Sitzung (`Setup`). Eine abgebrochene Einrichtung geht beim nächsten Start weiter. „Später“ lässt die App wie bisher ohne Konto nutzen.
+
 ## Einschränkungen
 
 - **Eingriff in die Systemliste.** Beim Wischen maskiert iOS die Zeile auf ihre ursprüngliche Breite und schneidet sie dadurch ab. `ListClipDisabler` erweitert diese Maske über öffentliche UIKit-API um eine breite Unteransicht. Nur den Rahmen zu vergrößern reicht nicht, weil iOS ihn beim Loslassen zurücksetzt. Entfernen darf man sie nicht, sonst stürzt die Swipe-Aktion ab. Nach größeren iOS-Updates die Swipe-Screenshots prüfen.
@@ -75,6 +83,8 @@
 - **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
 - **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht. Die bestätigten Pläne kommen über den Abgleich.
 - **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.
+- **Einführung ansehen** (Einstellungen, „Ausprobieren“) spielt den ersten Start mit einem eigenen Konto-Ersatz ab. Felder lassen sich dort nicht ausfüllen, Konto, Pläne und laufende Blöcke bleiben unberührt.
+- **Die Szene braucht Metal.** Kommt ein Gerät nicht nach, zeichnet sie mit weniger Bildpunkten. Mit „Bewegung reduzieren“ blenden ruhige Zustände ineinander.
 - **Fortschritt auf dem iPad** steht in der Übersicht neben dem Namen des Blocks, als Uhrzeit oder gemessene Dauer. Eine mitlaufende Uhr gibt es dort nicht, weil das iPad nur den zuletzt empfangenen Stand kennt.
 - **Sperrbildschirm und Dynamic Island** zeigen denselben Zustand wie die App. „Block starten“ gibt es dort nicht: Nach der Pause führt „Zum Block“ in die App.
 - **Zeiten der Live Activity** zeichnet das System aus Zeitpunkten. Ein laufender Text beansprucht dort die ganze verfügbare Breite. Deshalb hält der breiteste mögliche Text unsichtbar den Platz frei (`TimeText`), und die Island bleibt schmal. Zweieinhalb Minuten vor dem Ende der geplanten Zeit und zur vollen Stunde der Stoppuhr zeichnet das System neu (`nextRedraw`).

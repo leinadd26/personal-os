@@ -121,6 +121,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available | grep -E '^--|iPad|iPhone'
 
+      # The onboarding's scene has a shader. Not every image comes with its compiler.
+      - name: Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
       - name: Test
         env:
           DEVICE: ${{ matrix.part.device || inputs.device }}

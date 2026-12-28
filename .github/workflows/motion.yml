@@ -38,6 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The onboarding's scene has a shader. Not every image comes with its compiler.
+      - name: Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
       - name: Boot simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys,os; print(next(d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-'+os.environ['SYSTEM'].replace('.','-')) for d in l if d['name']==os.environ['DEVICE']))")

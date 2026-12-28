@@ -331,7 +331,7 @@ final class SceneDirector {
         }
 
         // The bow closes to a ring, and the ring becomes the seal.
-        let end = hasBoth ? 1.86 : 1.25
+        let end = hasBoth ? 2.02 : 1.25
         let goal: Pose = hasBoth ? [.x: 0.62, .y: -1.02, .z: 1.05] : hasPad ? [.x: 1.36, .y: -1.0, .z: 0.5] : [.x: 0.70, .y: -1.36, .z: 0.5]
         at(0.72) { [unowned self] in
             bow[.height].go(0, 2.6, 1)
@@ -393,7 +393,7 @@ final class SceneDirector {
     private var extent: (width: Double, height: Double, middle: Double) {
         switch act {
         case .welcome: (3.5, 3.1, 0)
-        case .lock: (2.4, 2.75, 0.12)
+        case .lock: (2.9, 3.3, 0.12)
         case .devices, .entering:
             switch devices {
             case .both: (4.35, 2.95, -0.03)

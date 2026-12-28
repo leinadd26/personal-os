@@ -193,7 +193,9 @@ struct Solids {
         if (dd < 0.0006 || t > tf) break;
         t += dd * 0.94;
       }
-      float cov = ramp(1.25 * px, 0.0, best) * vis;
+      // Everything the ray has reached counts in full, however close it came. Otherwise the
+      // number of steps it took would show as lines.
+      float cov = ramp(1.25 * px, 0.0, max(best - 0.0006, 0.0)) * vis;
       if (cov < 0.004) continue;
       Hit x = {bt * s, cov, i, o + d * bt};
       if (x.t < a.t) { b = a; a = x; } else if (x.t < b.t) b = x;

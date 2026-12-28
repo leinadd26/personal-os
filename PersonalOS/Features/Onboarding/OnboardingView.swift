@@ -19,7 +19,15 @@ struct OnboardingView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     private enum Field { case email, password }
+
+    private var isWide: Bool { window.width > window.height && window.width >= 640 }
+    private var margin: CGFloat { isWide && window.height >= 600 ? 56 : 24 }
+    /// A phone on its side, or very large type: the form comes before everything else.
+    private var isTight: Bool { verticalSizeClass == .compact || typeSize.isAccessibilitySize }
 
     init(account: any OnboardingAccount, isPreview: Bool = false, onReplay: @escaping () -> Void = {}, onFinish: @escaping () -> Void) {
         _flow = State(initialValue: Onboarding(account: account, isPreview: isPreview))
@@ -28,15 +36,19 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        PageLayout(isWide: window.width > window.height && window.width >= 640) {
-            stage
-            column
+        // The header above and not over the page, so that nothing scrolls behind it.
+        VStack(spacing: 0) {
+            header
+            PageLayout(isWide: isWide, margin: margin) {
+                stage
+                column
+            }
+            .animation(.smooth(duration: 0.45), value: flow.step)
+            .animation(.smooth(duration: 0.3), value: flow.problem)
+            .animation(.smooth(duration: 0.3), value: flow.needsSignIn)
+            .animation(.smooth(duration: 0.3), value: focus == nil)
+            .opacity(isLeaving ? 0 : 1)
         }
-        .animation(.smooth(duration: 0.45), value: flow.step)
-        .animation(.smooth(duration: 0.3), value: flow.problem)
-        .animation(.smooth(duration: 0.3), value: flow.needsSignIn)
-        .opacity(isLeaving ? 0 : 1)
-        .safeAreaInset(edge: .top, spacing: 0) { header }
         .background {
             SceneView(director: director)
                 .onGeometryChange(for: CGSize.self, of: \.size) { window = $0 }
@@ -64,7 +76,7 @@ struct OnboardingView: View {
             ScrollView {
                 texts
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, isTight ? 14 : 24)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -133,7 +145,7 @@ struct OnboardingView: View {
         }
         .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, margin)
         .padding(.top, 8)
         .opacity(isLeaving ? 0 : 1)
         .animation(.smooth(duration: 0.3), value: flow.step)
@@ -149,10 +161,12 @@ struct OnboardingView: View {
                 StepText(title: "Willkommen.", text: "Auf dem iPad planst du deinen Tag. Dein iPhone begleitet dich durch ihn.")
                     .transition(.step(delay: 0.35))
             case .signIn:
-                VStack(alignment: .leading, spacing: 20) {
-                    StepText(title: "Anmelden", text: !flow.needsSignIn
-                        ? "Dein Konto ist verbunden. Es fehlt nur noch der erste Abgleich."
-                        : "Mit deinem persönlichen Konto, damit iPad und iPhone denselben Tag zeigen.")
+                VStack(alignment: .leading, spacing: isTight ? 12 : 20) {
+                    if !flow.needsSignIn {
+                        StepText(title: "Anmelden", text: "Dein Konto ist verbunden. Es fehlt nur noch der erste Abgleich.")
+                    } else if !isTight || focus == nil {
+                        StepText(title: "Anmelden", text: isTight ? nil : "Mit deinem persönlichen Konto, damit iPad und iPhone denselben Tag zeigen.")
+                    }
                     if flow.needsSignIn { form }
                     if let problem = flow.problem {
                         Label(problem, systemImage: "exclamationmark.circle")
@@ -184,7 +198,7 @@ struct OnboardingView: View {
                     .onSubmit { focus = .password }
                     .accessibilityIdentifier("onboarding-email")
             }
-            Divider().overlay(.white.opacity(0.12)).padding(.leading, 52)
+            Divider().overlay(.white.opacity(0.12)).padding(.leading, typeSize.isAccessibilitySize ? 16 : 52)
             row("lock") {
                 SecureField("Passwort", text: $flow.password, prompt: Text("Passwort").foregroundStyle(Palette.quiet))
                     .textContentType(.password)
@@ -203,21 +217,23 @@ struct OnboardingView: View {
 
     private func row(_ symbol: String, @ViewBuilder field: () -> some View) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .foregroundStyle(Palette.lavender)
-                .frame(width: 22)
-                .accessibilityHidden(true)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .foregroundStyle(Palette.lavender)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+            }
             field()
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: 54)
+        .frame(minHeight: isTight ? 46 : 54)
     }
 
     private var action: some View {
         Button(action: act) {
             Text(actionTitle)
                 .font(.headline)
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(isActive ? Palette.ink : .white.opacity(0.5))
                 .contentTransition(.opacity)
                 .frame(maxWidth: .infinity, minHeight: 36)
         }
@@ -225,9 +241,11 @@ struct OnboardingView: View {
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .tint(flow.step == .connected ? Palette.mint : Palette.lavender)
-        .disabled(flow.step == .signIn && !flow.canConnect && !flow.isBusy)
+        .disabled(!isActive)
         .accessibilityIdentifier("onboarding-action")
     }
+
+    private var isActive: Bool { flow.step != .signIn || flow.canConnect || flow.isBusy }
 
     private var actionTitle: String {
         switch flow.step {
@@ -314,13 +332,13 @@ struct OnboardingView: View {
 /// wide window. One layout for both, so that the form keeps its focus when the device is turned.
 private struct PageLayout: Layout {
     let isWide: Bool
+    let margin: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let isLarge = bounds.width >= 700, margin: CGFloat = isWide && isLarge ? 56 : 24
         let width = min(isWide ? 440 : 520, (isWide ? bounds.width * 0.46 : bounds.width) - 2 * margin + (isWide ? margin : 0))
         let height = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: bounds.height)).height
         let column = ProposedViewSize(width: width, height: min(height, bounds.height))
@@ -337,7 +355,7 @@ private struct PageLayout: Layout {
 
 private struct StepText: View {
     let title: String
-    let text: String
+    let text: String?
 
     @ScaledMetric(relativeTo: .largeTitle) private var size = 42
 
@@ -350,11 +368,13 @@ private struct StepText: View {
                 .minimumScaleFactor(0.5)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("onboarding-title")
-            Text(text)
-                .font(.body)
-                .foregroundStyle(Palette.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("onboarding-text")
+            if let text {
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(Palette.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding-text")
+            }
         }
     }
 }

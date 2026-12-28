@@ -189,7 +189,13 @@ struct OnboardingTests {
             director.advance(1 / 120)
             let next = director.uniforms(width: 390, height: 844, scale: 1)
             // Position and axes of the three blocks
-            for i in 0..<3 { for k in 0..<4 { largest = max(largest, simd_reduce_max(abs(next[3 + i * 8 + k] - last[3 + i * 8 + k]))) } }
+            for block in 0..<3 {
+                for vector in 0..<4 {
+                    let index = 3 + block * 8 + vector
+                    let change: SIMD4<Float> = next[index] - last[index]
+                    largest = max(largest, change.max(), -change.min())
+                }
+            }
             last = next
         }
         return largest

@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 /// A value with weight. It can be sent somewhere else at any moment without a jump.
-struct Spring {
+struct SpringValue {
     private(set) var value: Double
     var velocity = 0.0
     var target: Double
@@ -42,7 +42,7 @@ typealias Pose = [Channel: Double]
 
 /// One solid of the scene.
 struct Part {
-    private var springs = [Spring](repeating: Spring(), count: Channel.allCases.count)
+    private var springs = [SpringValue](repeating: SpringValue(), count: Channel.allCases.count)
     /// The screen the part lies on, and in which row.
     var home: (screen: Screen, row: Int)?
 
@@ -53,7 +53,7 @@ struct Part {
         jump(pose)
     }
 
-    subscript(_ channel: Channel) -> Spring {
+    subscript(_ channel: Channel) -> SpringValue {
         get { springs[channel.rawValue] }
         set { springs[channel.rawValue] = newValue }
     }
@@ -112,18 +112,18 @@ final class SceneDirector {
     private var bow = Part([.alpha: 0, .width: 0.47, .height: 0, .depth: 0.118, .corner: .pi / 2])
     private var seal = Part([.alpha: 0, .scale: 0, .width: 0.27, .height: 0.27, .depth: 0.07, .corner: 0.27])
 
-    private var glow = Spring(0, speed: 0.8, damping: 1)
-    private var mint = Spring(0, speed: 1, damping: 1)
-    private var bowMint = Spring(0, speed: 2, damping: 1)
-    private var hover = Spring(1, speed: 1, damping: 1)
-    private var sway = Spring(0, speed: 1.2, damping: 1)
-    private var check = Spring(0, speed: 1, damping: 1)
-    private var visibility = Spring(1, speed: 2.4, damping: 1)
+    private var glow = SpringValue(0, speed: 0.8, damping: 1)
+    private var mint = SpringValue(0, speed: 1, damping: 1)
+    private var bowMint = SpringValue(0, speed: 2, damping: 1)
+    private var hover = SpringValue(1, speed: 1, damping: 1)
+    private var sway = SpringValue(0, speed: 1.2, damping: 1)
+    private var check = SpringValue(0, speed: 1, damping: 1)
+    private var visibility = SpringValue(1, speed: 2.4, damping: 1)
     /// What the finger does to the scene.
-    private var yaw = Spring(0, speed: 1.3, damping: 0.55)
-    private var pitch = Spring(0, speed: 1.3, damping: 0.55)
-    private var lightX = Spring(0, speed: 1, damping: 1)
-    private var lightY = Spring(0, speed: 1, damping: 1)
+    private var yaw = SpringValue(0, speed: 1.3, damping: 0.55)
+    private var pitch = SpringValue(0, speed: 1.3, damping: 0.55)
+    private var lightX = SpringValue(0, speed: 1, damping: 1)
+    private var lightY = SpringValue(0, speed: 1, damping: 1)
 
     private var time = 0.0
     private var clock = 0.0
@@ -377,9 +377,9 @@ final class SceneDirector {
 
     private var stage = CGRect.zero
     private var size = CGSize.zero
-    private var centerX = Spring(0, speed: 1.8, damping: 0.95)
-    private var centerY = Spring(0, speed: 1.8, damping: 0.95)
-    private var unit = Spring(0, speed: 1.8, damping: 0.95)
+    private var centerX = SpringValue(0, speed: 1.8, damping: 0.95)
+    private var centerY = SpringValue(0, speed: 1.8, damping: 0.95)
+    private var unit = SpringValue(0, speed: 1.8, damping: 0.95)
 
     /// Where the interface leaves room, within the whole window. Both may change at any time.
     func place(stage: CGRect, in size: CGSize) {

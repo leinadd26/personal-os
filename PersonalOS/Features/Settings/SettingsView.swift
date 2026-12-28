@@ -39,7 +39,7 @@ struct SettingsView: View {
                             if runs?.unclearPlan != nil || !sync.conflicts.isEmpty { openQuestions(sync) }
                             DeviceSection(sync: sync)
                         }
-                        if let runs { ExampleSection(runs: runs) { dismiss() } }
+                        TryoutSection(runs: runs) { dismiss() }
                         if sync.account != nil { signOut(sync) }
                     }
                     .padding(20)
@@ -270,12 +270,7 @@ private struct SignInSection: View {
                 try await sync.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
                 password = ""
             } catch {
-                problem = switch error as? SyncError {
-                case .wrongCredentials: "E-Mail oder Passwort stimmt nicht."
-                case .offline: "Keine Verbindung. Versuch es noch einmal, sobald du online bist."
-                case .rejected(let message): "Anmelden nicht möglich: \(message)"
-                default: "Anmelden nicht möglich. Versuch es noch einmal."
-                }
+                problem = SignInProblem.text(for: error)
             }
             isBusy = false
         }
@@ -329,37 +324,49 @@ private struct DeviceSection: View {
 
 // MARK: - Building blocks
 
-/// The way to the example day when a real one is planned.
-private struct ExampleSection: View {
-    let runs: RunStore
+/// The example day beside a real one, and the introduction once more.
+private struct TryoutSection: View {
+    var runs: RunStore?
     let onStart: () -> Void
 
+    @Environment(Setup.self) private var setup: Setup?
+
     var body: some View {
-        if runs.run?.isExample != true {
-            SettingsGroup("Ausprobieren") {
-                Button {
+        SettingsGroup("Ausprobieren") {
+            if let runs, runs.run?.isExample != true {
+                row("Beispieltag testen", runs.canStartExample
+                    ? "Bleibt auf diesem iPhone. Dein eigener Tag ändert sich nicht."
+                    : "Geht erst, wenn dein laufender Block oder deine Pause beendet ist.") {
                     withAnimation(.pageChange) { runs.startExample() }
                     onStart()
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Beispieltag testen").font(.subheadline.weight(.semibold))
-                        Text(runs.canStartExample
-                            ? "Bleibt auf diesem iPhone. Dein eigener Tag ändert sich nicht."
-                            : "Geht erst, wenn dein laufender Block oder deine Pause beendet ist.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
                 .disabled(!runs.canStartExample)
                 .accessibilityIdentifier("start-example")
+                Divider().padding(.horizontal, 16)
             }
+            row("Einführung ansehen", "Als Vorschau mit Beispieldaten. Konto und Pläne bleiben unberührt.") {
+                onStart()
+                withAnimation(.easeInOut(duration: 0.3)) { setup?.isPreviewing = true }
+            }
+            .accessibilityIdentifier("preview-onboarding")
         }
+    }
+
+    private func row(_ title: String, _ detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 

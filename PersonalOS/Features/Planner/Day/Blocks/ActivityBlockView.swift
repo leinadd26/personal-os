@@ -42,9 +42,12 @@ struct ActivityBlockView: View {
         HStack(spacing: 14) {
             Text(block.kind.title)
                 .font(.headline)
+                .lineLimit(1)
 
             if let progress {
                 BlockProgressLabel(progress: progress, kind: block.kind)
+                    // A long name gives way first.
+                    .layoutPriority(1)
                     .transition(.opacity)
             }
 
@@ -142,14 +145,10 @@ private struct BlockProgressLabel: View {
 
     private var text: String {
         switch progress {
-        case .running(let since): "Läuft seit \(RunReading.clock(since))"
-        case .stopped(let seconds): "Gestoppt bei \(measured(seconds))"
-        case .ended(let seconds): "Beendet · \(measured(seconds))"
+        case .running(let since): "Läuft seit \(RunReading.clock(since)) Uhr"
+        case .stopped(let seconds): "Gestoppt bei \(RunReading.stopwatch(seconds))"
+        case .ended(let seconds): "Beendet · \(RunReading.duration(seconds))"
         }
-    }
-
-    private func measured(_ seconds: TimeInterval) -> String {
-        kind == .sport ? RunReading.stopwatch(seconds) : "\(Int((seconds / 60).rounded())) min"
     }
 }
 

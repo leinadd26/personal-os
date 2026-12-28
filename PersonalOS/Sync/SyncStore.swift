@@ -33,6 +33,8 @@ final class SyncStore {
     /// Something was written by a newer version of the app.
     private(set) var needsUpdate = false
     private(set) var lastSync: Date?
+    /// A synchronisation has succeeded since this account was opened. `lastSync` may be from an earlier time.
+    private(set) var isConfirmed = false
 
     let deviceName: String
     let deviceKind: DeviceValue.Kind
@@ -99,11 +101,15 @@ final class SyncStore {
 
     /// At launch and on every return to the app.
     func resume() async {
-        if account == nil {
-            guard let stored = await backend.storedAccount(), account == nil else { return }
-            open(stored)
-        }
+        guard await restore() else { return }
         await synchronize()
+    }
+
+    /// Opens the stored session, also without a connection.
+    /// - Returns: whether there is an account.
+    func restore() async -> Bool {
+        if account == nil, let stored = await backend.storedAccount(), account == nil { open(stored) }
+        return account != nil
     }
 
     func signIn(email: String, password: String) async throws {
@@ -121,6 +127,7 @@ final class SyncStore {
 
     private func open(_ account: SyncAccount) {
         self.account = account
+        isConfirmed = false
         problem = nil
         let folder = folder?.appending(path: account.id.uuidString)
         lanes = makeLanes(folder)
@@ -147,6 +154,7 @@ final class SyncStore {
         isScheduled = false
         problem = nil
         lastSync = nil
+        isConfirmed = false
         present = []
         failures = 0
         updateState()
@@ -239,6 +247,7 @@ final class SyncStore {
             failures = 0
             problem = nil
             lastSync = now()
+            isConfirmed = true
             if let lastSyncFile { try? JSONEncoder().encode(now()).write(to: lastSyncFile, options: .atomic) }
         } catch {
             guard self.account == account, !Task.isCancelled else { return }

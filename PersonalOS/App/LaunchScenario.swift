@@ -16,6 +16,17 @@ enum LaunchScenario: String {
     case stored
 
     @MainActor
+    static func makeSetup() -> Setup {
+        #if DEBUG
+        // `-onboarding YES` starts like on a new device.
+        if UserDefaults.standard.string(forKey: "scenario") != nil {
+            return Setup(defaults: nil, hasData: !UserDefaults.standard.bool(forKey: "onboarding"))
+        }
+        #endif
+        return Setup(defaults: .standard, hasData: Setup.hasData())
+    }
+
+    @MainActor
     static func makePlanner() -> PlannerStore {
         #if DEBUG
         if let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap({ LaunchScenario(rawValue: $0) }) {

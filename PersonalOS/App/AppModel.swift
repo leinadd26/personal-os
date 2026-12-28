@@ -7,6 +7,7 @@ final class AppModel {
     static let shared = AppModel()
 
     let isPhone: Bool
+    let setup: Setup
     let planner: PlannerStore
     let library: LibraryStore
     /// Only the iPhone carries out a day.
@@ -18,6 +19,8 @@ final class AppModel {
 
     init() {
         isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        // Before the stores, which may create files of their own.
+        setup = LaunchScenario.makeSetup()
         planner = LaunchScenario.makePlanner()
         library = LaunchScenario.makeLibrary()
         runs = isPhone ? LaunchScenario.makeRuns(planner: planner) : nil

@@ -86,6 +86,11 @@ jobs:
             tests: >-
               -only-testing:PersonalOSUITests/RunUITests/testScreenshotsLight
               -only-testing:PersonalOSUITests/RunUITests/testScreenshotsDark
+          - name: onboarding
+            tests: -only-testing:PersonalOSUITests/PadOnboardingUITests
+          - name: iphone-onboarding
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/PhoneOnboardingUITests
           # Everything else, so new tests are picked up automatically.
           - name: logic-and-swipes
             tests: >-
@@ -95,6 +100,8 @@ jobs:
               -skip-testing:PersonalOSUITests/SettingsUITests
               -skip-testing:PersonalOSUITests/PhoneSettingsUITests
               -skip-testing:PersonalOSUITests/DayActivityUITests
+              -skip-testing:PersonalOSUITests/PadOnboardingUITests
+              -skip-testing:PersonalOSUITests/PhoneOnboardingUITests
               -skip-testing:PersonalOSUITests/PlannerUITests
               -skip-testing:PersonalOSUITests/LibraryUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal

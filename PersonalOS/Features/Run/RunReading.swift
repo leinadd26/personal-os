@@ -59,6 +59,15 @@ struct RunReading: Equatable {
         MeasuredTime.text(elapsed)
     }
 
+    /// "50 s", "12 min 50 s", "1 h 10 min": full units only, and no seconds from one hour on.
+    static func duration(_ elapsed: TimeInterval) -> String {
+        // Forgives rounding of dates, like the stopwatch.
+        let total = max(0, Int((elapsed + 0.01).rounded(.down)))
+        let parts = total < 3600 ? [(total / 60, "min"), (total % 60, "s")] : [(total / 3600, "h"), (total / 60 % 60, "min")]
+        let text = parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " ")
+        return text.isEmpty ? "0 s" : text
+    }
+
     /// "bis 10:30"
     var endText: String? {
         end.map { "\(isOver ? "geplant bis" : "bis") \(Self.clock($0))" }

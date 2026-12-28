@@ -64,7 +64,8 @@ final class SettingsUITests: XCTestCase {
             let app = launch("progress", orientation: orientation, appearance: look, extra: ["-sync", "connected"])
             let labels = elements(app, "block-progress").allElementsBoundByIndex.map(\.label)
             XCTAssertEqual(labels.count, 3, "\(labels)")
-            XCTAssertTrue(labels.last?.hasPrefix("Läuft seit") == true, "\(labels)")
+            XCTAssertTrue(labels.last?.contains(/^Läuft seit \d\d:\d\d Uhr$/) == true, "\(labels)")
+            XCTAssertTrue(labels.dropLast().allSatisfy { $0.contains(/^Beendet · \d+ min( \d+ s)?$/) }, "\(labels)")
             capture(app, "progress-\(look)")
         }
     }

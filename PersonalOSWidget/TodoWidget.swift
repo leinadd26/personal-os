@@ -12,8 +12,6 @@ struct TodoWidget: Widget {
         .configurationDisplayName("To-dos")
         .description("Die offenen Aufgaben von heute. Ein Tipp öffnet die Liste.")
         .supportedFamilies([.accessoryRectangular])
-        // The system's margins take 16 of 72 points in height. Three lines need them.
-        .contentMarginsDisabled()
     }
 }
 

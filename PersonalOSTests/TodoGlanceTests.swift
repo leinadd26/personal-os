@@ -166,7 +166,7 @@ final class TodoWidgetFrames: XCTestCase {
         let states: [TodoGlanceNote.Reading] = lists.map { .glance(TodoGlance(items: $0)) } + [
             .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .glance(TodoGlance(isSignedOut: true)), .missing,
         ]
-        for (name, size, type) in [("small", CGSize(width: 157, height: 67), DynamicTypeSize.large), ("usual", CGSize(width: 160, height: 72), .large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 160, height: 72), .xxLarge), ("huge", CGSize(width: 160, height: 72), .accessibility3)] {
+        for (name, size, type) in [("small", CGSize(width: 141, height: 51), DynamicTypeSize.large), ("usual", CGSize(width: 146, height: 56), .large), ("large", CGSize(width: 156, height: 60), .large), ("type", CGSize(width: 146, height: 56), .xxLarge), ("huge", CGSize(width: 146, height: 56), .accessibility3)] {
             let sheet = LazyVGrid(columns: [GridItem(.fixed(190)), GridItem(.fixed(190)), GridItem(.fixed(190))], spacing: 12) {
                 ForEach(states.indices, id: \.self) { index in
                     TodoGlanceView(reading: states[index], day: today, yesterday: "2026-12-28")

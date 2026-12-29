@@ -13,8 +13,6 @@ struct TodoGlanceView: View {
             // Beyond that not even two lines would fit. The system doesn't let the widget grow.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            // In place of the system's margins.
-            .padding(.horizontal, 4)
     }
 
     @ViewBuilder
@@ -27,15 +25,17 @@ struct TodoGlanceView: View {
             } else if open.isEmpty {
                 note(glance.doneOn == day ? "Alles erledigt" : "Heute nichts offen", "checkmark.circle")
             } else {
-                // Every size of its own has room for its lines at the usual text size. Only the height
-                // decides, so a long name never makes the others smaller.
+                // The lock screen leaves about 146 × 56 points. Only the height decides, so a long name never
+                // makes the others smaller.
                 ViewThatFits(in: .vertical) {
                     if open.count == 1 {
                         single(open[0], lines: 3)
+                        single(open[0], lines: 3, isTight: true)
                         single(open[0], lines: 2)
                         single(open[0], lines: 1)
                     } else {
                         list(open, lines: 3)
+                        list(open, lines: 3, isTight: true)
                         list(open, lines: 2)
                     }
                 }
@@ -50,21 +50,21 @@ struct TodoGlanceView: View {
     }
 
     /// One alone: the name in up to two or three lines, the time below it.
-    private func single(_ item: TodoGlance.Item, lines: Int) -> some View {
-        let detail = detail(item)
+    private func single(_ item: TodoGlance.Item, lines: Int, isTight: Bool = false) -> some View {
+        let detail = detail(item), font = isTight ? Font.subheadline.weight(.semibold) : .headline
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "circle").font(.callout.weight(.bold))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: isTight ? 0 : 1) {
                 // The time keeps its place.
                 let nameLines = detail == nil ? lines : max(1, lines - 1)
                 if nameLines == 1 {
-                    name(item.title, font: .headline, smaller: .subheadline.weight(.semibold)).lineLimit(1)
+                    name(item.title, fonts: [font, .subheadline.weight(.semibold), .footnote.weight(.semibold)]).lineLimit(1)
                 } else {
-                    Text(item.title).font(.headline).lineLimit(nameLines)
+                    Text(item.title).font(font).lineLimit(nameLines)
                 }
                 if let detail {
                     Text(item.day < day ? detail : "\(detail) Uhr")
-                        .font(.callout)
+                        .font(isTight ? .footnote : .callout)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -76,14 +76,15 @@ struct TodoGlanceView: View {
         .accessibilityLabel(spoken([item], shown: 1))
     }
 
-    private func list(_ open: [TodoGlance.Item], lines: Int) -> some View {
+    private func list(_ open: [TodoGlance.Item], lines: Int, isTight: Bool = false) -> some View {
         let shown = TodoGlance.shown(of: open.count, lines: lines), rest = open.count - shown
         // Two have the room of three.
-        let isRoomy = open.count == 2 && shown == 2
-        return VStack(alignment: .leading, spacing: isRoomy ? 6 : 1) {
+        let isRoomy = open.count == 2 && shown == 2 && !isTight
+        let font = isRoomy ? Font.callout : isTight ? .footnote : .subheadline
+        return VStack(alignment: .leading, spacing: isRoomy ? 6 : isTight ? 0 : 1) {
             ForEach(Array(open.prefix(shown).enumerated()), id: \.offset) { _, item in
                 line {
-                    name(item.title, font: isRoomy ? .callout : .subheadline, smaller: isRoomy ? .subheadline : .footnote)
+                    name(item.title, fonts: [font, .subheadline, .footnote])
                     if let detail = detail(item) {
                         Text(detail).font(.footnote).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }
@@ -100,7 +101,7 @@ struct TodoGlanceView: View {
                 }
             }
         }
-        .font(.subheadline)
+        .font(font)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(open, shown: shown))
@@ -108,11 +109,10 @@ struct TodoGlanceView: View {
 
     /// A name that only just doesn't fit gets a little smaller, for itself. A longer one is cut off in
     /// the size of the others.
-    private func name(_ title: String, font: Font, smaller: Font) -> some View {
+    private func name(_ title: String, fonts: [Font]) -> some View {
         ViewThatFits(in: .horizontal) {
-            Text(title).font(font)
-            Text(title).font(smaller)
-            Text(title).font(font).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(fonts.indices, id: \.self) { Text(title).font(fonts[$0]) }
+            Text(title).font(fonts[0]).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

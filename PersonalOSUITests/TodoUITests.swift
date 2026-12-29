@@ -158,6 +158,29 @@ final class PhoneTodoUITests: XCTestCase {
         XCTAssertEqual(app.buttons["todo-Wäsche aufhängen"].label, "Wäsche aufhängen, 13:00 Uhr")
     }
 
+    /// With the button instead of Return, from outside and from the list. The app has to go on answering.
+    @MainActor
+    func testAddingWithTheButton() {
+        let app = launchPhone("overview", extra: ["-now", "2026-12-29T10:26:00", "-reminders", "undecided", "-capture", "YES"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Geschirrspüler 12:00")
+        tap(app.buttons["todo-save"])
+        waitGone(title(app))
+        expect(app.buttons["todos"], value: "1 offen")
+        tap(app.buttons["todos"])
+        for (index, name) in ["Wäsche 13:00", "Fenster", "Müll um 14 Uhr", "Bad", "Küche", "Flur"].enumerated() {
+            tap(app.buttons["todo-new"])
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            app.typeText(name)
+            tap(app.buttons["todo-save"])
+            waitGone(title(app))
+            XCTAssertTrue(app.buttons["todo-tick-\(name.split(separator: " ")[0])"].waitForExistence(timeout: 5))
+            if index % 2 == 1 { capture(app, "todos-iphone-sheet-\(index + 2)rows") }
+        }
+        tap(app.buttons["todos-close"])
+        expect(app.buttons["todos"], value: "7 offen")
+    }
+
     /// Another time on the wheel replaces the written one for good, and without a time nothing reminds.
     @MainActor
     func testChoosingReplacesWhatWasWritten() {

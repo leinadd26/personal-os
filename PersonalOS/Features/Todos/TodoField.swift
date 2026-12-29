@@ -27,7 +27,6 @@ struct TodoField: UIViewRepresentable {
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         view.returnKeyType = .done
-        view.isScrollEnabled = false
         view.showsVerticalScrollIndicator = false
         view.accessibilityIdentifier = identifier
         view.accessibilityLabel = placeholder
@@ -57,7 +56,6 @@ struct TodoField: UIViewRepresentable {
         init(_ field: TodoField) { self.field = field }
 
         func textViewDidChange(_ textView: UITextView) {
-            textView.invalidateIntrinsicContentSize()
             field.onChange(textView.text)
         }
 
@@ -116,9 +114,8 @@ struct TodoField: UIViewRepresentable {
         override func layoutSubviews() {
             super.layoutSubviews()
             placeholder.frame = CGRect(x: 0, y: 0, width: bounds.width, height: font?.lineHeight ?? 24)
-            // Longer texts scroll inside the field.
-            let scrolls = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height > bounds.height + 1
-            if isScrollEnabled != scrolls { isScrollEnabled = scrolls }
+            // It scrolled for a new line before it had grown. Never measure here: that asks for the next layout.
+            if contentOffset.y != 0, contentSize.height <= bounds.height + 1 { contentOffset = .zero }
         }
 
         func show(_ text: String, marks: [NSRange], font: UIFont) {

@@ -7,7 +7,12 @@ struct TodoSheet: View {
     let reminders: Reminders?
 
     @State private var showsDone = false
-    /// Everything in the list with the bars around it.
+    /// The rows and the bar below them, each by itself. Neither depends on how high the sheet is, so
+    /// that the height can never chase itself.
+    @State private var rowsHeight: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
+    /// Until the form is completely gone. The list keeps still below it.
+    @State private var isFormShown = false
     @State private var height: CGFloat
     @State private var detent: PresentationDetent
     @Environment(\.openURL) private var openURL
@@ -57,9 +62,9 @@ struct TodoSheet: View {
             .contentMargins(.top, 8, for: .scrollContent)
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
+                geometry.contentSize.height.rounded(.up)
             } action: { _, height in
-                fit(height)
+                rowsHeight = height
             }
             .navigationTitle("To-dos")
             .navigationBarTitleDisplayMode(.inline)
@@ -70,13 +75,18 @@ struct TodoSheet: View {
                         .accessibilityIdentifier("todos-close")
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottom }
+            .safeAreaInset(edge: .bottom) { bottom.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { barHeight = $0 } }
         }
         .presentationDetents([.height(height), .large], selection: $detent)
         // Quiet behind text and controls, whatever colour the page below has.
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .environment(\.locale, Locale(identifier: "de_DE"))
-        .sheet(isPresented: Binding(get: { desk.draft != nil }, set: { if !$0 { desk.draft = nil } })) {
+        .onChange(of: [rowsHeight, barHeight]) { fit() }
+        .onChange(of: desk.draft == nil, initial: true) { _, isGone in if !isGone { isFormShown = true } }
+        .sheet(isPresented: Binding(get: { desk.draft != nil }, set: { if !$0 { desk.draft = nil } }), onDismiss: {
+            isFormShown = false
+            fit()
+        }) {
             TodoFormSheet(desk: desk, todos: todos, reminders: reminders)
         }
         .onDisappear { todos.dismissUndo() }
@@ -84,8 +94,10 @@ struct TodoSheet: View {
     }
 
     /// Follows the content. Once pulled up, the sheet stays there.
-    private func fit(_ content: CGFloat) {
-        let next = min(max(content, 200), Self.tallest)
+    private func fit() {
+        guard !isFormShown, rowsHeight > 0, barHeight > 0 else { return }
+        // With the title bar and the margin above the rows.
+        let next = min(max(rowsHeight + barHeight + 72, 200), Self.tallest)
         guard abs(next - height) > 1 else { return }
         let isPulledUp = detent == .large
         height = next

@@ -68,7 +68,16 @@
 
 **Wer den ersten Start sieht.** Nur Geräte ohne Daten und ohne Sitzung (`Setup`). Eine abgebrochene Einrichtung geht beim nächsten Start weiter. „Später“ lässt die App wie bisher ohne Konto nutzen.
 
+**To-dos stehen neben dem Plan, nicht darin.** Eine Pille oben rechts öffnet sie, auf dem iPhone als Sheet, auf dem iPad als Popover. Sie nehmen dem Zeitstrahl keinen Platz und keine Zeit.
+
+**Das Licht ist ein Hinweis, kein Puls.** Es läuft beim Öffnen der App, nach dem Hinzufügen und zu Beginn einer Pause einmal zur Zahl. Dicht aufeinanderfolgende Anlässe zählen als einer (`GlintGate`). Während eines laufenden Blocks bleibt es aus und wird auch nicht nachgeholt. Mit „Bewegung reduzieren“ hellt nur der Rand kurz auf.
+
+**Überfälliges bleibt an seinem Tag.** Heute steht es einmal unter „Noch offen“ mit dem ursprünglichen Datum. Der Kalender zeigt es weiter dort, wo es hingehörte.
+
 ## Einschränkungen
+
+- **Erinnerungen vom iPad** kommen auf dem iPhone erst an, wenn die App dort läuft oder wieder geöffnet wird. Eigene Push-Nachrichten gibt es nicht.
+- **Routinen** lassen sich nur als Ganzes pausieren oder archivieren. Zurücknehmen lässt sich nur der jeweils letzte Haken, weil alle späteren Termine auf den früheren aufbauen.
 
 - **Eingriff in die Systemliste.** Beim Wischen maskiert iOS die Zeile auf ihre ursprüngliche Breite und schneidet sie dadurch ab. `ListClipDisabler` erweitert diese Maske über öffentliche UIKit-API um eine breite Unteransicht. Nur den Rahmen zu vergrößern reicht nicht, weil iOS ihn beim Loslassen zurücksetzt. Entfernen darf man sie nicht, sonst stürzt die Swipe-Aktion ab. Nach größeren iOS-Updates die Swipe-Screenshots prüfen.
 - **Drag beginnt mit kurzem Halten.** Der sofort greifende System-Handle existiert nur im Edit-Modus der `List`, und der schaltet Swipe Actions ab. Der Handle am Block ist deshalb ein Hinweis; ziehen lässt sich der ganze Block.

@@ -2,18 +2,21 @@
 
 Die App arbeitet immer mit den Dateien auf dem Gerät. Der Abgleich über Supabase läuft daneben im Hintergrund. Ohne Netz oder Anmeldung funktioniert alles weiter.
 
-## Drei getrennte Bereiche
+## Vier getrennte Bereiche
 
 | Bereich | Schnittstelle | Auf dem Gerät | Schreibt | Tabelle |
 | --- | --- | --- | --- | --- |
 | Planung | `PlanStorage` | `Plans/2026-12-26.json` | iPad | `day_plans` |
 | Ausführung | `RunStorage` | `Runs/2026-12-26.json` | iPhone | `day_runs` |
 | Bibliothek | `LibraryStorage` | `Library/library.json` | iPad | `activities`, `workspaces`, `templates` |
+| To-dos und Routinen | `TodoStorage` | `Todos/todos.json` | beide | `todos`, `routines`, `routine_completions` |
 
-Weil jede Zeile nur von einer Geräteart geschrieben wird, bleiben Konflikte die Ausnahme. Den Beispieltag `Runs/example.json` und unveränderte mitgelieferte Einträge der Bibliothek überträgt die App nie.
+Weil jede Zeile der ersten drei Bereiche nur von einer Geräteart geschrieben wird, bleiben Konflikte dort die Ausnahme. To-dos und Routinen dürfen beide Geräte ändern, siehe unten. Den Beispieltag `Runs/example.json` und unveränderte mitgelieferte Einträge der Bibliothek überträgt die App nie.
 
 ## IDs
 
+- **To-dos, Routinen:** UUID.
+- **Erledigte Termine einer Routine:** `<Routine>_<Datum>`. Beide Geräte bilden denselben Schlüssel, deshalb gibt es jeden Termin nur einmal.
 - **Tage:** das Datum, `2026-12-26`. Auch nach Mitternacht das ursprüngliche Datum.
 - **Blöcke, Anker, Ausführungen, Abschlüsse:** UUID.
 - **Aktivitäten, Workspaces, Vorlagen:** Text-ID. Namen sind nie der Schlüssel.
@@ -27,6 +30,22 @@ Weil jede Zeile nur von einer Geräteart geschrieben wird, bleiben Konflikte die
 Jeder Durchgang liest erst und schreibt dann. Geschrieben wird nur, wenn die Zeile noch die bekannte Revision hat. Geht die Antwort verloren, erkennt die App ihre eigene Änderung wieder. Hat jemand anderes geändert, bleiben beide Stände erhalten und die Einstellungen fragen nach.
 
 Übertragen wird nur ein bestätigter Plan. Ein Entwurf bleibt auf dem iPad, die zuletzt bestätigte Fassung liegt daneben in `DayEntry.confirmed`.
+
+## To-dos und Routinen
+
+Sie kennen weder Pläne noch Ausführungen. Deshalb kann keine Planung, keine Vorlage und kein Beispieltag sie verändern, und sie werden auch ohne bestätigten Plan sofort übertragen.
+
+- **Offener Termin:** Gespeichert sind nur die Regel und was abgehakt wurde. Der offene Termin wird daraus berechnet, also gibt es höchstens einen pro Routine. Spätere Termine sind nur eine Vorschau.
+- **Fester Zeitplan:** Alle Termine zählen ab dem Start. Nach verspäteter Erledigung folgt der erste reguläre Termin nach dem Erledigungstag. Ein Monatstermin am 31. fällt in kurzen Monaten auf den letzten Tag und danach wieder auf den 31.
+- **Nach Erledigung:** Der nächste Termin zählt ab dem Tag, an dem wirklich abgehakt wurde.
+- **Änderung des Rhythmus:** zählt vom gerade offenen Termin weiter (`Schedule.series`).
+- **Gleichzeitige Änderungen:** werden Feld für Feld zusammengeführt (`SyncValue.merged`), beim selben Feld gilt die spätere. Haben beide abgehakt, gilt der frühere Zeitpunkt. Es gibt deshalb keine Rückfrage.
+- **Löschen:** Die Zeile bleibt mit einer Markierung, damit auch das andere Gerät davon erfährt.
+- **Kontowechsel:** Jedes Konto hat ein eigenes Buch auf dem Gerät.
+
+Die Tabellen kommen mit `supabase/migrations/20261229_personal_os_todos_v1.sql` dazu. Fehlen sie, bleiben To-dos und Routinen auf dem Gerät, die Einstellungen weisen darauf hin, und alles andere gleicht sich weiter ab.
+
+**Erinnerungen** (`Reminders`) plant nur das iPhone, lokal. Nach jeder Änderung vergleicht es, was beim System wartet, mit dem, was offen ist. Eine am iPad gesetzte Uhrzeit gilt erst, wenn das iPhone sie empfangen hat; solange die App dort ruht oder beendet ist, passiert das erst beim nächsten Öffnen.
 
 ## Umplanen während der Ausführung
 

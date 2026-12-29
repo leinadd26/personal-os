@@ -1,6 +1,6 @@
 # Personal OS
 
-Native SwiftUI-App für iPad und iPhone. Aktueller Stand: auf dem iPad der Planer mit Heute, Morgen und Monatskalender sowie die Bibliothek mit Aktivitäten, Workspaces und Tagesvorlagen; auf dem iPhone die Tagesausführung, im Hochformat als Tagesverlauf, im Querformat als Vollbild. Beide Geräte gleichen sich über ein privates Konto ab und funktionieren auch ohne Netz. Auf dem iPhone zeigen Sperrbildschirm und Dynamic Island den laufenden Block.
+Native SwiftUI-App für iPad und iPhone. Aktueller Stand: auf dem iPad der Planer mit Heute, Morgen und Monatskalender sowie die Bibliothek mit Aktivitäten, Workspaces, Tagesvorlagen und Routinen; auf dem iPhone die Tagesausführung, im Hochformat als Tagesverlauf, im Querformat als Vollbild. To-dos gibt es auf beiden Geräten, unabhängig vom Plan. Beide Geräte gleichen sich über ein privates Konto ab und funktionieren auch ohne Netz. Auf dem iPhone zeigen Sperrbildschirm und Dynamic Island den laufenden Block.
 
 - Mindestversion: iPadOS / iOS 26.0
 - Build: Xcode 27.2 auf dem GitHub-Runner `xcode-27` (ARM64)
@@ -19,6 +19,14 @@ Für Updates in Sideloadly immer dieselbe Apple-ID und dieselbe Bundle-ID-Einste
 
 Ohne fertig geplanten Tag zeigt das iPhone „Heute ist nichts geplant“. **Beispieltag ausprobieren** startet einen Testtag, der getrennt gespeichert wird. Über „Beispieltag“ unter dem Datum lässt er sich neu beginnen oder schließen. Die erste Pause dauert 1 Minute und der letzte Block 2 Minuten, damit das Überziehen schnell zu sehen ist.
 
+## Neues To-do über die Aktionstaste
+
+**Einstellungen → Aktionstaste → Steuerelement → Personal OS „Neues To-do“.** Dasselbe Steuerelement gibt es im Kontrollzentrum (halten → „Steuerelement hinzufügen“) und unten auf dem Sperrbildschirm (halten → „Anpassen“).
+
+## Datenbank erweitern
+
+To-dos und Routinen brauchen drei zusätzliche Tabellen. Einmal `supabase/migrations/20261229_personal_os_todos_v1.sql` im SQL-Editor des Projekts ausführen und die App auf beiden Geräten neu öffnen.
+
 ## Screenshots
 
 **Actions → iPad screenshots and tests → Run workflow**. Der Lauf testet die App im iPad-Simulator und liefert Screenshots für leer, gefüllt, Overview und Kalender, jeweils hell und dunkel, quer und hoch, dazu die Bibliothek, das iPhone sowie Swipe-, Drop-, Vorlagen- und Symbolzustände.
@@ -34,6 +42,7 @@ Ohne fertig geplanten Tag zeigt das iPhone „Heute ist nichts geplant“. **Bei
 | `PersonalOS/Features/Planner/Day` | Tagesplan mit Store, Timeline, Blöcken, Palette |
 | `PersonalOS/Features/Planner/Calendar` | Monatsansicht |
 | `PersonalOS/Features/Library` | Aktivitäten, Workspaces, Vorlagen, Archiv |
+| `PersonalOS/Features/Todos` | To-dos, Schnelleingabe, Pille, Erinnerungen |
 | `PersonalOS/Features/Run` | Tagesausführung auf dem iPhone |
 | `PersonalOSTests`, `PersonalOSUITests` | Planlogik; Gesten und Screenshots |
 

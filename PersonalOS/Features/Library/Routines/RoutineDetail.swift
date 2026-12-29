@@ -64,7 +64,7 @@ struct RoutineDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(spacing: 0) {
                 row("Wiederholen") {
-                    Picker("Wiederholen", selection: Binding(get: { choice }, set: choose)) {
+                    Picker("Wiederholen", selection: Binding(get: { choice }, set: { choose($0) })) {
                         ForEach(Repeat.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .labelsHidden()

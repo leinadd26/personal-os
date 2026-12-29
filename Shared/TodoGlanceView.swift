@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Today's open to-dos in three lines, for the lock screen. The system gives colour and glass.
+/// Today's open to-dos for the lock screen. The fewer there are, the larger they stand. The system gives
+/// colour and glass.
 struct TodoGlanceView: View {
     let reading: TodoGlanceNote.Reading
     /// "2026-12-29"
@@ -24,14 +25,17 @@ struct TodoGlanceView: View {
             } else if open.isEmpty {
                 note(glance.doneOn == day ? "Alles erledigt" : "Heute nichts offen", "checkmark.circle")
             } else {
-                // Smaller before anything is cut off, and two lines before three that don't fit.
+                // Every size of its own has room for its lines at the usual text size. Only the height
+                // decides, so a long name never makes the others smaller.
                 ViewThatFits(in: .vertical) {
-                    ViewThatFits(in: .horizontal) {
-                        list(open, lines: 3).font(.subheadline)
-                        list(open, lines: 3).font(.footnote)
+                    if open.count == 1 {
+                        single(open[0], lines: 3)
+                        single(open[0], lines: 2)
+                        single(open[0], lines: 1)
+                    } else {
+                        list(open, lines: 3)
+                        list(open, lines: 2)
                     }
-                    list(open, lines: 3).font(.footnote)
-                    list(open, lines: 2).font(.footnote)
                 }
                 // Hidden on a locked device if the user wants that.
                 .privacySensitive()
@@ -43,41 +47,72 @@ struct TodoGlanceView: View {
         }
     }
 
+    /// One alone: the name in up to two or three lines, the time below it.
+    private func single(_ item: TodoGlance.Item, lines: Int) -> some View {
+        let detail = detail(item)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "circle").font(.callout.weight(.bold))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title)
+                    .font(.headline)
+                    // The time keeps its place.
+                    .lineLimit(detail == nil ? lines : max(1, lines - 1))
+                if let detail {
+                    Text(item.day < day ? detail : "\(detail) Uhr")
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken([item], shown: 1))
+    }
+
     private func list(_ open: [TodoGlance.Item], lines: Int) -> some View {
-        // The last line counts the rest, so it never stands for a single one.
-        let shown = open.count > lines ? lines - 1 : open.count
-        return VStack(alignment: .leading, spacing: 2) {
+        let shown = TodoGlance.shown(of: open.count, lines: lines), rest = open.count - shown
+        // Two have the room of three.
+        let isRoomy = open.count == 2 && shown == 2
+        return VStack(alignment: .leading, spacing: isRoomy ? 6 : 1) {
             ForEach(Array(open.prefix(shown).enumerated()), id: \.offset) { _, item in
                 line {
-                    Image(systemName: "circle").imageScale(.small)
-                } text: {
-                    // A little closer together before a name is cut off.
-                    Text(item.title)
-                        .fontWeight(.medium)
-                        .allowsTightening(true)
-                        .minimumScaleFactor(0.9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    name(item.title, font: isRoomy ? .callout : .subheadline, smaller: isRoomy ? .subheadline : .footnote)
                     if let detail = detail(item) {
                         Text(detail).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }
                 }
             }
-            if open.count > shown {
-                line {
-                    Image(systemName: "circle").imageScale(.small).hidden()
-                } text: {
-                    Text("+\(open.count - shown) weitere Aufgaben").foregroundStyle(.secondary)
+            if rest > 0 {
+                line(hasCircle: false) {
+                    Text(rest == 1 ? "+1 weitere Aufgabe" : "+\(rest) weitere Aufgaben")
+                        .font(.footnote)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
+        .font(.subheadline)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(open, shown: shown))
     }
 
-    private func line(@ViewBuilder symbol: () -> some View, @ViewBuilder text: () -> some View) -> some View {
-        HStack(spacing: 5) {
-            symbol()
+    /// A name that only just doesn't fit gets a little smaller, for itself. A longer one is cut off in
+    /// the size of the others.
+    private func name(_ title: String, font: Font, smaller: Font) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(title).font(font)
+            Text(title).font(smaller)
+            Text(title).font(font).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(hasCircle: Bool = true, @ViewBuilder text: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: "circle").imageScale(.small).opacity(hasCircle ? 1 : 0)
             text()
         }
     }
@@ -101,7 +136,7 @@ struct TodoGlanceView: View {
         var parts = open.prefix(shown).map { item in
             [item.title, detail(item).map { item.day < day ? "offen seit \($0)" : "\($0) Uhr" }].compactMap { $0 }.joined(separator: ", ")
         }
-        if open.count > shown { parts.append("und \(open.count - shown) weitere Aufgaben") }
+        if open.count > shown { parts.append(open.count - shown == 1 ? "und eine weitere Aufgabe" : "und \(open.count - shown) weitere Aufgaben") }
         return "To-dos: " + parts.joined(separator: ". ")
     }
 }

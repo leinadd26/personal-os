@@ -115,6 +115,19 @@ struct TodoGlanceTests {
         check(["Friseur", "Staubsaugen", "Handtuch wechseln", "Wäsche"])
     }
 
+    /// Four, then ticked off one after the other.
+    @Test func theRestIsCounted() throws {
+        let todos = store()
+        for (title, time) in [("Fertig machen", "15:50"), ("Friseur", "16:30"), ("Wäsche", "17:00"), ("Handtuch wechseln", nil)] { add(title, "2026-12-29", time, to: todos) }
+        for (open, shown, narrow) in [(4, 2, 1), (3, 3, 1), (2, 2, 2), (1, 1, 1)] {
+            let list = todos.glance.open(on: "2026-12-29")
+            #expect(list.count == open && TodoGlance.shown(of: open, lines: 3) == shown && TodoGlance.shown(of: open, lines: 2) == narrow)
+            todos.setDone(try #require(todos.day(todos.today).open.first), true)
+        }
+        #expect(todos.glance.items.isEmpty && todos.glance.doneOn == "2026-12-29")
+        #expect(TodoGlance.shown(of: 5, lines: 3) == 2)
+    }
+
     @Test func leavingTheAccountIsNoticed() async throws {
         let backend = MemoryBackend(server: MemoryServer(), isSignedIn: true)
         let sync = SyncStore(backend: backend, folder: nil, deviceID: "test", name: "iPhone", kind: .iPhone, lanes: { _ in [] })
@@ -143,17 +156,18 @@ final class TodoWidgetFrames: XCTestCase {
     func testFrames() throws {
         let today = "2026-12-29"
         func items(_ list: [(String, String?)], _ day: String = "2026-12-29") -> [TodoGlance.Item] { list.map { .init(title: $0.0, day: day, time: $0.1) } }
-        let all = items([("Friseur anrufen", "12:00"), ("Wäsche aufhängen", "13:00"), ("Staubsaugen", "15:30"), ("Handtuch wechseln", nil), ("Geschirrspüler ausräumen", nil)])
-        let long = items([("Rechnung für die Waschmaschine heraussuchen", "09:00"), ("Vorbereitung der Abschlusspräsentation", nil)])
-        let old = items([("Anrufen", "18:00")], "2026-12-28") + items([("Bücher zurückgeben", nil)], "2026-12-26")
-        let states: [TodoGlanceNote.Reading] = [
-            .glance(TodoGlance(items: Array(all.prefix(1)))), .glance(TodoGlance(items: Array(all.prefix(3)))),
-            .glance(TodoGlance(items: Array(all.prefix(4)))), .glance(TodoGlance(items: all)),
-            .glance(TodoGlance(items: long)), .glance(TodoGlance(items: items([("Einkaufen", nil)]) + old)),
-            .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .glance(TodoGlance(isSignedOut: true)), .missing, .unreachable,
+        let all = items([("Fertig machen", "15:50"), ("Friseur", "16:30"), ("Wäsche", "17:00"), ("Handtuch wechseln", nil), ("Geschirrspüler ausräumen", nil)])
+        let long = items([("Rechnung für die neue Waschmaschine heraussuchen und verschicken", "09:00")]), untimed = items([("Vorbereitung der Abschlusspräsentation für die ganze Gruppe", nil)])
+        let old = items([("Anrufen", "18:00")], "2026-12-28"), older = items([("Bücher zurückgeben", nil)], "2026-12-26")
+        let lists = (1...5).map { Array(all.prefix($0)) } + [
+            items([("Wäsche aufhängen", nil)]), long, untimed, old, long + all.prefix(1), long + all.prefix(2),
+            items([("Wäsche aufhängen", "13:00"), ("Friseur anrufen", "14:00")]), untimed + older, old + all.prefix(1) + older,
         ]
-        for (name, size, type) in [("small", CGSize(width: 157, height: 66), DynamicTypeSize.large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 157, height: 66), .accessibility3)] {
-            let sheet = LazyVGrid(columns: [GridItem(.fixed(200)), GridItem(.fixed(200))], spacing: 16) {
+        let states: [TodoGlanceNote.Reading] = lists.map { .glance(TodoGlance(items: $0)) } + [
+            .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .glance(TodoGlance(isSignedOut: true)), .missing,
+        ]
+        for (name, size, type) in [("small", CGSize(width: 157, height: 67), DynamicTypeSize.large), ("usual", CGSize(width: 160, height: 72), .large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 160, height: 72), .xxLarge), ("huge", CGSize(width: 160, height: 72), .accessibility3)] {
+            let sheet = LazyVGrid(columns: [GridItem(.fixed(190)), GridItem(.fixed(190)), GridItem(.fixed(190))], spacing: 12) {
                 ForEach(states.indices, id: \.self) { index in
                     TodoGlanceView(reading: states[index], day: today, yesterday: "2026-12-28")
                         .frame(width: size.width, height: size.height)
@@ -164,7 +178,7 @@ final class TodoWidgetFrames: XCTestCase {
             .background(Color(white: 0.1))
             .environment(\.colorScheme, .dark)
             .dynamicTypeSize(type)
-            let renderer = ImageRenderer(content: sheet.frame(width: 440))
+            let renderer = ImageRenderer(content: sheet.frame(width: 640))
             renderer.scale = 2
             let attachment = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
             attachment.name = "todos-iphone-widget-\(name)"

@@ -23,6 +23,9 @@ struct TodoGlance: Codable, Equatable, Sendable {
 
     /// What is open on a day, as in the app's list, with what was left over.
     func open(on day: String) -> [Item] { items.filter { $0.day <= day } }
+
+    /// How many of them have a line of their own. If not all of them do, the last line counts the rest.
+    static func shown(of count: Int, lines: Int) -> Int { count > lines ? lines - 1 : count }
 }
 
 enum TodoLink {

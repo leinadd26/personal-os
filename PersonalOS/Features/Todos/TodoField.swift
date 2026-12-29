@@ -104,6 +104,15 @@ struct TodoField: UIViewRepresentable {
             addSubview(placeholder)
         }
 
+        /// The middle of the field. The system's own point follows the text and is missing without any.
+        override var accessibilityActivationPoint: CGPoint {
+            get {
+                let frame = UIAccessibility.convertToScreenCoordinates(bounds, in: self)
+                return CGPoint(x: frame.midX, y: frame.midY)
+            }
+            set {}
+        }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             followFocusSoon()

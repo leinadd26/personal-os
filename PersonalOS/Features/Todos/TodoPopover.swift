@@ -194,7 +194,12 @@ private struct TodoPopover: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .frame(minHeight: 48)
-        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 16, style: .continuous))
+        .background {
+            // The field is only as high as its line. All around it counts as well.
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .onTapGesture { isQuickFocused = true }
+        }
         .padding(16)
     }
 

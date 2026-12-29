@@ -260,10 +260,17 @@ final class PadTodoUITests: XCTestCase {
         expect(pill, value: "Nichts offen")
         tap(pill)
         let field = app.textViews["todo-quick"]
-        tap(field)
-        field.typeText("Wäsche aufhängen\n")
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        // Like a finger, wherever the text would stand.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("Wäsche aufhängen\n")
         expect(pill, value: "1 offen")
-        field.typeText("Geschirrspüler\n")
+        // The next one follows without another tap. A written time counts here too.
+        app.typeText("Geschirrspüler 23:59 Uhr")
+        capture(app, "todos-ipad-recognized")
+        app.typeText("\n")
         XCTAssertTrue(app.buttons["todo-Geschirrspüler"].waitForExistence(timeout: 5))
         capture(app, "todos-ipad-popover")
         tap(app.buttons["todo-Wäsche aufhängen"])

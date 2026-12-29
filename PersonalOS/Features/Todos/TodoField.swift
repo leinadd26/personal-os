@@ -81,7 +81,11 @@ struct TodoField: UIViewRepresentable {
         func textViewDidEndEditing(_ textView: UITextView) {
             guard field.isFocused else { return }
             // Whoever closes the form or chooses a time takes the wish back right away, before this comes to pass.
-            if let view = textView as? FieldView, view.isSettling, view.window != nil { return view.followFocusSoon() }
+            if let view = textView as? FieldView {
+                // Off the screen it follows by itself as soon as it is back.
+                guard view.window != nil else { return }
+                if view.isSettling { return view.followFocusSoon() }
+            }
             field.isFocused = false
         }
     }
@@ -105,6 +109,7 @@ struct TodoField: UIViewRepresentable {
             placeholder.adjustsFontSizeToFitWidth = true
             placeholder.minimumScaleFactor = 0.6
             addSubview(placeholder)
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
         }
 
         /// The middle of the field. The system's own point follows the text and is missing without any.
@@ -119,14 +124,25 @@ struct TodoField: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             appeared = window == nil ? nil : .now
+            keyboardShown = nil
             followFocusSoon()
         }
 
         private var appeared: ContinuousClock.Instant?
+        private var keyboardShown: ContinuousClock.Instant?
+
+        @objc func keyboardDidShow() {
+            if isFirstResponder, keyboardShown == nil { keyboardShown = .now }
+        }
 
         /// While the app and the sheet are still opening, the system may refuse the keyboard or take it away.
-        /// Neither is the user's wish.
-        var isSettling: Bool { appeared.map { .now - $0 < .seconds(3) } ?? false }
+        /// Neither is the user's wish. Over once the keyboard stands. Right after the device was started
+        /// that can take many seconds.
+        var isSettling: Bool {
+            guard let appeared else { return false }
+            if let keyboardShown { return ContinuousClock.now - keyboardShown < .milliseconds(500) }
+            return ContinuousClock.now - appeared < .seconds(20)
+        }
 
         func followFocusSoon() {
             DispatchQueue.main.async { [weak self] in self?.followFocus() }

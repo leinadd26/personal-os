@@ -13,6 +13,8 @@ struct TodoGlanceView: View {
             // Beyond that not even two lines would fit. The system doesn't let the widget grow.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            // In place of the system's margins.
+            .padding(.horizontal, 4)
     }
 
     @ViewBuilder

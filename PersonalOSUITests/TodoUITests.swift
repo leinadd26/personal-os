@@ -184,9 +184,14 @@ final class PhoneTodoUITests: XCTestCase {
     /// The Action Button is only quick if the keyboard is there every time.
     @MainActor
     func testTheKeyboardIsThereAfterEveryColdStart() {
-        for _ in 0..<5 {
+        for round in 1...5 {
             let app = launchPhone("overview", extra: ["-capture", "YES"])
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 10) {
+                // Says what is missing: the form, its focus or only the keys.
+                capture(app, "todos-iphone-nokeyboard-\(round)")
+                let field = title(app), hasFocus = field.exists && field.value(forKey: "hasKeyboardFocus") as? Bool == true
+                return XCTFail("Round \(round): form \(field.exists), focus \(hasFocus)")
+            }
             app.typeText("Milch")
             XCTAssertEqual(title(app).value as? String, "Milch")
             // Closing right away must not bring the keyboard back.

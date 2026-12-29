@@ -51,8 +51,12 @@ struct TodoGlanceView: View {
                 line {
                     Image(systemName: "circle").imageScale(.small)
                 } text: {
-                    Text(item.title).fontWeight(.medium)
-                    Spacer(minLength: 4)
+                    // A little closer together before a name is cut off.
+                    Text(item.title)
+                        .fontWeight(.medium)
+                        .allowsTightening(true)
+                        .minimumScaleFactor(0.9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let detail = detail(item) {
                         Text(detail).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }

@@ -79,7 +79,10 @@ struct TodoField: UIViewRepresentable {
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
-            if field.isFocused { field.isFocused = false }
+            guard field.isFocused else { return }
+            // Whoever closes the form or chooses a time takes the wish back right away, before this comes to pass.
+            if let view = textView as? FieldView, view.isSettling, view.window != nil { return view.followFocusSoon() }
+            field.isFocused = false
         }
     }
 
@@ -115,16 +118,25 @@ struct TodoField: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            appeared = window == nil ? nil : .now
             followFocusSoon()
         }
 
-        private func followFocusSoon() {
+        private var appeared: ContinuousClock.Instant?
+
+        /// While the app and the sheet are still opening, the system may refuse the keyboard or take it away.
+        /// Neither is the user's wish.
+        var isSettling: Bool { appeared.map { .now - $0 < .seconds(3) } ?? false }
+
+        func followFocusSoon() {
             DispatchQueue.main.async { [weak self] in self?.followFocus() }
         }
 
         private func followFocus() {
             guard window != nil, wantsFocus != isFirstResponder else { return }
-            if wantsFocus { becomeFirstResponder() } else { resignFirstResponder() }
+            guard wantsFocus else { return _ = resignFirstResponder() }
+            guard !becomeFirstResponder(), isSettling else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.followFocus() }
         }
 
         override func layoutSubviews() {

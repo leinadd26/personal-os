@@ -160,7 +160,7 @@ private struct TodoPopover: View {
         HStack(spacing: 4) {
             TodoField(
                 placeholder: "Neues To-do", text: quick.title, marks: quick.passages, isFocused: $isQuickFocused,
-                style: .body, weight: .regular, maxLines: 1, identifier: "todo-quick",
+                style: .body, weight: .regular, identifier: "todo-quick",
                 onChange: { quick.write($0, at: todos.now()) },
                 onReturn: { text in
                     quick.write(text, at: todos.now())
@@ -193,6 +193,7 @@ private struct TodoPopover: View {
         .buttonStyle(.plain)
         .padding(.leading, 16)
         .padding(.trailing, 6)
+        .padding(.vertical, 2)
         .frame(minHeight: 48)
         .background {
             // The field is only as high as its line. All around it counts as well.

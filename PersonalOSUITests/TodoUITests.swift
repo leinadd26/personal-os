@@ -181,6 +181,22 @@ final class PhoneTodoUITests: XCTestCase {
         expect(app.buttons["todos"], value: "7 offen")
     }
 
+    /// The Action Button is only quick if the keyboard is there every time.
+    @MainActor
+    func testTheKeyboardIsThereAfterEveryColdStart() {
+        for _ in 0..<5 {
+            let app = launchPhone("overview", extra: ["-capture", "YES"])
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            app.typeText("Milch")
+            XCTAssertEqual(title(app).value as? String, "Milch")
+            // Closing right away must not bring the keyboard back.
+            tap(app.buttons["todo-cancel"])
+            waitGone(title(app))
+            waitGone(app.keyboards.firstMatch)
+            app.terminate()
+        }
+    }
+
     /// Another time on the wheel replaces the written one for good, and without a time nothing reminds.
     @MainActor
     func testChoosingReplacesWhatWasWritten() {

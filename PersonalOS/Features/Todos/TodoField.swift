@@ -110,6 +110,7 @@ struct TodoField: UIViewRepresentable {
             placeholder.minimumScaleFactor = 0.6
             addSubview(placeholder)
             NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidHide), name: UIResponder.keyboardDidHideNotification, object: nil)
         }
 
         /// The middle of the field. The system's own point follows the text and is missing without any.
@@ -126,12 +127,30 @@ struct TodoField: UIViewRepresentable {
             appeared = window == nil ? nil : .now
             keyboardShown = nil
             followFocusSoon()
+            if let appeared { for delay in [1.0, 2, 4, 8] { insist(after: delay, since: appeared) } }
+        }
+
+        /// The system may also agree and still show no keyboard, if the app was not quite in front yet.
+        /// Then the field has to ask once more. Never after something was written.
+        private func insist(after delay: TimeInterval, since start: ContinuousClock.Instant) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, appeared == start, wantsFocus, keyboardShown == nil, !Self.isKeyboardUp, text.isEmpty else { return }
+                // Not in the middle of leaving the app.
+                guard window?.windowScene?.activationState == .foregroundActive else { return }
+                if isFirstResponder { _ = resignFirstResponder() }
+                followFocus()
+            }
         }
 
         private var appeared: ContinuousClock.Instant?
         private var keyboardShown: ContinuousClock.Instant?
 
+        private static var isKeyboardUp = false
+
+        @objc func keyboardDidHide() { Self.isKeyboardUp = false }
+
         @objc func keyboardDidShow() {
+            Self.isKeyboardUp = true
             if isFirstResponder, keyboardShown == nil { keyboardShown = .now }
         }
 

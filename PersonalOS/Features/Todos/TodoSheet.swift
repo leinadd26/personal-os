@@ -131,6 +131,14 @@ struct TodoSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
+        // Rows fade out behind the button instead of showing again below it.
+        .background {
+            let color = Color(uiColor: .systemGroupedBackground)
+            LinearGradient(stops: [.init(color: color.opacity(0), location: 0), .init(color: color, location: 0.45)], startPoint: .top, endPoint: .bottom)
+                .padding(.top, -16)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 
     // MARK: Permission

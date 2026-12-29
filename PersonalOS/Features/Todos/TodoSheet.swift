@@ -1,0 +1,140 @@
+import SwiftUI
+
+/// Today's to-dos on the iPhone.
+struct TodoSheet: View {
+    let desk: TodoDesk
+    let todos: TodoStore
+    let reminders: Reminders?
+
+    @State private var showsDone = false
+    @Environment(\.openURL) private var openURL
+
+    private var day: TodoStore.Day { todos.day(todos.today) }
+
+    var body: some View {
+        let day = day
+        NavigationStack {
+            List {
+                if needsPermission(day) { permission }
+                if day.open.isEmpty, day.overdue.isEmpty {
+                    Label(day.done.isEmpty ? "Heute steht nichts an" : "Alles erledigt", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("todos-empty")
+                }
+                if !day.open.isEmpty {
+                    Section { ForEach(day.open) { row($0) } }
+                }
+                if !day.overdue.isEmpty {
+                    Section("Noch offen") { ForEach(day.overdue) { row($0, showsDay: true) } }
+                }
+                if !day.done.isEmpty {
+                    Section {
+                        DoneHeader(count: day.done.count, isExpanded: $showsDone)
+                        if showsDone { ForEach(day.done) { row($0, showsDay: $0.day != todos.today) } }
+                    }
+                }
+            }
+            .listSectionSpacing(16)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .navigationTitle("To-dos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig", systemImage: "checkmark") { desk.closeList() }
+                        .accessibilityIdentifier("todos-close")
+                }
+            }
+            .safeAreaInset(edge: .bottom) { bottom }
+        }
+        .presentationDetents([.medium, .large])
+        .environment(\.locale, Locale(identifier: "de_DE"))
+        .sheet(isPresented: Binding(get: { desk.draft != nil }, set: { if !$0 { desk.draft = nil } })) {
+            TodoFormSheet(desk: desk, todos: todos, reminders: reminders)
+        }
+        .onDisappear { todos.dismissUndo() }
+        .sensoryFeedback(.impact(weight: .light), trigger: day.done.count)
+    }
+
+    private func row(_ entry: TodoEntry, showsDay: Bool = false) -> some View {
+        let todo = todos.todo(entry)
+        return TodoRow(entry: entry, showsDay: showsDay, onToggle: { todos.toggle(entry) }, onEdit: todo.map { todo in { desk.draft = TodoDraft(todo) } })
+            .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if let todo {
+                    Button("Löschen", systemImage: "trash", role: .destructive) {
+                        withAnimation(.planEdit) { todos.remove(todo.id) }
+                    }
+                }
+            }
+    }
+
+    private var bottom: some View {
+        VStack(spacing: 12) {
+            if let removed = todos.lastRemoval { TodoUndo(todos: todos, removed: removed) }
+            Button { desk.draft = TodoDraft(day: todos.today) } label: {
+                Label("Neues To-do", systemImage: "plus")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+            .accessibilityIdentifier("todo-new")
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+    }
+
+    // MARK: Permission
+
+    /// Only when there is something to remind of. Also for times that were set on the iPad.
+    private func needsPermission(_ day: TodoStore.Day) -> Bool {
+        guard let reminders, reminders.permission != .allowed else { return false }
+        return !Reminder.all(in: todos).isEmpty
+    }
+
+    private var permission: some View {
+        Section {
+            Button {
+                if reminders?.permission == .denied {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                } else {
+                    Task {
+                        await reminders?.ask()
+                        reminders?.update(todos)
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "bell.slash").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Erinnerungen sind aus").font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                        Text(reminders?.permission == .denied ? "In den Einstellungen erlauben" : "Mitteilungen erlauben")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("todos-permission")
+        }
+    }
+}
+
+/// Brings a deleted to-do back for a moment.
+struct TodoUndo: View {
+    let todos: TodoStore
+    let removed: Todo
+
+    var body: some View {
+        UndoPill(message: "To-do gelöscht") {
+            withAnimation(.planEdit) { todos.undoRemoval() }
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .task(id: removed.changedAt) {
+            try? await Task.sleep(for: .seconds(LaunchScenario.undoSeconds))
+            guard !Task.isCancelled else { return }
+            withAnimation(.planEdit) { todos.dismissUndo(removed.id) }
+        }
+    }
+}

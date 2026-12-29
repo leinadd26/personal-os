@@ -10,6 +10,10 @@ final class AppModel {
     let setup: Setup
     let planner: PlannerStore
     let library: LibraryStore
+    let todos: TodoStore
+    let desk = TodoDesk()
+    /// Only the iPhone reminds.
+    let reminders: Reminders?
     /// Only the iPhone carries out a day.
     let runs: RunStore?
     let sync: SyncStore
@@ -24,10 +28,24 @@ final class AppModel {
         planner = LaunchScenario.makePlanner()
         library = LaunchScenario.makeLibrary()
         runs = isPhone ? LaunchScenario.makeRuns(planner: planner) : nil
-        sync = LaunchScenario.makeSync(planner: planner, library: library, runs: runs)
+        todos = LaunchScenario.makeTodos()
+        reminders = isPhone ? Reminders(center: LaunchScenario.makeReminderCenter()) : nil
+        sync = LaunchScenario.makeSync(planner: planner, library: library, runs: runs, todos: todos)
 
         planner.onChange = { [sync] in sync.noteChange() }
         library.onChange = { [sync] in sync.noteChange() }
+        sync.onOpen = { [todos] in todos.use(account: $0) }
+        todos.onChange = { [weak self] in
+            guard let self else { return }
+            sync.noteChange()
+            reminders?.update(todos)
+        }
+        reminders?.onOpen = { [desk] in desk.showList() }
+        NewTodoIntent.connect { [desk, todos] in
+            todos.refresh()
+            desk.capture(on: todos.today)
+        }
+        reminders?.update(todos)
         guard let runs else { return }
         runs.onChange = { [weak self] in
             guard let self, !isTakingStep else { return }
@@ -72,6 +90,8 @@ final class AppModel {
         }
         #endif
         showActivity()
+        await reminders?.checkPermission()
+        reminders?.update(todos)
         await sync.resume()
     }
 
@@ -95,7 +115,8 @@ final class AppModel {
 extension SyncStore {
     /// Who writes what: the iPad plans and keeps the library, the iPhone carries out. So the two
     /// never write the same row, and a conflict stays the exception.
-    static func appLanes(planner: PlannerStore, library: LibraryStore, runs: RunStore?) -> Lanes {
+    /// To-dos and routines are the exception: both devices write them, and their changes are put together.
+    static func appLanes(planner: PlannerStore, library: LibraryStore, runs: RunStore?, todos: TodoStore) -> Lanes {
         let isPlanner = runs == nil
         return { folder in
             // Names before the plans that use them.
@@ -128,6 +149,18 @@ extension SyncStore {
                         if let runs { try runs.adopt(value.run) } else { try planner.adopt(value.run) }
                     }
                 },
+
+                SyncLane<RoutineValue>(.routines, folder: folder, isAuthor: { _ in true }) {
+                    todos.book.routines.byKey { RoutineValue(routine: $0) }
+                } onReceive: { _, value in withAnimation(.planEdit) { todos.adopt(value.routine) } },
+
+                SyncLane<CompletionValue>(.routineCompletions, folder: folder, isAuthor: { _ in true }) {
+                    todos.book.completions.mapValues { CompletionValue(completion: $0) }
+                } onReceive: { _, value in withAnimation(.planEdit) { todos.adopt(value.completion) } },
+
+                SyncLane<TodoValue>(.todos, folder: folder, isAuthor: { _ in true }) {
+                    todos.book.todos.byKey { TodoValue(todo: $0) }
+                } onReceive: { _, value in withAnimation(.planEdit) { todos.adopt(value.todo) } },
             ]
             return lanes
         }
@@ -137,6 +170,12 @@ extension SyncStore {
 private extension Array where Element: Identifiable, Element.ID == String {
     func values<Value>(_ make: (Int, Element) -> Value) -> [String: Value] {
         Dictionary(enumerated().map { ($0.element.id, make($0.offset, $0.element)) }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+private extension Dictionary where Key == UUID {
+    func byKey<Result>(_ make: (Value) -> Result) -> [String: Result] {
+        Dictionary<String, Result>(uniqueKeysWithValues: map { ($0.key.uuidString.lowercased(), make($0.value)) })
     }
 }
 

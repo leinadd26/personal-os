@@ -8,6 +8,7 @@ final class LibraryStore {
         case activities
         case workspaces
         case templates
+        case routines
 
         var id: Self { self }
     }

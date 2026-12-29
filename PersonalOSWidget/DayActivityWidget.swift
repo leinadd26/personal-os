@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct PersonalOSWidgets: WidgetBundle {
-    var body: some Widget { DayActivityWidget() }
+    var body: some Widget {
+        DayActivityWidget()
+        NewTodoControl()
+    }
 }
 
 struct DayActivityWidget: Widget {

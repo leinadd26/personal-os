@@ -147,6 +147,8 @@ final class SupabaseBackend: SyncBackend {
         case let AuthError.api(message, _, _, response):
             // A session that can no longer be renewed. Anything else, such as a server that is down, passes.
             return [400, 401, 403].contains(response.statusCode) ? SyncError.signedOut : .rejected(message)
+        // PostgREST doesn't know the table, or the database itself doesn't.
+        case let error as PostgrestError where ["PGRST205", "42P01"].contains(error.code): return SyncError.missingTable
         case let error as PostgrestError: return SyncError.rejected(error.message)
         default: return SyncError.rejected(error.localizedDescription)
         }
@@ -166,7 +168,9 @@ final class SupabaseBackend: SyncBackend {
                             continuation.yield(.signedOut)
                         }
                     }
-                    group.addTask { await self.reportChanges(to: continuation) }
+                    group.addTask { await self.reportChanges(in: SyncTable.allCases.filter { !$0.isAdded }, "personal-os-changes", to: continuation) }
+                    // On a channel of their own: a table that is missing would silence all others.
+                    group.addTask { await self.reportChanges(in: SyncTable.added, "personal-os-todos", to: continuation) }
                     group.addTask { await self.reportPresence(of: device, account: account, to: continuation) }
                 }
             }
@@ -174,10 +178,10 @@ final class SupabaseBackend: SyncBackend {
         }
     }
 
-    private func reportChanges(to continuation: AsyncStream<SyncEvent>.Continuation) async {
+    private func reportChanges(in tables: [SyncTable], _ name: String, to continuation: AsyncStream<SyncEvent>.Continuation) async {
         await follow {
-            let channel = client.channel("personal-os-changes")
-            let tokens = SyncTable.allCases.map { table in
+            let channel = client.channel(name)
+            let tokens = tables.map { table in
                 channel.onPostgresChange(AnyAction.self, schema: "public", table: table.rawValue) { action in
                     let record: [String: AnyJSON]
                     switch action {

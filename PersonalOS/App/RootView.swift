@@ -5,16 +5,21 @@ import SwiftUI
 struct RootView: View {
     let planner: PlannerStore
     let library: LibraryStore
+    var todos = TodoStore()
+    var desk = TodoDesk()
+
+    private enum Page { case planner, library }
+    @State private var page = Page.planner
 
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TabView {
-            Tab("Planer", systemImage: "calendar.day.timeline.left") {
-                PlannerView(planner: planner)
+        TabView(selection: $page) {
+            Tab("Planer", systemImage: "calendar.day.timeline.left", value: Page.planner) {
+                PlannerView(planner: planner, todos: todos, desk: desk)
             }
-            Tab("Bibliothek", systemImage: "books.vertical") {
-                LibraryView(library: library)
+            Tab("Bibliothek", systemImage: "books.vertical", value: Page.library) {
+                LibraryView(library: library, todos: todos)
             }
         }
         .environment(library)
@@ -30,10 +35,20 @@ struct RootView: View {
             }
             planner.retrySaving()
             library.retrySaving()
+            todos.retrySaving()
         }
         // Also covers a changed clock or time zone.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refresh()
+        }
+        // The control also exists on the iPad.
+        .onChange(of: desk.captureRequests, initial: true) { _, count in
+            guard count > 0 else { return }
+            afterTyping(planner.isTyping || library.isTyping || todos.isTyping) {
+                page = .planner
+                planner.go(to: .today)
+                desk.showList()
+            }
         }
         .task {
             while !Task.isCancelled {
@@ -45,7 +60,10 @@ struct RootView: View {
 
     private func refresh() {
         afterTyping(planner.isTyping) {
-            withAnimation(.pageChange) { planner.refreshToday() }
+            withAnimation(.pageChange) {
+                planner.refreshToday()
+                todos.refresh()
+            }
         }
     }
 }

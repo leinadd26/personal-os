@@ -48,7 +48,7 @@ final class Setup {
 
     /// Whether an earlier version has stored anything.
     static func hasData(in folder: URL = .applicationSupportDirectory) -> Bool {
-        ["Plans", "Runs", "Library", "Sync"].contains { name in
+        ["Plans", "Runs", "Library", "Sync", "Todos"].contains { name in
             let files = try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: name).path)
             return files?.isEmpty == false
         }

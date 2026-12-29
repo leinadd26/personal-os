@@ -41,6 +41,18 @@ struct CalendarDay: Hashable, Comparable, Sendable, Identifiable {
         return CalendarDay(date, in: .gmt)
     }
 
+    /// The same day some months on. A month that is too short ends the date on its last day.
+    /// - Parameter monthDay: the day that is actually meant, if this one was cut short already.
+    func adding(months: Int, monthDay: Int? = nil) -> CalendarDay {
+        let month = CalendarMonth(self).adding(months: months)
+        return CalendarDay(year: month.year, month: month.month, day: min(monthDay ?? day, month.length))
+    }
+
+    /// How many days `other` is ahead.
+    func days(until other: CalendarDay) -> Int {
+        Calendar.reference.dateComponents([.day], from: reference, to: other.reference).day ?? 0
+    }
+
     /// Noon in Greenwich: only for calculating and formatting, never a real point in time.
     fileprivate var reference: Date {
         Calendar.reference.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast
@@ -65,6 +77,13 @@ struct CalendarDay: Hashable, Comparable, Sendable, Identifiable {
     var fullTitle: String { reference.formatted(Self.style.weekday(.wide).day().month(.wide).year()) }
     /// "Samstag"
     var weekday: String { reference.formatted(Self.style.weekday(.wide)) }
+
+    /// "26. Dez."
+    var shortTitle: String { reference.formatted(Self.style.day().month(.abbreviated)) }
+    /// "Sa"
+    var shortWeekday: String { CalendarMonth.weekdayTitles[weekdayIndex] }
+    /// "Dez."
+    var shortMonth: String { reference.formatted(Self.style.month(.abbreviated)) }
 
     fileprivate var monthTitle: String { reference.formatted(Self.style.month(.wide).year()) }
 }
@@ -104,9 +123,10 @@ struct CalendarMonth: Hashable, Sendable {
         return CalendarMonth(year: index / 12, month: index % 12 + 1)
     }
 
+    var length: Int { adding(months: 1).firstDay.adding(days: -1).day }
+
     var days: [CalendarDay] {
-        let count = adding(months: 1).firstDay.adding(days: -1).day
-        return (1...count).map { CalendarDay(year: year, month: month, day: $0) }
+        (1...length).map { CalendarDay(year: year, month: month, day: $0) }
     }
 
     /// Weeks from Monday to Sunday. Places outside the month are `nil`.

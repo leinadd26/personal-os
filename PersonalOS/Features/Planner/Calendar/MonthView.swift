@@ -3,6 +3,7 @@ import SwiftUI
 /// A whole month on one page. Every cell has the same size, whatever the days contain.
 struct MonthView: View {
     let planner: PlannerStore
+    var todos = TodoStore()
     let onOpen: (CalendarDay) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -33,10 +34,39 @@ struct MonthView: View {
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("month-title")
+            contentMenu
             Spacer(minLength: 0)
             monthButton("Vorheriger Monat", "chevron.left", by: -1).accessibilityIdentifier("month-previous")
             monthButton("Nächster Monat", "chevron.right", by: 1).accessibilityIdentifier("month-next")
         }
+    }
+
+    private var contentMenu: some View {
+        Menu {
+            Picker("Kalender zeigt", selection: Binding(get: { planner.monthContent }, set: { content in
+                withAnimation(.pageChange) { planner.monthContent = content }
+            })) {
+                ForEach(PlannerStore.MonthContent.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 6) {
+                Text(planner.monthContent.title)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(.fill.tertiary, in: .capsule)
+            .padding(.vertical, 5)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Kalender zeigt")
+        .accessibilityValue(planner.monthContent.title)
+        .accessibilityIdentifier("month-content")
     }
 
     private func monthButton(_ title: String, _ symbol: String, by months: Int) -> some View {
@@ -65,6 +95,8 @@ struct MonthView: View {
 
     private var grid: some View {
         let weeks = planner.month.weeks
+        // Once for the whole month.
+        let entries = todos.entries(in: planner.month.firstDay...planner.month.firstDay.adding(days: planner.month.length - 1))
         return GeometryReader { area in
             let width = (area.size.width - 6 * spacing) / 7
             let height = (area.size.height - CGFloat(weeks.count - 1) * spacing) / CGFloat(weeks.count)
@@ -73,7 +105,7 @@ struct MonthView: View {
                     HStack(spacing: spacing) {
                         ForEach(0..<7, id: \.self) { weekday in
                             ZStack {
-                                if let day = weeks[week][weekday] { cell(day) }
+                                if let day = weeks[week][weekday] { cell(day, entries[day] ?? []) }
                             }
                             .frame(width: max(width, 0), height: max(height, 0))
                         }
@@ -83,11 +115,13 @@ struct MonthView: View {
         }
     }
 
-    private func cell(_ day: CalendarDay) -> some View {
+    private func cell(_ day: CalendarDay, _ todos: [TodoEntry]) -> some View {
         Button { onOpen(day) } label: {
             MonthDayCell(
                 day: day,
                 entry: planner.entries[day],
+                todos: todos,
+                content: planner.monthContent,
                 isToday: day == planner.today,
                 isPast: day < planner.today,
                 isSelected: day == planner.selectedDay
@@ -103,6 +137,8 @@ struct MonthView: View {
 struct MonthDayCell: View {
     let day: CalendarDay
     let entry: DayEntry?
+    var todos: [TodoEntry] = []
+    var content = PlannerStore.MonthContent.blocks
     let isToday: Bool
     let isPast: Bool
     let isSelected: Bool
@@ -115,13 +151,24 @@ struct MonthDayCell: View {
                 HStack(spacing: 0) {
                     number
                     Spacer(minLength: 0)
-                    if let entry {
+                    if content == .blocks, openCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "circle").imageScale(.small)
+                            Text("\(openCount)").monospacedDigit()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.todoRim)
+                        .padding(.trailing, entry == nil ? 0 : 6)
+                    }
+                    if content == .blocks, let entry {
                         Image(systemName: entry.status.symbol)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(entry.status == .planned ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
                     }
                 }
-                if let entry {
+                if content == .todos {
+                    MonthTodoSummary(entries: todos, showsNames: area.size.width >= 84)
+                } else if let entry {
                     MonthDaySummary(summary: DaySummary(entry.plan, current: { library.current($0) }), showsNames: area.size.width >= 84)
                 }
             }
@@ -130,7 +177,7 @@ struct MonthDayCell: View {
             .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
         }
         .opacity(isPast ? 0.6 : 1)
-        .background(Color.blockBackground.opacity(entry == nil ? 0.45 : 1), in: shape)
+        .background(Color.blockBackground.opacity(isEmpty ? 0.45 : 1), in: shape)
         .overlay {
             if isSelected { shape.strokeBorder(Color.accentColor, lineWidth: 2) }
         }
@@ -140,6 +187,9 @@ struct MonthDayCell: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    private var openCount: Int { todos.count { $0.state == .open } }
+    private var isEmpty: Bool { content == .blocks ? entry == nil : todos.isEmpty }
 
     private var number: some View {
         Text("\(day.day)")
@@ -163,6 +213,11 @@ struct MonthDayCell: View {
             parts += summary.top(3).map { "\($0.count) mal \($0.name)" }
         } else {
             parts.append("Kein Plan")
+        }
+        if content == .todos {
+            parts += todos.map { "\($0.title)\($0.isRoutine ? ", Routine" : "")\($0.isDone ? ", erledigt" : "")" }
+        } else if openCount > 0 {
+            parts.append(openCount == 1 ? "1 To-do offen" : "\(openCount) To-dos offen")
         }
         return parts.joined(separator: ", ")
     }
@@ -208,6 +263,65 @@ private struct MonthDaySummary: View {
                     .foregroundStyle(.secondary)
                     .modifier(SummaryLine())
             }
+        }
+    }
+}
+
+/// As many names as fit, and how many are left.
+private struct MonthTodoSummary: View {
+    let entries: [TodoEntry]
+    let showsNames: Bool
+
+    var body: some View {
+        if !entries.isEmpty {
+            if showsNames {
+                ViewThatFits(in: .vertical) {
+                    names(6)
+                    names(5)
+                    names(4)
+                    names(3)
+                    names(2)
+                    names(1)
+                    count
+                }
+            } else {
+                count
+            }
+        }
+    }
+
+    private var count: some View {
+        Text("\(entries.count)").foregroundStyle(Color.chosenValue).modifier(SummaryLine())
+    }
+
+    private func names(_ limit: Int) -> some View {
+        let shown = entries.prefix(limit)
+        return VStack(alignment: .leading, spacing: 1) {
+            ForEach(shown) { entry in
+                HStack(spacing: 4) {
+                    Image(systemName: entry.isDone ? "checkmark" : entry.isRoutine ? "repeat" : "circle")
+                        .font(.caption2)
+                        .foregroundStyle(entry.state == .open ? AnyShapeStyle(Color.todoRim) : AnyShapeStyle(.secondary))
+                        .frame(width: 14)
+                    Text(entry.title)
+                        .foregroundStyle(entry.state == .open || entry.state == .planned ? AnyShapeStyle(Color.chosenValue) : AnyShapeStyle(.secondary))
+                }
+                .modifier(SummaryLine())
+            }
+            if entries.count > limit {
+                Text("+\(entries.count - limit) weitere")
+                    .foregroundStyle(.secondary)
+                    .modifier(SummaryLine())
+            }
+        }
+    }
+}
+
+private extension PlannerStore.MonthContent {
+    var title: String {
+        switch self {
+        case .blocks: "Blöcke"
+        case .todos: "To-dos"
         }
     }
 }

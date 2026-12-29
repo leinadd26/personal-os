@@ -6,11 +6,15 @@ protocol SyncValue: Codable, Equatable, Sendable {
     var version: Int { get }
     /// Whether two values say the same to the user.
     func isSame(as other: Self) -> Bool
+    /// Puts two changes to the same row together. `nil` if only the user can decide.
+    /// - Parameter base: what both sides agreed on last, if they ever did.
+    static func merged(base: Self?, local: Self, remote: Self) -> Self?
 }
 
 extension SyncValue {
     static var currentVersion: Int { 1 }
     func isSame(as other: Self) -> Bool { self == other }
+    static func merged(base: Self?, local: Self, remote: Self) -> Self? { nil }
 
     /// `nil` if a newer app has written it, or if it is damaged.
     static func read(_ payload: Data) -> Self? {

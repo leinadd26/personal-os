@@ -118,6 +118,7 @@ struct SyncTests {
         let planner: PlannerStore
         let library: LibraryStore
         let runs: RunStore?
+        let todos: TodoStore
         let backend: MemoryBackend
         let sync: SyncStore
 
@@ -132,17 +133,20 @@ struct SyncTests {
             )
             library = LibraryStore(archive: LibraryArchive(folder: folder.appending(path: "Library")))
             runs = kind == .iPhone ? RunStore(archive: runArchive, now: now) { planner.entries[$0] } : nil
+            todos = TodoStore(archive: TodoArchive(folder: folder.appending(path: "Todos")), now: now)
             backend = MemoryBackend(server: server)
             sync = SyncStore(
                 backend: backend, folder: folder.appending(path: "Sync"), deviceID: kind.rawValue, name: kind.rawValue, kind: kind,
                 // Tests synchronise by hand.
                 delay: .seconds(3600), now: now,
-                lanes: SyncStore.appLanes(planner: planner, library: library, runs: runs)
+                lanes: SyncStore.appLanes(planner: planner, library: library, runs: runs, todos: todos)
             )
             self.planner = planner
             planner.onChange = { [sync] in sync.noteChange() }
             library.onChange = { [sync] in sync.noteChange() }
             runs?.onChange = { [sync] in sync.noteChange() }
+            todos.onChange = { [sync] in sync.noteChange() }
+            sync.onOpen = { [todos] in todos.use(account: $0) }
         }
     }
 

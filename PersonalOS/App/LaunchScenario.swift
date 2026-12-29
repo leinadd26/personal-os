@@ -61,8 +61,31 @@ enum LaunchScenario: String {
     }
 
     @MainActor
-    static func makeSync(planner: PlannerStore, library: LibraryStore, runs: RunStore?) -> SyncStore {
-        let lanes = SyncStore.appLanes(planner: planner, library: library, runs: runs)
+    static func makeTodos() -> TodoStore {
+        #if DEBUG
+        if let scenario = UserDefaults.standard.string(forKey: "scenario").flatMap({ LaunchScenario(rawValue: $0) }) {
+            let archive = TodoArchive(folder: scenario == .stored ? testFolder("TestTodos") : nil)
+            return TodoStore(archive: archive, sample: todoSample, now: clock)
+        }
+        #endif
+        return TodoStore(archive: TodoArchive.device)
+    }
+
+    /// Tests never ask the system. `-reminders allowed|denied|undecided` says what it would answer.
+    @MainActor
+    static func makeReminderCenter() -> any ReminderCenter {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "scenario") != nil {
+            let answer = UserDefaults.standard.string(forKey: "reminders").flatMap { ReminderPermission(rawValue: $0) }
+            return MemoryReminderCenter(permission: answer ?? .allowed)
+        }
+        #endif
+        return SystemReminderCenter()
+    }
+
+    @MainActor
+    static func makeSync(planner: PlannerStore, library: LibraryStore, runs: RunStore?, todos: TodoStore) -> SyncStore {
+        let lanes = SyncStore.appLanes(planner: planner, library: library, runs: runs, todos: todos)
         let kind: DeviceValue.Kind = runs == nil ? .iPad : .iPhone
         #if DEBUG
         if UserDefaults.standard.string(forKey: "scenario") != nil {
@@ -168,9 +191,38 @@ extension LaunchScenario {
     private static func testBackend(besides kind: DeviceValue.Kind) -> MemoryBackend {
         let mode = UserDefaults.standard.string(forKey: "sync")
         let server = MemoryServer()
+        if UserDefaults.standard.bool(forKey: "missingTables") { server.missingTables = Set(SyncTable.added) }
         let other = DeviceValue(name: kind == .iPad ? "iPhone" : "iPad", kind: kind == .iPad ? .iPhone : .iPad, seenAt: .now.addingTimeInterval(-7200))
         if let payload = try? JSONEncoder().encode(other) { _ = server.write(payload, to: "other", in: .devices, after: nil) }
         return MemoryBackend(server: server, isSignedIn: mode != nil, failure: mode == "offline" ? .offline : nil, reportsEvents: true)
+    }
+
+    /// `-todos one|few|many` starts with to-dos and routines around today.
+    private static var todoSample: TodoBook? {
+        guard let kind = UserDefaults.standard.string(forKey: "todos") else { return nil }
+        let now = clock(), today = CalendarDay(now)
+        var book = TodoBook()
+        func todo(_ title: String, _ offset: Int = 0, _ time: ClockTime? = nil, done: Bool = false) {
+            let id = UUID()
+            book.todos[id] = Todo(id: id, title: title, day: today.adding(days: offset), time: time, completion: done ? .init(day: today, at: now) : nil, createdAt: now, changedAt: now)
+        }
+        func routine(_ name: String, _ rule: RepeatRule, _ basis: Routine.Basis, _ offset: Int = 0, _ time: ClockTime? = nil) {
+            let id = UUID()
+            let schedule = Routine.Schedule(rule: rule, basis: basis, start: today.adding(days: offset))
+            book.routines[id] = Routine(id: id, name: name, schedule: schedule, time: time, createdAt: now.addingTimeInterval(Double(book.routines.count)), changedAt: now)
+        }
+        routine("Handtuch wechseln", RepeatRule(unit: .day, count: 4), .completion)
+        guard kind != "one" else { return book }
+        routine("Staubsaugen", .weekly, .fixed, 2)
+        routine("Klinge wechseln", .biweekly, .completion, 5, ClockTime(hour: 9, minute: 0))
+        todo("Wäsche aufhängen", 0, ClockTime(hour: 23, minute: 58))
+        todo("Geschirrspüler ausräumen")
+        todo("Paket abholen", done: true)
+        todo("Friseur anrufen", 2, ClockTime(hour: 10, minute: 0))
+        guard kind == "many" else { return book }
+        todo("Bücher zurückgeben", -3)
+        for title in ["Rechnung für die neue Waschmaschine heraussuchen und an die Versicherung schicken", "Pflanzen gießen", "Fahrrad aufpumpen", "Müll rausbringen", "Oma anrufen", "Einkaufen", "Fenster putzen", "Post öffnen"] { todo(title) }
+        return book
     }
 
     private static func testFolder(_ name: String) -> URL {

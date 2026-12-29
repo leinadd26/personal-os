@@ -5,6 +5,9 @@ import SwiftUI
 struct RunView: View {
     let runs: RunStore
     let library: LibraryStore
+    var todos = TodoStore()
+    var desk = TodoDesk()
+    var reminders: Reminders?
 
     @Environment(\.scenePhase) private var scenePhase
     /// Here and not at the button, so that turning the phone doesn't close the settings.
@@ -17,16 +20,25 @@ struct RunView: View {
                     if area.size.width > area.size.height {
                         RunnerView(runs: runs, run: run)
                     } else {
-                        RunDayView(runs: runs, run: run) { showsSettings = true }
+                        RunDayView(runs: runs, run: run, todos: todos, desk: desk) { showsSettings = true }
                     }
                 } else {
-                    EmptyRunView(onSettings: { showsSettings = true }) { withAnimation(.planEdit) { runs.startExample() } }
+                    EmptyRunView(todos: todos, desk: desk, onSettings: { showsSettings = true }) { withAnimation(.planEdit) { runs.startExample() } }
                 }
             }
             .frame(width: area.size.width, height: area.size.height)
         }
         .background { Color.pageBackground.ignoresSafeArea() }
         .sheet(isPresented: $showsSettings) { SettingsView(runs: runs) }
+        .sheet(isPresented: Binding(get: { desk.isListOpen && !showsSettings }, set: { if !$0 { desk.closeList() } })) {
+            TodoSheet(desk: desk, todos: todos, reminders: reminders)
+        }
+        // From outside. Over the list, the list shows it itself.
+        .sheet(isPresented: Binding(get: { desk.draft != nil && !desk.isListOpen && !showsSettings }, set: { if !$0 { desk.draft = nil } })) {
+            TodoFormSheet(desk: desk, todos: todos, reminders: reminders)
+        }
+        .onChange(of: desk.captureRequests) { showsSettings = false }
+        .modifier(GlintReasons(runs: runs, todos: todos, desk: desk, isCovered: isCovered))
         .environment(library)
         .environment(\.locale, Locale(identifier: "de_DE"))
         .sensoryFeedback(.impact(weight: .medium), trigger: runs.run?.phase) { old, new in
@@ -34,12 +46,14 @@ struct RunView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refresh() }
+            todos.retrySaving()
             runs.retrySaving()
             library.retrySaving()
         }
         // A tap on the lock screen or the Dynamic Island.
         .onOpenURL { _ in
             showsSettings = false
+            desk.closeList()
             runs.showCurrentEntry()
         }
         // Also covers a changed clock or time zone.
@@ -55,12 +69,89 @@ struct RunView: View {
     }
 
     private func refresh() {
-        withAnimation(.pageChange) { runs.refresh() }
+        withAnimation(.pageChange) {
+            runs.refresh()
+            todos.refresh()
+        }
+    }
+
+    private var isCovered: Bool { showsSettings || desk.isListOpen || desk.draft != nil }
+}
+
+/// Notices when the light may run across the pill.
+private struct GlintReasons: ViewModifier {
+    let runs: RunStore
+    let todos: TodoStore
+    let desk: TodoDesk
+    let isCovered: Bool
+
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// Returning from a glance at the notification centre is no new start.
+    @State private var wasAway = true
+    /// Everything that was open since the start. What comes back after a mistake is nothing new.
+    @State private var known: Set<String> = []
+
+    private var openIDs: Set<String> {
+        let day = todos.day(todos.today)
+        return Set((day.open + day.overdue).map(\.id))
+    }
+
+    private var isPausing: Bool { if case .pause = runs.run?.phase { true } else { false } }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background { wasAway = true }
+                guard phase == .active, wasAway else { return }
+                wasAway = false
+                glint(after: 0.6)
+            }
+            .onChange(of: openIDs, initial: true) { _, ids in
+                if !ids.isSubset(of: known) { glint(after: 0.35) }
+                known.formUnion(ids)
+            }
+            .onChange(of: isPausing) { _, isPausing in if isPausing { glint(after: 0.7) } }
+            .onChange(of: isCovered) { _, isCovered in
+                guard !isCovered else { return }
+                wait(0.45) { desk.uncover(count: openIDs.count, isFocusing: runs.run?.isActive == true) }
+            }
+    }
+
+    /// Once the page itself has come to rest.
+    private func glint(after seconds: Double) {
+        wait(seconds) {
+            desk.glint(count: openIDs.count, isFocusing: runs.run?.isActive == true, isCovered: isCovered || verticalSizeClass == .compact)
+        }
+    }
+
+    private func wait(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            action()
+        }
+    }
+}
+
+/// The two quiet ways out of the day, always in the same corner.
+struct RunCorner: View {
+    let todos: TodoStore
+    let desk: TodoDesk
+    var isWaiting = false
+    let onSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            TodoPill(count: todos.day(todos.today).openCount, glints: desk.glints) { desk.showList() }
+            SettingsGear(isWaiting: isWaiting, action: onSettings)
+        }
     }
 }
 
 /// No finished plan for today.
 private struct EmptyRunView: View {
+    let todos: TodoStore
+    let desk: TodoDesk
     let onSettings: () -> Void
     let onTryExample: () -> Void
 
@@ -80,7 +171,7 @@ private struct EmptyRunView: View {
                 .accessibilityIdentifier("try-example")
         }
         .overlay(alignment: .topTrailing) {
-            SettingsGear(action: onSettings).padding(.horizontal, 20).padding(.top, 8)
+            RunCorner(todos: todos, desk: desk, onSettings: onSettings).padding(.horizontal, 20).padding(.top, 8)
         }
     }
 }

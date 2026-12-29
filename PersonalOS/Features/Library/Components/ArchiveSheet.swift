@@ -3,6 +3,7 @@ import SwiftUI
 /// What was archived in one section, to bring it back.
 struct ArchiveSheet: View {
     let library: LibraryStore
+    let todos: TodoStore
     let section: LibraryStore.Section
 
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +32,10 @@ struct ArchiveSheet: View {
                     rows(library.templates(archived: true).map { Entry(id: $0.id, name: $0.name) }) {
                         library.setTemplate($0, archived: false)
                     }
+                case .routines:
+                    rows(todos.routines(archived: true).map { Entry(id: $0.id.uuidString, name: $0.name) }) { id in
+                        if let id = UUID(uuidString: id) { todos.setArchived(id, false) }
+                    }
                 }
             }
             .overlay {
@@ -54,6 +59,7 @@ struct ArchiveSheet: View {
         case .activities: BlockKind.allCases.allSatisfy { library.activities($0, archived: true).isEmpty }
         case .workspaces: library.workspaces(archived: true).isEmpty
         case .templates: library.templates(archived: true).isEmpty
+        case .routines: todos.routines(archived: true).isEmpty
         }
     }
 

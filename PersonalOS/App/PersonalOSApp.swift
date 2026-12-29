@@ -39,9 +39,9 @@ struct PersonalOSApp: App {
     private var app: some View {
         // The device decides, not the width: a narrow iPad window keeps the planner.
         if let runs = model.runs {
-            RunView(runs: runs, library: model.library)
+            RunView(runs: runs, library: model.library, todos: model.todos, desk: model.desk, reminders: model.reminders)
         } else {
-            RootView(planner: model.planner, library: model.library)
+            RootView(planner: model.planner, library: model.library, todos: model.todos, desk: model.desk)
         }
     }
 

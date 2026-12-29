@@ -3,6 +3,7 @@ import SwiftUI
 /// The library: activities, workspaces and templates below the same second navigation as the planner.
 struct LibraryView: View {
     let library: LibraryStore
+    var todos = TodoStore()
 
     @State private var nameRequest: NameRequest?
     @State private var showsArchive = false
@@ -16,12 +17,12 @@ struct LibraryView: View {
                 title: \.title,
                 identifier: { "section-\($0.rawValue)" },
                 onSelect: { section in
-                    afterTyping(library.isTyping) {
+                    afterTyping(library.isTyping || todos.isTyping) {
                         withAnimation(.pageChange) { library.go(to: section) }
                     }
                 }
             ) {
-                if library.isUnsaved { UnsavedLabel() }
+                if library.isUnsaved || todos.isUnsaved { UnsavedLabel() }
                 archiveButton
                 SettingsButton().padding(.leading, 12)
             }
@@ -32,7 +33,7 @@ struct LibraryView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background { Color.pageBackground.ignoresSafeArea() }
         .sheet(item: $nameRequest) { NameSheet(request: $0) }
-        .sheet(isPresented: $showsArchive) { ArchiveSheet(library: library, section: library.section) }
+        .sheet(isPresented: $showsArchive) { ArchiveSheet(library: library, todos: todos, section: library.section) }
     }
 
     @ViewBuilder
@@ -48,6 +49,9 @@ struct LibraryView: View {
                 .transition(.opacity)
         case .templates:
             TemplatesView(library: library, isUpright: isUpright, onName: { nameRequest = $0 })
+                .transition(.opacity)
+        case .routines:
+            RoutinesView(todos: todos, isUpright: isUpright, onName: { nameRequest = $0 })
                 .transition(.opacity)
         }
     }
@@ -76,6 +80,7 @@ private extension LibraryStore.Section {
         case .activities: "Aktivitäten"
         case .workspaces: "Workspaces"
         case .templates: "Vorlagen"
+        case .routines: "Routinen"
         }
     }
 }

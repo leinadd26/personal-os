@@ -137,6 +137,11 @@ final class SyncLane<Value: SyncValue>: SyncLaneProtocol {
         guard isOurs || isEqual || local == nil || !isAuthor(key)
             || base.map({ $0.value.isSame(as: local!) }) ?? isSample(local!)
         else {
+            if let merged = Value.merged(base: base?.value, local: local!, remote: value) {
+                // What the server doesn't have of it yet is sent next.
+                if !merged.isSame(as: local!) { try onReceive(key, merged) }
+                return try settle(key, new)
+            }
             state.conflicts[key] = new
             return try save()
         }

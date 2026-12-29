@@ -3,6 +3,8 @@ import SwiftUI
 /// The planner: its three destinations at the top left, and the chosen day or the calendar below.
 struct PlannerView: View {
     let planner: PlannerStore
+    var todos = TodoStore()
+    var desk = TodoDesk()
 
     @State private var templateSource: TemplateSource?
     /// Measured here, so that a day has its final layout from the first moment.
@@ -17,6 +19,11 @@ struct PlannerView: View {
                 identifier: { "destination-\($0.rawValue)" },
                 onSelect: { destination in change { planner.go(to: destination) } }
             ) {
+                if case .day(let day) = planner.page {
+                    DayTodosButton(day: day, todos: todos, desk: desk)
+                        .padding(.trailing, 4)
+                        .transition(.opacity)
+                }
                 SettingsButton()
             }
 
@@ -47,7 +54,7 @@ struct PlannerView: View {
             .id(day)
             .transition(.opacity)
         case .calendar:
-            MonthView(planner: planner) { day in
+            MonthView(planner: planner, todos: todos) { day in
                 change { planner.open(day) }
             }
             .transition(.opacity)

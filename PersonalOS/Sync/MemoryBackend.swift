@@ -6,9 +6,16 @@ import Foundation
 final class MemoryServer: @unchecked Sendable {
     private let lock = NSLock()
     private var tables: [SyncTable: [String: SyncRecord]] = [:]
+    /// Like a server that hasn't been extended yet.
+    private var missing: Set<SyncTable> = []
     private var listeners: [UUID: (device: String, AsyncStream<SyncEvent>.Continuation)] = [:]
 
     func records(in table: SyncTable) -> [String: SyncRecord] { lock.withLock { tables[table] ?? [:] } }
+
+    var missingTables: Set<SyncTable> {
+        get { lock.withLock { missing } }
+        set { lock.withLock { missing = newValue } }
+    }
 
     func write(_ payload: Data, to key: String, in table: SyncTable, after revision: Int?) -> Int? {
         lock.withLock {
@@ -98,6 +105,7 @@ final class MemoryBackend: SyncBackend, @unchecked Sendable {
 
     func revisions(in table: SyncTable) async throws -> [String: Int] {
         try await validate()
+        if server.missingTables.contains(table) { throw SyncError.missingTable }
         return server.records(in: table).mapValues(\.revision)
     }
 

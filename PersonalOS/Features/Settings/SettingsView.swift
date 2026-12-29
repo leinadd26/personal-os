@@ -99,6 +99,15 @@ private struct SyncSection: View {
             TimelineView(.periodic(from: .now, by: 5)) { context in
                 StatusRow(symbol: symbol, tint: tint, title: title, detail: detail(at: context.date))
             }
+            if !sync.missingTables.isEmpty {
+                Text("To-dos und Routinen bleiben vorerst auf diesem Gerät. Der Datenbank fehlt noch die Erweiterung dafür.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding([.horizontal, .bottom], 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("sync-missing")
+            }
             Divider().padding(.horizontal, 16)
             Button { Task { await sync.synchronize() } } label: {
                 Label(actionTitle, systemImage: isOffline ? "wifi" : "arrow.triangle.2.circlepath")
@@ -429,6 +438,8 @@ private extension SyncConflict {
         case .workspaces: "Workspace"
         case .templates: "Tagesvorlage"
         case .devices: "Gerät"
+        case .todos: "To-do"
+        case .routines, .routineCompletions: "Routine"
         }
     }
 }

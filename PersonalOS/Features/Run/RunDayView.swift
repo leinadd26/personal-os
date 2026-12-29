@@ -4,6 +4,8 @@ import SwiftUI
 struct RunDayView: View {
     let runs: RunStore
     let run: DayRun
+    let todos: TodoStore
+    let desk: TodoDesk
     let onSettings: () -> Void
 
     /// The current entry has been scrolled away.
@@ -84,38 +86,46 @@ struct RunDayView: View {
     private func header(onReturn: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("run-title")
-                    Spacer(minLength: 12)
-                    if isAway {
-                        Button(returnTitle, action: onReturn)
-                            .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: 44)
-                            .contentShape(.rect)
-                            .tint(.indigo)
-                            .transition(.takingTurns)
-                            .accessibilityIdentifier("run-return")
-                    } else {
-                        Text(position)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .frame(minHeight: 44)
-                            .id(position)
-                            .transition(.takingTurns)
-                            .accessibilityIdentifier("run-position")
-                    }
-                }
-                .lineLimit(1)
-                .animation(.pageChange, value: isAway)
-                SettingsGear(isWaiting: runs.unclearPlan != nil, action: onSettings)
+                Text(title)
+                    .font(.largeTitle.bold())
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("run-title")
+                Spacer(minLength: 0)
+                RunCorner(todos: todos, desk: desk, isWaiting: runs.unclearPlan != nil, onSettings: onSettings)
+                    .layoutPriority(1)
             }
+            .lineLimit(1)
 
-            Text(run.day.title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(run.day.title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                if isAway {
+                    Button(returnTitle, action: onReturn)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                        .tint(.indigo)
+                        .transition(.takingTurns)
+                        .accessibilityIdentifier("run-return")
+                } else {
+                    Text(position)
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
+                        .id(position)
+                        .transition(.takingTurns)
+                        .accessibilityIdentifier("run-position")
+                }
+            }
+            .lineLimit(1)
+            .animation(.pageChange, value: isAway)
+            // Room to touch, without moving the lines apart.
+            .padding(.vertical, -12)
             if run.isExample { ExampleMenu(runs: runs) }
             if runs.canMoveToToday, run.nextStep != nil {
                 MoveToTodayButton(runs: runs)

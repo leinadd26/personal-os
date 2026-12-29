@@ -32,6 +32,9 @@ final class SyncStore {
     private(set) var conflicts: [SyncConflict] = []
     /// Something was written by a newer version of the app.
     private(set) var needsUpdate = false
+    /// Tables the server doesn't have yet. What belongs there stays on the device until it does.
+    private(set) var missingTables: Set<SyncTable> = []
+    private var hasStranded = false
     private(set) var lastSync: Date?
     /// A synchronisation has succeeded since this account was opened. `lastSync` may be from an earlier time.
     private(set) var isConfirmed = false
@@ -48,6 +51,8 @@ final class SyncStore {
     @ObservationIgnored private let deviceID: String
     @ObservationIgnored private let makeLanes: Lanes
     @ObservationIgnored private let now: () -> Date
+    /// Called with the account before anything of it is read or sent.
+    @ObservationIgnored var onOpen: ((UUID) -> Void)?
     /// How long to wait for further changes before sending.
     @ObservationIgnored private let delay: Duration
 
@@ -86,7 +91,7 @@ final class SyncStore {
 
     /// Also covers changes that could not be sent, but not those that are just on their way.
     var needsAttention: Bool {
-        account == nil || problem != nil || needsUpdate || !conflicts.isEmpty
+        account == nil || problem != nil || needsUpdate || !conflicts.isEmpty || hasStranded
             || pendingCount > 0 && !isSyncing && !isScheduled
     }
 
@@ -129,6 +134,7 @@ final class SyncStore {
         self.account = account
         isConfirmed = false
         problem = nil
+        onOpen?(account.id)
         let folder = folder?.appending(path: account.id.uuidString)
         lanes = makeLanes(folder)
         deviceLane = SyncLane(
@@ -156,6 +162,7 @@ final class SyncStore {
         lastSync = nil
         isConfirmed = false
         present = []
+        missingTables = []
         failures = 0
         updateState()
     }
@@ -237,9 +244,16 @@ final class SyncStore {
             try await backend.validate()
             // Again if another device was faster, and for what changed here meanwhile.
             for _ in 0..<4 {
-                for lane in lanes { try await lane.pull(from: backend) }
+                for lane in lanes {
+                    do {
+                        try await lane.pull(from: backend)
+                        missingTables.remove(lane.table)
+                    } catch SyncError.missingTable where lane.table.isAdded {
+                        missingTables.insert(lane.table)
+                    }
+                }
                 var isStale = false
-                for lane in lanes { if try await lane.push(to: backend) { isStale = true } }
+                for lane in lanes where !missingTables.contains(lane.table) { if try await lane.push(to: backend) { isStale = true } }
                 updateState()
                 guard isStale || pendingCount > 0 else { break }
             }
@@ -270,7 +284,8 @@ final class SyncStore {
     private static let presenceInterval: TimeInterval = 600
 
     private func updateState() {
-        pendingCount = lanes.reduce(0) { $0 + $1.pendingCount }
+        pendingCount = lanes.filter { !missingTables.contains($0.table) }.reduce(0) { $0 + $1.pendingCount }
+        hasStranded = lanes.contains { missingTables.contains($0.table) && $0.pendingCount > 0 }
         conflicts = lanes.flatMap(\.conflicts)
         needsUpdate = lanes.contains(where: \.hasUnreadable)
         if let deviceLane { knownDevices = deviceLane.known } else { knownDevices = [:] }

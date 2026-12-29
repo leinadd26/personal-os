@@ -9,6 +9,13 @@ final class PlannerStore {
         case calendar
     }
 
+    enum MonthContent: String, CaseIterable, Identifiable {
+        case blocks
+        case todos
+
+        var id: Self { self }
+    }
+
     enum Destination: String, CaseIterable, Identifiable {
         case today
         case tomorrow
@@ -24,6 +31,8 @@ final class PlannerStore {
     /// The calendar keeps its month and selection while a day is open.
     private(set) var month: CalendarMonth
     private(set) var selectedDay: CalendarDay?
+    /// What the calendar's days show. Kept like the month.
+    var monthContent = MonthContent.blocks
     /// Drafts and planned days. Merely looked at days are not part of it.
     private(set) var entries: [CalendarDay: DayEntry]
     /// Days whose latest change could not be written yet.

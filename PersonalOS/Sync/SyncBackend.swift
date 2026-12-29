@@ -8,6 +8,13 @@ enum SyncTable: String, CaseIterable, Codable, Sendable {
     case plans = "day_plans"
     case runs = "day_runs"
     case devices
+    case todos
+    case routines
+    case routineCompletions = "routine_completions"
+
+    /// Came later than the others. Until they are added to the server, everything else still works.
+    static let added: [SyncTable] = [.todos, .routines, .routineCompletions]
+    var isAdded: Bool { Self.added.contains(self) }
 }
 
 /// One row. The payload is JSON; only the lanes know what it means.
@@ -28,6 +35,8 @@ enum SyncError: Error, Equatable {
     /// The session has ended. The user has to sign in again.
     case signedOut
     case wrongCredentials
+    /// The server doesn't have this table yet.
+    case missingTable
     case rejected(String)
 }
 

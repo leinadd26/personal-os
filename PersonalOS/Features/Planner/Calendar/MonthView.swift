@@ -58,7 +58,7 @@ struct MonthView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(.fill.tertiary, in: .capsule)
+            .background(Color(uiColor: .tertiarySystemFill), in: .capsule)
             .padding(.vertical, 5)
             .contentShape(.rect)
         }

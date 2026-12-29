@@ -50,7 +50,9 @@ struct TodoRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(onEdit == nil)
+            // Not disabled: that would grey out a routine, although it is as open as the rest.
+            .allowsHitTesting(onEdit != nil)
+            .accessibilityRemoveTraits(onEdit == nil ? .isButton : [])
             .accessibilityLabel([entry.title, entry.time.map { "\($0.title) Uhr" }, note].compactMap(\.self).joined(separator: ", "))
             .accessibilityHint(onEdit == nil ? "" : "Bearbeiten")
             .accessibilityIdentifier("todo-\(entry.title)")

@@ -22,7 +22,7 @@ def png_size(path: Path) -> tuple:
 def turn_upright(path: Path) -> None:
     """The simulator records landscape rotated clockwise in a portrait frame."""
     width, height = png_size(path)
-    if "-portrait-" not in path.name and height > width:
+    if "-portrait-" not in path.name and not path.name.startswith("todos-iphone-") and height > width:
         subprocess.run(["sips", "-r", "270", str(path)], check=True, stdout=subprocess.DEVNULL)
 
 

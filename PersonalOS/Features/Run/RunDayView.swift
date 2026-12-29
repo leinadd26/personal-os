@@ -101,7 +101,6 @@ struct RunDayView: View {
                 Text(run.day.title)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 if isAway {
                     Button(returnTitle, action: onReturn)
@@ -123,6 +122,9 @@ struct RunDayView: View {
                 }
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            // Both have to fit beside each other.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .animation(.pageChange, value: isAway)
             // Room to touch, without moving the lines apart.
             .padding(.vertical, -12)

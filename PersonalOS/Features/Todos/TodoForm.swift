@@ -30,6 +30,9 @@ struct TodoForm: View {
                     .accessibilityIdentifier("todo-save")
             }
             .fontWeight(.semibold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
             TextField("Was möchtest du erledigen?", text: $draft.title, axis: .vertical)
                 .font(.title3.weight(.medium))

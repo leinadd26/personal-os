@@ -106,7 +106,7 @@ private struct TodoPopover: View {
                     .padding(.trailing, 20)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 }
-                .frame(height: min(height, 380))
+                .frame(height: min(height, 408))
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.automatic)
             }
@@ -175,7 +175,7 @@ private struct TodoPopover: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .frame(height: 48)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 16, style: .continuous))
+        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 16, style: .continuous))
         .padding(16)
     }
 

@@ -155,7 +155,7 @@ struct TodoDraftTests {
 
     @Test func theDishwasher() async {
         let now = clock.now
-        let todos = TodoStore(archive: .none, now: { now }), center = MemoryReminderCenter(), reminders = Reminders(center: center)
+        let todos = TodoStore(archive: TodoArchive.none, now: { now }), center = MemoryReminderCenter(), reminders = Reminders(center: center)
         let draft = draft("Geschirrspüler 12 uhr")
         #expect(marked(draft) == ["12 uhr"] && draft.time?.title == "12:00" && draft.day == todos.today)
         #expect(todos.save(draft) && todos.save(draft))
@@ -169,7 +169,7 @@ struct TodoDraftTests {
     /// Return right after the last key: saving reads the text itself.
     @Test func savingReadsTheLastText() {
         let now = clock.now
-        let todos = TodoStore(archive: .none, now: { now })
+        let todos = TodoStore(archive: TodoArchive.none, now: { now })
         var draft = TodoDraft(day: todos.today)
         draft.title = "Morgen um 12 Uhr Wäsche aufhängen"
         #expect(todos.save(draft))
@@ -179,7 +179,7 @@ struct TodoDraftTests {
 
     @Test func aTimeAloneIsNoTodo() {
         let now = clock.now
-        let todos = TodoStore(archive: .none, now: { now })
+        let todos = TodoStore(archive: TodoArchive.none, now: { now })
         #expect(todos.problem(draft("um 12 Uhr")) == .empty && !todos.save(draft("um 12 Uhr")))
     }
 
@@ -241,7 +241,7 @@ struct TodoDraftTests {
 
     @Test func aPastTimeIsSettledWithoutTheWords() {
         let now = clock.now
-        let todos = TodoStore(archive: .none, now: { now })
+        let todos = TodoStore(archive: TodoArchive.none, now: { now })
         var draft = draft("Geschirrspüler um 9 Uhr heute")
         #expect(todos.problem(draft) == .timeHasPassed && !todos.save(draft))
         draft.time = nil

@@ -460,7 +460,9 @@ struct SyncTests {
             #expect(device.todos.due(device.todos.book.routines[id]!) == day.adding(days: 4))
             #expect(device.todos.day(day).done.count == 2 && device.todos.day(day).openCount == 0)
         }
-        #expect(pad.todos.book.todos == phone.todos.book.todos && pad.todos.book.completions == phone.todos.book.completions)
+        // The same moment on both. Only when each of them last changed it may differ.
+        #expect(pad.todos.book.todos.mapValues(\.completion) == phone.todos.book.todos.mapValues(\.completion))
+        #expect(pad.todos.book.completions.mapValues(\.at) == phone.todos.book.completions.mapValues(\.at))
 
         // Taken back on one of them, for both
         let done = try #require(phone.todos.day(day).done.first { $0.isRoutine })

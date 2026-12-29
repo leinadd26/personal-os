@@ -1,0 +1,246 @@
+import XCTest
+
+private extension XCTestCase {
+    @MainActor
+    func expect(_ element: XCUIElement, value: String, line: UInt = #line) {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed, "Shows \(element.exists ? String(describing: element.value) : "nothing")", line: line)
+    }
+
+    @MainActor
+    func title(_ app: XCUIApplication) -> XCUIElement { elements(app, "todo-title").firstMatch }
+
+    @MainActor
+    func waitGone(_ element: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(element.waitForNonExistence(timeout: 8), "Still there", line: line)
+    }
+
+    /// Picks an entry of a menu.
+    @MainActor
+    func choose(_ app: XCUIApplication, _ picker: String, _ entry: String) {
+        tap(elements(app, picker).firstMatch)
+        tap(app.buttons[entry].firstMatch)
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+}
+
+/// To-dos on the iPhone.
+final class PhoneTodoUITests: XCTestCase {
+    @MainActor
+    func testQuickEntryFromTheControl() {
+        // Cold: the field is ready without a tap.
+        let app = launchPhone("overview", extra: ["-capture", "YES"])
+        XCTAssertTrue(title(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        capture(app, "todos-iphone-capture")
+        app.typeText("Geschirr")
+        // Again while it is open: the draft stays, and there is only one.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.activate()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(elements(app, "todo-title").count, 1)
+        XCTAssertEqual(title(app).value as? String, "Geschirr")
+        title(app).tap()
+        app.typeText("spüler\n")
+        waitGone(title(app))
+        expect(app.buttons["todos"], value: "1 offen")
+
+        // Warm, over a running block, and cancelled
+        advance(app, "Block starten", then: "Block beenden")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.activate()
+        XCTAssertTrue(title(app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["todo-save"].isEnabled)
+        app.typeText("Doch nicht")
+        tap(app.buttons["todo-cancel"])
+        waitGone(title(app))
+        expect(app.buttons["todos"], value: "1 offen")
+        XCTAssertEqual(runAction(app), "Block beenden")
+    }
+
+    @MainActor
+    func testTheListFromAddingToUndo() {
+        let app = launchPhone("overview", extra: ["-undoSeconds", "12"])
+        let pill = app.buttons["todos"]
+        expect(pill, value: "Nichts offen")
+        capture(app, "todos-iphone-none")
+        tap(pill)
+        XCTAssertTrue(elements(app, "todos-empty").firstMatch.waitForExistence(timeout: 5))
+        capture(app, "todos-iphone-sheet-empty")
+        tap(app.buttons["todo-new"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Fenster putzen\n")
+        waitGone(title(app))
+        tap(app.buttons["todo-tick-Fenster putzen"])
+        XCTAssertTrue(app.buttons["todos-done"].waitForExistence(timeout: 5))
+        tap(app.buttons["todos-done"])
+        Thread.sleep(forTimeInterval: 0.8)
+        capture(app, "todos-iphone-sheet-done")
+        // A mistake
+        tap(app.buttons["todo-tick-Fenster putzen"])
+        waitGone(app.buttons["todos-done"])
+        // Edited
+        tap(app.buttons["todo-Fenster putzen"])
+        XCTAssertTrue(title(app).waitForExistence(timeout: 5))
+        tap(app.buttons["todo-time-add"])
+        capture(app, "todos-iphone-edit")
+        tap(app.buttons["todo-save"])
+        waitGone(title(app))
+        // Deleted and brought back
+        app.buttons["todo-Fenster putzen"].swipeLeft()
+        if app.buttons["Löschen"].waitForExistence(timeout: 3) { app.buttons["Löschen"].tap() }
+        waitGone(app.buttons["todo-Fenster putzen"])
+        capture(app, "todos-iphone-undo")
+        tap(app.buttons["undo"])
+        XCTAssertTrue(app.buttons["todo-Fenster putzen"].waitForExistence(timeout: 5))
+        tap(app.buttons["todos-close"])
+        expect(pill, value: "1 offen")
+        capture(app, "todos-iphone-one")
+    }
+
+    @MainActor
+    func testRefusedRemindersAreExplained() {
+        let app = launchPhone("overview", extra: ["-todos", "few", "-reminders", "denied"])
+        tap(app.buttons["todos"])
+        XCTAssertTrue(elements(app, "todos-permission").firstMatch.waitForExistence(timeout: 5))
+        capture(app, "todos-iphone-denied")
+    }
+
+    @MainActor
+    func testScreenshots() {
+        for look in ["light", "dark"] {
+            let app = launchPhone("overview", appearance: look, extra: ["-todos", "many"])
+            capture(app, "todos-iphone-many-\(look)")
+            tap(app.buttons["todos"])
+            Thread.sleep(forTimeInterval: 1)
+            capture(app, "todos-iphone-sheet-\(look)")
+            tap(app.buttons["todos-close"])
+            waitGone(app.buttons["todos-close"])
+            advance(app, "Block starten", then: "Block beenden")
+            capture(app, "todos-iphone-running-\(look)")
+        }
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "large"), ("UICTContentSizeCategoryAccessibilityXL", "huge")] {
+            let app = launchPhone("overview", textSize: size, extra: ["-todos", "many"])
+            capture(app, "todos-iphone-\(name)")
+            tap(app.buttons["todos"])
+            capture(app, "todos-iphone-sheet-\(name)")
+            tap(app.buttons["todo-new"])
+            Thread.sleep(forTimeInterval: 1)
+            capture(app, "todos-iphone-form-\(name)")
+        }
+        let app = launchPhone("empty", extra: ["-todos", "few"])
+        capture(app, "todos-iphone-noplan")
+    }
+
+    /// For a recording: the light at the start, after adding and when a pause begins.
+    @MainActor
+    func testTheLight() {
+        let app = launchPhone("overview", extra: ["-todos", "few"])
+        Thread.sleep(forTimeInterval: 6)
+        advance(app, "Block starten", then: "Block beenden")
+        Thread.sleep(forTimeInterval: 2)
+        advance(app, "Block beenden", then: "Pause beenden")
+        Thread.sleep(forTimeInterval: 3)
+    }
+}
+
+/// Planner, calendar and routines on the iPad.
+final class PadTodoUITests: XCTestCase {
+    @MainActor
+    func testThePopoverLeavesThePlanAlone() {
+        let app = launch("filled")
+        let count = blocks(app).count, frame = blocks(app).firstMatch.frame
+        let pill = app.buttons["todos"]
+        expect(pill, value: "Nichts offen")
+        tap(pill)
+        let field = app.textFields["todo-quick"]
+        tap(field)
+        field.typeText("Wäsche aufhängen\n")
+        expect(pill, value: "1 offen")
+        field.typeText("Geschirrspüler\n")
+        XCTAssertTrue(app.buttons["todo-Geschirrspüler"].waitForExistence(timeout: 5))
+        capture(app, "todos-ipad-popover")
+        tap(app.buttons["todo-Wäsche aufhängen"])
+        XCTAssertTrue(title(app).waitForExistence(timeout: 5))
+        capture(app, "todos-ipad-edit")
+        tap(app.buttons["todo-delete"])
+        waitGone(title(app))
+        waitGone(app.buttons["todo-Wäsche aufhängen"])
+        tap(app.buttons["todo-tick-Geschirrspüler"])
+        XCTAssertTrue(app.buttons["todos-done"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)).tap()
+        waitGone(field)
+        expect(pill, value: "Nichts offen")
+        XCTAssertEqual(blocks(app).count, count)
+        XCTAssertEqual(blocks(app).firstMatch.frame, frame)
+    }
+
+    @MainActor
+    func testTheCalendarSwitchesAndRemembers() {
+        let app = launch("month", extra: ["-todos", "many"])
+        tap(app.buttons["destination-calendar"])
+        XCTAssertTrue(app.buttons["month-content"].waitForExistence(timeout: 5))
+        capture(app, "todos-month-blocks")
+        choose(app, "month-content", "To-dos")
+        XCTAssertEqual(app.buttons["month-content"].value as? String, "To-dos")
+        capture(app, "todos-month-names")
+        tap(app.buttons["destination-today"])
+        XCTAssertTrue(app.buttons["todos"].waitForExistence(timeout: 5))
+        tap(app.buttons["destination-calendar"])
+        XCTAssertTrue(app.buttons["month-content"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["month-content"].value as? String, "To-dos")
+    }
+
+    @MainActor
+    func testARoutineIsBuilt() {
+        let app = launch("filled")
+        tap(app.buttons["Bibliothek"].firstMatch)
+        tap(app.buttons["section-routines"])
+        XCTAssertTrue(app.buttons["add-routine"].waitForExistence(timeout: 5))
+        capture(app, "routines-empty")
+        tap(app.buttons["add-routine"])
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("Handtuch wechseln\n")
+        XCTAssertTrue(elements(app, "routine-repeat").firstMatch.waitForExistence(timeout: 8))
+        capture(app, "routines-new")
+        choose(app, "routine-repeat", "Eigener Rhythmus …")
+        XCTAssertTrue(app.textFields["routine-count"].waitForExistence(timeout: 5))
+        choose(app, "routine-unit", "Tag")
+        for _ in 0..<3 { tap(app.buttons["routine-more"]) }
+        XCTAssertEqual(app.textFields["routine-count"].value as? String, "4")
+        choose(app, "routine-basis", "Nach Erledigung")
+        XCTAssertEqual(elements(app, "routine-date").count, 4)
+        capture(app, "routines-custom")
+        // Paused as a whole and back
+        tap(app.buttons["more"].firstMatch)
+        tap(app.buttons["Pausieren"].firstMatch)
+        XCTAssertTrue(app.buttons["routine-resume"].waitForExistence(timeout: 5))
+        capture(app, "routines-paused")
+        tap(app.buttons["routine-resume"])
+        waitGone(app.buttons["routine-resume"])
+        // It is on today's list.
+        tap(app.buttons["Planer"].firstMatch)
+        expect(app.buttons["todos"], value: "1 offen")
+    }
+
+    @MainActor
+    func testScreenshots() {
+        for (look, orientation, name) in [("light", UIDeviceOrientation.landscapeLeft, "light"), ("dark", .portrait, "portrait-dark")] {
+            let app = launch("filled", orientation: orientation, appearance: look, extra: ["-todos", "many"])
+            capture(app, "todos-ipad-planning-\(name)")
+            tap(app.buttons["todos"])
+            Thread.sleep(forTimeInterval: 1)
+            capture(app, "todos-ipad-many-\(name)")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
+            tap(app.buttons["destination-calendar"])
+            choose(app, "month-content", "To-dos")
+            capture(app, "todos-ipad-month-\(name)")
+            tap(app.buttons["Bibliothek"].firstMatch)
+            tap(app.buttons["section-routines"])
+            Thread.sleep(forTimeInterval: 1)
+            capture(app, "routines-ipad-\(name)")
+        }
+    }
+}

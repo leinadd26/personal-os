@@ -102,6 +102,14 @@ enum LaunchScenario: String {
         )
     }
 
+    /// `-capture YES` stands in for the Action Button: every return to the app asks for the quick entry.
+    @MainActor
+    static func pressControl() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "capture") { Task { _ = try? await NewTodoIntent().perform() } }
+        #endif
+    }
+
     /// `-computerStatus online|offline` simulates a connection in debug builds.
     static var computerStatus: ComputerStatus {
         #if DEBUG

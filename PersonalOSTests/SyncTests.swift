@@ -401,4 +401,113 @@ struct SyncTests {
         #expect(first && !second)
         #expect(runs.run?.isActive == true && runs.run?.completions.isEmpty == true)
     }
+
+    // MARK: To-dos
+
+    private func add(_ title: String, _ time: ClockTime? = nil, on device: Device) {
+        var draft = TodoDraft(day: day)
+        (draft.title, draft.time) = (title, time)
+        #expect(device.todos.save(draft))
+    }
+
+    private func pair() async -> (Device, Device) {
+        let pad = device(.iPad), phone = device(.iPhone)
+        await pad.sync.resume()
+        await phone.sync.resume()
+        return (pad, phone)
+    }
+
+    private func exchange(_ devices: Device...) async {
+        for _ in 0..<2 { for device in devices { await device.sync.synchronize() } }
+    }
+
+    @Test func aTodoArrivesWithoutItsDraftPlan() async {
+        let (pad, phone) = await pair()
+        pad.planner.store(for: day).append(.productive)
+        add("Wäsche aufhängen", on: pad)
+        await exchange(pad, phone)
+        #expect(phone.todos.day(day).open.map(\.title) == ["Wäsche aufhängen"])
+        #expect(phone.runs?.run == nil && server.records(in: .plans).isEmpty)
+        let writes = pad.backend.writeCount + phone.backend.writeCount
+        await exchange(pad, phone)
+        #expect(pad.backend.writeCount + phone.backend.writeCount == writes, "Nothing echoes")
+    }
+
+    /// Both offline, both tick it off, both restart.
+    @Test func tickedOffOnBothDevicesCountsOnce() async throws {
+        var (pad, phone) = await pair()
+        pad.todos.addRoutine("Handtuch wechseln")
+        let id = try #require(pad.todos.currentRoutine?.id)
+        pad.todos.setRule(id, RepeatRule(unit: .day, count: 4))
+        pad.todos.setBasis(id, .completion)
+        add("Müll", on: pad)
+        await exchange(pad, phone)
+        pad.backend.failure = .offline
+        phone.backend.failure = .offline
+        for device in [pad, phone] {
+            clock.now += 60
+            for entry in device.todos.day(day).open { device.todos.setDone(entry, true) }
+            await device.sync.synchronize()
+        }
+        pad = device(.iPad)
+        phone = device(.iPhone)
+        await pad.sync.resume()
+        await phone.sync.resume()
+        await exchange(pad, phone)
+        #expect(pad.sync.conflicts.isEmpty && phone.sync.conflicts.isEmpty && pad.sync.pendingCount + phone.sync.pendingCount == 0)
+        #expect(server.records(in: .routineCompletions).count == 1)
+        for device in [pad, phone] {
+            #expect(device.todos.due(device.todos.book.routines[id]!) == day.adding(days: 4))
+            #expect(device.todos.day(day).done.count == 2 && device.todos.day(day).openCount == 0)
+        }
+        #expect(pad.todos.book.todos == phone.todos.book.todos && pad.todos.book.completions == phone.todos.book.completions)
+
+        // Taken back on one of them, for both
+        let done = try #require(phone.todos.day(day).done.first { $0.isRoutine })
+        clock.now += 60
+        phone.todos.setDone(done, false)
+        await exchange(phone, pad)
+        #expect(pad.todos.due(pad.todos.book.routines[id]!) == day)
+    }
+
+    @Test func changesToTheSameTodoAreJoined() async throws {
+        let (pad, phone) = await pair()
+        add("Anrufen", on: pad)
+        await exchange(pad, phone)
+        let id = try #require(pad.todos.book.todos.keys.first)
+        var title = TodoDraft(try #require(pad.todos.book.todos[id])), time = TodoDraft(try #require(phone.todos.book.todos[id]))
+        title.title = "Oma anrufen"
+        time.time = ClockTime(hour: 23, minute: 59)
+        #expect(pad.todos.save(title))
+        clock.now += 1
+        #expect(phone.todos.save(time))
+        await exchange(pad, phone)
+        for device in [pad, phone] {
+            #expect(device.todos.book.todos[id]?.title == "Oma anrufen" && device.todos.book.todos[id]?.time == time.time)
+        }
+        // Deleted here, changed there: it stays deleted. Until that is undone.
+        pad.todos.remove(id)
+        title = TodoDraft(try #require(phone.todos.book.todos[id]))
+        title.title = "Opa anrufen"
+        #expect(phone.todos.save(title))
+        await exchange(pad, phone)
+        #expect(pad.todos.day(day).isEmpty && phone.todos.day(day).isEmpty)
+        pad.todos.undoRemoval()
+        await exchange(pad, phone)
+        #expect(phone.todos.day(day).open.map(\.title) == ["Opa anrufen"] && pad.todos.day(day).open.map(\.title) == ["Opa anrufen"])
+    }
+
+    @Test func withoutTheNewTablesEverythingElseGoesOn() async {
+        server.missingTables = Set(SyncTable.added)
+        let (pad, phone) = await pair()
+        confirm(dayPlan(block()), on: pad)
+        add("Wartet", on: pad)
+        await exchange(pad, phone)
+        #expect(phone.runs?.run != nil && pad.sync.problem == nil && pad.sync.pendingCount == 0)
+        #expect(pad.sync.missingTables == Set(SyncTable.added) && pad.sync.needsAttention && !phone.sync.needsAttention)
+        // As soon as they exist, what has waited is sent.
+        server.missingTables = []
+        await exchange(pad, phone)
+        #expect(phone.todos.day(day).open.map(\.title) == ["Wartet"] && pad.sync.missingTables.isEmpty && !pad.sync.needsAttention)
+    }
 }

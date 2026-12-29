@@ -28,7 +28,9 @@ struct PersonalOSApp: App {
         // Also runs at launch.
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
-            case .active: Task { await model.becomeActive() }
+            case .active:
+                LaunchScenario.pressControl()
+                Task { await model.becomeActive() }
             case .background: model.enterBackground()
             default: break
             }

@@ -276,6 +276,9 @@ private struct MonthTodoSummary: View {
         if !entries.isEmpty {
             if showsNames {
                 ViewThatFits(in: .vertical) {
+                    names(10)
+                    names(8)
+                    names(7)
                     names(6)
                     names(5)
                     names(4)

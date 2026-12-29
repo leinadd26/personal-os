@@ -18,11 +18,11 @@ struct TodoGlance: Codable, Equatable, Sendable {
     var items: [Item] = []
     /// The last day on which something was ticked off.
     var doneOn: String?
+    /// The account was left, and its to-dos with it.
+    var isSignedOut = false
 
-    /// What is open on a day, as in the app's list: the day's own first, then what was left over.
-    func open(on day: String) -> [Item] {
-        items.filter { $0.day == day } + items.filter { $0.day < day }
-    }
+    /// What is open on a day, as in the app's list, with what was left over.
+    func open(on day: String) -> [Item] { items.filter { $0.day <= day } }
 }
 
 enum TodoLink {

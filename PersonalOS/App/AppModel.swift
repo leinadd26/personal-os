@@ -20,6 +20,8 @@ final class AppModel {
     private let activity = DayActivityPresenter()
     /// The to-dos on the lock screen.
     private let glancer = TodoGlancer()
+    /// Unknown until the stored session was looked for.
+    private var isSignedIn: Bool?
     /// A step from the lock screen updates the display itself.
     private var isTakingStep = false
 
@@ -36,12 +38,20 @@ final class AppModel {
 
         planner.onChange = { [sync] in sync.noteChange() }
         library.onChange = { [sync] in sync.noteChange() }
-        sync.onOpen = { [todos] in todos.use(account: $0) }
+        sync.onOpen = { [weak self, todos] in
+            self?.isSignedIn = true
+            todos.use(account: $0)
+            self?.updateGlance()
+        }
+        sync.onClose = { [weak self] in
+            self?.isSignedIn = false
+            self?.updateGlance()
+        }
         todos.onChange = { [weak self] in
             guard let self else { return }
             sync.noteChange()
             reminders?.update(todos)
-            glancer.update(todos)
+            updateGlance()
         }
         reminders?.onOpen = { [desk] in desk.showList() }
         NewTodoIntent.connect { [desk, todos] in
@@ -49,7 +59,7 @@ final class AppModel {
             desk.capture(on: todos.today)
         }
         reminders?.update(todos)
-        glancer.update(todos)
+        updateGlance()
         guard let runs else { return }
         runs.onChange = { [weak self] in
             guard let self, !isTakingStep else { return }
@@ -62,6 +72,16 @@ final class AppModel {
     }
 
     // MARK: Lock screen and Dynamic Island
+
+    /// To-dos of an account leave the lock screen together with it. Those from before the first sign-in
+    /// belong to the device.
+    private func updateGlance() {
+        if todos.book.accountID == nil || isSignedIn == true {
+            glancer.update(todos.glance)
+        } else if isSignedIn == false {
+            glancer.update(TodoGlance(isSignedOut: true))
+        }
+    }
 
     private func showActivity(isStep: Bool = false) {
         guard let runs else { return }

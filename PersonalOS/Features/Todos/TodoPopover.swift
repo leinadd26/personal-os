@@ -100,10 +100,6 @@ private struct TodoPopover: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         rows(content.open)
-                        if !content.overdue.isEmpty {
-                            caption("Noch offen")
-                            rows(content.overdue, showsDay: true)
-                        }
                         rows(content.expected)
                         if !content.done.isEmpty {
                             DoneHeader(count: content.done.count, isExpanded: $showsDone).padding(.leading, 14)
@@ -131,19 +127,10 @@ private struct TodoPopover: View {
         }
     }
 
-    private func caption(_ title: String) -> some View {
-        Text(title)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.leading, 14)
-            .padding(.top, 12)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func rows(_ entries: [TodoEntry], showsDay: Bool = false) -> some View {
+    private func rows(_ entries: [TodoEntry]) -> some View {
         ForEach(entries) { entry in
             let todo = todos.todo(entry)
-            TodoRow(entry: entry, showsDay: showsDay, onToggle: { todos.toggle(entry) }, onEdit: todo.map { todo in { edit(TodoDraft(todo)) } })
+            TodoRow(entry: entry, showsDay: !entry.isDone && entry.day != day, onToggle: { todos.toggle(entry) }, onEdit: todo.map { todo in { edit(TodoDraft(todo)) } })
         }
     }
 

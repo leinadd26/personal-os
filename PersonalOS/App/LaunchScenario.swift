@@ -102,11 +102,19 @@ enum LaunchScenario: String {
         )
     }
 
+    #if DEBUG
+    @MainActor private static var returns = 0
+    #endif
+
     /// `-capture YES` stands in for the Action Button: every return to the app asks for the quick entry.
     @MainActor
     static func pressControl() {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "capture") { Task { _ = try? await NewTodoIntent().perform() } }
+        // `-widgetTap 2` stands in for a tap on the widget, from the second return on.
+        returns += 1
+        let first = UserDefaults.standard.integer(forKey: "widgetTap")
+        if first > 0, returns >= first { AppModel.shared.desk.showList() }
         #endif
     }
 

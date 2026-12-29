@@ -124,8 +124,8 @@ struct TodoStoreTests {
         todos.refresh()
         _ = add("Neu", "2027-01-06", to: todos)
         let list = todos.day(todos.today)
-        #expect(list.open.map(\.title) == ["Neu"] && list.overdue.count == 3 && list.openCount == 4)
-        #expect(list.overdue.allSatisfy { $0.day == day("2027-01-04") })
+        #expect(list.open.map(\.title) == ["Früh", "Spät", "Ohne", "Neu"] && list.openCount == 4)
+        #expect(list.open.prefix(3).allSatisfy { $0.day == day("2027-01-04") })
         #expect(todos.day(day("2027-01-04")).open.map(\.title) == ["Früh", "Spät", "Ohne"], "The calendar keeps the original day")
         #expect(todos.day(day("2027-01-05")).isEmpty, "No daily copies")
     }
@@ -164,7 +164,7 @@ struct TodoStoreTests {
         let id = towel(basis, in: todos)
         clock.set("2027-01-06")
         todos.refresh()
-        let open = try #require(todos.day(todos.today).overdue.first)
+        let open = try #require(todos.day(todos.today).open.first)
         #expect(open.day == day("2027-01-04") && todos.day(todos.today).openCount == 1)
         todos.setDone(open, true)
         // A second tick on the same old line can't reach the next date.
@@ -185,7 +185,7 @@ struct TodoStoreTests {
         clock.set("2027-01-15")
         todos.refresh()
         #expect(todos.day(todos.today).openCount == 1)
-        todos.setDone(try #require(todos.day(todos.today).overdue.first), true)
+        todos.setDone(try #require(todos.day(todos.today).open.first), true)
         #expect(todos.due(todos.book.routines[id]!) == day("2027-01-16"))
         #expect(todos.day(todos.today).openCount == 0)
     }

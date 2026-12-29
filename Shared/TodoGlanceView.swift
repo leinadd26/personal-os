@@ -7,12 +7,10 @@ struct TodoGlanceView: View {
     let day: String
     let yesterday: String
 
-    private static let lineCount = 3
-
     var body: some View {
         content
-            // Three lines have to fit. The system doesn't let the widget grow.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            // Beyond that not even two lines would fit. The system doesn't let the widget grow.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
@@ -21,17 +19,22 @@ struct TodoGlanceView: View {
         switch reading {
         case .glance(let glance):
             let open = glance.open(on: day)
-            if !open.isEmpty {
-                ViewThatFits {
-                    list(open).font(.subheadline)
-                    list(open).font(.footnote)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(spoken(open))
-            } else if glance.doneOn == day {
-                note("Alles erledigt", "checkmark.circle")
+            if glance.isSignedOut {
+                note("Nicht angemeldet", "person.crop.circle")
+            } else if open.isEmpty {
+                note(glance.doneOn == day ? "Alles erledigt" : "Heute nichts offen", "checkmark.circle")
             } else {
-                note("Heute steht nichts an", "checkmark.circle")
+                // Smaller before anything is cut off, and two lines before three that don't fit.
+                ViewThatFits(in: .vertical) {
+                    ViewThatFits(in: .horizontal) {
+                        list(open, lines: 3).font(.subheadline)
+                        list(open, lines: 3).font(.footnote)
+                    }
+                    list(open, lines: 3).font(.footnote)
+                    list(open, lines: 2).font(.footnote)
+                }
+                // Hidden on a locked device if the user wants that.
+                .privacySensitive()
             }
         case .missing:
             note("Zum Laden Personal OS öffnen", "checklist")
@@ -40,9 +43,9 @@ struct TodoGlanceView: View {
         }
     }
 
-    private func list(_ open: [TodoGlance.Item]) -> some View {
+    private func list(_ open: [TodoGlance.Item], lines: Int) -> some View {
         // The last line counts the rest, so it never stands for a single one.
-        let shown = open.count > Self.lineCount ? Self.lineCount - 1 : open.count
+        let shown = open.count > lines ? lines - 1 : open.count
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(open.prefix(shown).enumerated()), id: \.offset) { _, item in
                 line {
@@ -59,11 +62,13 @@ struct TodoGlanceView: View {
                 line {
                     Image(systemName: "circle").imageScale(.small).hidden()
                 } text: {
-                    Text(rest(open.count - shown)).foregroundStyle(.secondary)
+                    Text("+\(open.count - shown) weitere Aufgaben").foregroundStyle(.secondary)
                 }
             }
         }
         .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(open, shown: shown))
     }
 
     private func line(@ViewBuilder symbol: () -> some View, @ViewBuilder text: () -> some View) -> some View {
@@ -80,8 +85,6 @@ struct TodoGlanceView: View {
             .minimumScaleFactor(0.8)
     }
 
-    private func rest(_ count: Int) -> String { "+\(count) weitere Aufgaben" }
-
     /// The time, or for what was left over the day it was meant for.
     private func detail(_ item: TodoGlance.Item) -> String? {
         if item.day >= day { return item.time }
@@ -90,8 +93,7 @@ struct TodoGlanceView: View {
         return parts.count == 3 ? "\(parts[2]).\(parts[1])." : nil
     }
 
-    private func spoken(_ open: [TodoGlance.Item]) -> String {
-        let shown = open.count > Self.lineCount ? Self.lineCount - 1 : open.count
+    private func spoken(_ open: [TodoGlance.Item], shown: Int) -> String {
         var parts = open.prefix(shown).map { item in
             [item.title, detail(item).map { item.day < day ? "offen seit \($0)" : "\($0) Uhr" }].compactMap { $0 }.joined(separator: ", ")
         }

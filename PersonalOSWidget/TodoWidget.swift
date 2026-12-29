@@ -29,13 +29,12 @@ private struct TodoWidgetEntry: TimelineEntry {
 }
 
 private struct TodoProvider: TimelineProvider {
-    func placeholder(in context: Context) -> TodoWidgetEntry { sample }
+    /// Drawn without its words by the system.
+    func placeholder(in context: Context) -> TodoWidgetEntry { TodoWidgetEntry(date: .now, reading: .glance(TodoGlance())) }
 
     func getSnapshot(in context: Context, completion: @escaping (TodoWidgetEntry) -> Void) {
-        let reading = TodoGlanceNote.read()
-        // The gallery shows what the widget is for, even before there is anything in it.
-        if context.isPreview, !hasOpen(reading) { return completion(sample) }
-        completion(TodoWidgetEntry(date: .now, reading: reading))
+        // Never anything made up, not even in the gallery.
+        completion(TodoWidgetEntry(date: .now, reading: TodoGlanceNote.read()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodoWidgetEntry>) -> Void) {
@@ -44,23 +43,9 @@ private struct TodoProvider: TimelineProvider {
         let midnights = (1...7).compactMap { Calendar.gregorian.date(byAdding: .day, value: $0, to: Calendar.gregorian.startOfDay(for: now)) }
         let entries = ([now] + midnights).map { TodoWidgetEntry(date: $0, reading: reading) }
         guard case .glance = reading else {
-            return completion(Timeline(entries: Array(entries.prefix(1)), policy: .after(now.addingTimeInterval(1800))))
+            return completion(Timeline(entries: Array(entries.prefix(1)), policy: .after(now.addingTimeInterval(900))))
         }
         completion(Timeline(entries: entries, policy: .atEnd))
-    }
-
-    private func hasOpen(_ reading: TodoGlanceNote.Reading) -> Bool {
-        guard case .glance(let glance) = reading else { return false }
-        return !glance.open(on: TodoWidgetEntry(date: .now, reading: reading).day).isEmpty
-    }
-
-    private var sample: TodoWidgetEntry {
-        let day = TodoWidgetEntry(date: .now, reading: .missing).day
-        return TodoWidgetEntry(date: .now, reading: .glance(TodoGlance(items: [
-            .init(title: "Friseur anrufen", day: day, time: "12:00"),
-            .init(title: "Wäsche aufhängen", day: day, time: "13:00"),
-            .init(title: "Handtuch wechseln", day: day),
-        ])))
     }
 }
 

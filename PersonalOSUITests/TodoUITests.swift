@@ -60,6 +60,56 @@ final class PhoneTodoUITests: XCTestCase {
         XCTAssertEqual(runAction(app), "Block beenden")
     }
 
+    /// What a tap on the widget does, from a cold start, over a running block and over a draft.
+    @MainActor
+    func testTheListFromTheWidget() {
+        var app = launchPhone("overview", extra: ["-todos", "many", "-widgetTap", "1"])
+        XCTAssertTrue(app.buttons["todos-close"].waitForExistence(timeout: 10))
+        // What is left over from another day, without a time, comes before today's without one.
+        let laundry = app.buttons["todo-Wäsche aufhängen"], books = app.buttons["todo-Bücher zurückgeben"]
+        XCTAssertTrue(books.exists && laundry.frame.minY < books.frame.minY)
+        XCTAssertTrue(books.label.contains("Offen seit"), books.label)
+        capture(app, "todos-iphone-from-widget")
+        tap(app.buttons["todos-close"])
+        waitGone(app.buttons["todos-close"])
+        advance(app, "Block starten", then: "Block beenden")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.activate()
+        XCTAssertTrue(app.buttons["todos-close"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "todos-close").count, 1)
+        tap(app.buttons["todos-close"])
+        waitGone(app.buttons["todos-close"])
+        XCTAssertEqual(runAction(app), "Block beenden")
+
+        app = launchPhone("overview", extra: ["-todos", "few", "-widgetTap", "2"])
+        tap(app.buttons["todos"])
+        tap(app.buttons["todo-new"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Halb geschr")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.activate()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(title(app).value as? String, "Halb geschr")
+        XCTAssertEqual(elements(app, "todo-title").count, 1)
+
+        // The form alone, then the list below it
+        app = launchPhone("overview", extra: ["-todos", "few", "-capture", "YES", "-widgetTap", "2"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Halb geschr")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.activate()
+        Thread.sleep(forTimeInterval: 4)
+        capture(app, "todos-iphone-widget-draft")
+        XCTAssertEqual(title(app).value as? String, "Halb geschr")
+        XCTAssertEqual(elements(app, "todo-title").count, 1)
+        tap(app.buttons["todo-cancel"])
+        waitGone(title(app))
+        XCTAssertTrue(app.buttons["todos-close"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testTheListFromAddingToUndo() {
         let app = launchPhone("overview", extra: ["-undoSeconds", "12"])

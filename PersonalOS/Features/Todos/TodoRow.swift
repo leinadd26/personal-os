@@ -3,7 +3,7 @@ import SwiftUI
 /// One entry of a day: tick, name, time. The same on both devices.
 struct TodoRow: View {
     let entry: TodoEntry
-    /// An overdue entry names the day it was meant for.
+    /// An entry from another day names the day it was meant for.
     var showsDay = false
     let onToggle: () -> Void
     /// Only single to-dos can be changed here. Routines have their page in the library.
@@ -60,7 +60,7 @@ struct TodoRow: View {
     }
 
     private var note: String? {
-        if showsDay { return entry.day.shortTitle }
+        if showsDay { return entry.isDone ? entry.day.shortTitle : "Offen seit \(entry.day.shortTitle)" }
         return entry.state == .preliminary ? "Voraussichtlich" : nil
     }
 

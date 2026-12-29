@@ -6,15 +6,14 @@ import Foundation
 final class TodoStore {
     /// What a day's list shows.
     struct Day: Equatable {
+        /// Today with what was left over from earlier days, in one order.
         var open: [TodoEntry] = []
-        /// Left over from earlier days. Only today has any.
-        var overdue: [TodoEntry] = []
         /// Later dates of a routine, nothing to tick off yet.
         var expected: [TodoEntry] = []
         var done: [TodoEntry] = []
 
-        var openCount: Int { open.count + overdue.count }
-        var isEmpty: Bool { open.isEmpty && overdue.isEmpty && expected.isEmpty && done.isEmpty }
+        var openCount: Int { open.count }
+        var isEmpty: Bool { open.isEmpty && expected.isEmpty && done.isEmpty }
     }
 
     private(set) var book: TodoBook
@@ -87,17 +86,17 @@ final class TodoStore {
         }
         guard day == today else { return result }
         for todo in book.todos.values where !todo.isDeleted {
-            if todo.completion == nil, todo.day < today { result.overdue.append(entry(todo)) }
+            if todo.completion == nil, todo.day < today { result.open.append(entry(todo)) }
             if todo.completion?.day == today, todo.day != today { result.done.append(entry(todo)) }
         }
         for routine in book.routines.values where routine.isActive {
             let due = due(routine)
-            if due < today { result.overdue.append(entry(routine, on: due, .open)) }
+            if due < today { result.open.append(entry(routine, on: due, .open)) }
         }
         for completion in book.completions.values where completion.isDone && completion.day == today && completion.due != today {
             if let entry = entry(completion) { result.done.append(entry) }
         }
-        result.overdue.sort(by: TodoEntry.inOrder)
+        result.open.sort(by: TodoEntry.inOrder)
         result.done.sort(by: TodoEntry.inOrder)
         return result
     }

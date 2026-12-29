@@ -96,7 +96,7 @@ private struct GlintReasons: ViewModifier {
 
     private var openIDs: Set<String> {
         let day = todos.day(todos.today)
-        return Set((day.open + day.overdue).map(\.id))
+        return Set(day.open.map(\.id))
     }
 
     private var isPausing: Bool { if case .pause = runs.run?.phase { true } else { false } }

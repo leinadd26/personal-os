@@ -26,7 +26,7 @@ struct TodoSheet: View {
         self.reminders = reminders
         // Close to the real height, so that the sheet doesn't jump once it is measured.
         let day = todos.day(todos.today)
-        let rows = max(1, day.open.count) + day.overdue.count + (day.done.isEmpty ? 0 : 1)
+        let rows = max(1, day.open.count) + (day.done.isEmpty ? 0 : 1)
         let height = min(CGFloat(rows) * 52 + 170, Self.tallest)
         _height = State(initialValue: height)
         _detent = State(initialValue: .height(height))
@@ -39,7 +39,7 @@ struct TodoSheet: View {
         NavigationStack {
             List {
                 if needsPermission(day) { permission }
-                if day.open.isEmpty, day.overdue.isEmpty {
+                if day.open.isEmpty {
                     Label(day.done.isEmpty ? "Heute steht nichts an" : "Alles erledigt", systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
                         .frame(minHeight: 44)
@@ -48,13 +48,10 @@ struct TodoSheet: View {
                 if !day.open.isEmpty {
                     Section { ForEach(day.open) { row($0) } }
                 }
-                if !day.overdue.isEmpty {
-                    Section("Noch offen") { ForEach(day.overdue) { row($0, showsDay: true) } }
-                }
                 if !day.done.isEmpty {
                     Section {
                         DoneHeader(count: day.done.count, isExpanded: $showsDone)
-                        if showsDone { ForEach(day.done) { row($0, showsDay: $0.day != todos.today) } }
+                        if showsDone { ForEach(day.done) { row($0) } }
                     }
                 }
             }
@@ -104,9 +101,9 @@ struct TodoSheet: View {
         if !isPulledUp { detent = .height(next) }
     }
 
-    private func row(_ entry: TodoEntry, showsDay: Bool = false) -> some View {
+    private func row(_ entry: TodoEntry) -> some View {
         let todo = todos.todo(entry)
-        return TodoRow(entry: entry, showsDay: showsDay, onToggle: { todos.toggle(entry) }, onEdit: todo.map { todo in { desk.draft = TodoDraft(todo) } })
+        return TodoRow(entry: entry, showsDay: entry.day != todos.today, onToggle: { todos.toggle(entry) }, onEdit: todo.map { todo in { desk.draft = TodoDraft(todo) } })
             .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if let todo {

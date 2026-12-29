@@ -16,8 +16,7 @@ final class TodoGlancer {
     }
 
     /// Only real changes reach the system, because it counts how often a widget is drawn.
-    func update(_ todos: TodoStore) {
-        let glance = todos.glance
+    func update(_ glance: TodoGlance) {
         guard glance != shown, write(glance) else { return }
         shown = glance
         reload()

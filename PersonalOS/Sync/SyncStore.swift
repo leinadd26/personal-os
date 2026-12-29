@@ -53,6 +53,8 @@ final class SyncStore {
     @ObservationIgnored private let now: () -> Date
     /// Called with the account before anything of it is read or sent.
     @ObservationIgnored var onOpen: ((UUID) -> Void)?
+    /// Called when an account is left, or when there turns out to be none.
+    @ObservationIgnored var onClose: (() -> Void)?
     /// How long to wait for further changes before sending.
     @ObservationIgnored private let delay: Duration
 
@@ -114,6 +116,7 @@ final class SyncStore {
     /// - Returns: whether there is an account.
     func restore() async -> Bool {
         if account == nil, let stored = await backend.storedAccount(), account == nil { open(stored) }
+        if account == nil { onClose?() }
         return account != nil
     }
 
@@ -155,6 +158,7 @@ final class SyncStore {
         running?.cancel()
         (listening, scheduled, running) = (nil, nil, nil)
         (lanes, deviceLane) = ([], nil)
+        let wasOpen = account != nil
         account = nil
         isSyncing = false
         isScheduled = false
@@ -165,6 +169,7 @@ final class SyncStore {
         missingTables = []
         failures = 0
         updateState()
+        if wasOpen { onClose?() }
     }
 
     private func listen(to account: SyncAccount) {

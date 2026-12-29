@@ -31,16 +31,18 @@ struct TodoGlanceTests {
         #expect(todos.day(todos.today).open.map(\.title) == expected, "The lists show the same order")
     }
 
-    @Test func whatIsLeftOverFollowsInTheSameOrder() {
+    @Test func whatIsLeftOverJoinsTheSameOrder() {
         let todos = store()
         add("Alt ohne", "2026-12-26", to: todos)
         add("Gestern spät", "2026-12-28", "18:00", to: todos)
         add("Vorgestern", "2026-12-27", "20:00", to: todos)
         add("Gestern früh", "2026-12-28", "08:00", to: todos)
         add("Heute", to: todos)
+        add("Heute früh", "2026-12-29", "07:00", to: todos)
         let list = todos.day(todos.today)
-        #expect(list.overdue.map(\.title) == ["Vorgestern", "Gestern früh", "Gestern spät", "Alt ohne"])
-        #expect(todos.glance.open(on: todos.today.id).map(\.title) == (list.open + list.overdue).map(\.title))
+        #expect(list.open.map(\.title) == ["Vorgestern", "Gestern früh", "Gestern spät", "Heute früh", "Alt ohne", "Heute"])
+        #expect(Set(list.open.map(\.id)).count == 6 && list.expected.isEmpty)
+        #expect(todos.glance.open(on: todos.today.id).map(\.title) == list.open.map(\.title))
     }
 
     /// The widget turns to the next day while the app is closed. It has to show what the app would.
@@ -57,7 +59,7 @@ struct TodoGlanceTests {
             clock.now = day(id).date(at: ClockTime(hour: 8, minute: 0))
             todos.refresh()
             let list = todos.day(todos.today)
-            #expect(early.open(on: id).map(\.title) == (list.open + list.overdue).map(\.title), "\(id)")
+            #expect(early.open(on: id).map(\.title) == list.open.map(\.title), "\(id)")
         }
     }
 
@@ -76,15 +78,54 @@ struct TodoGlanceTests {
         let glancer = TodoGlancer(write: { if works { written.append($0) }; return works }, reload: { reloads += 1 })
         let todos = store()
         add("Eins", to: todos)
-        glancer.update(todos)
+        glancer.update(todos.glance)
         #expect(reloads == 0, "Nothing new to draw")
         works = true
-        glancer.update(todos)
-        glancer.update(todos)
+        glancer.update(todos.glance)
+        glancer.update(todos.glance)
         #expect(written.count == 1 && reloads == 1, "Tried again after a failure, then only once")
         add("Zwei", to: todos)
-        glancer.update(todos)
+        glancer.update(todos.glance)
         #expect(written.last?.items.count == 2 && reloads == 2)
+    }
+
+    /// The order of the brief, through ticking off, taking back and another time.
+    @Test func theAcceptanceList() throws {
+        let todos = store()
+        add("Handtuch wechseln", to: todos)
+        let laundry = add("Wäsche", "2026-12-29", "15:30", to: todos)
+        add("Friseur", "2026-12-29", "09:00", to: todos)
+        add("Staubsaugen", "2026-12-29", "12:00", to: todos)
+        func check(_ expected: [String]) {
+            #expect(todos.day(todos.today).open.map(\.title) == expected)
+            #expect(todos.glance.open(on: "2026-12-29").map(\.title) == expected)
+        }
+        check(["Friseur", "Staubsaugen", "Wäsche", "Handtuch wechseln"])
+        todos.setDone(try #require(todos.day(todos.today).open.first), true)
+        check(["Staubsaugen", "Wäsche", "Handtuch wechseln"])
+        todos.setDone(try #require(todos.day(todos.today).done.first), false)
+        check(["Friseur", "Staubsaugen", "Wäsche", "Handtuch wechseln"])
+        var draft = TodoDraft(try #require(todos.book.todos[laundry]))
+        draft.time = ClockTime(hour: 11, minute: 0)
+        #expect(todos.save(draft))
+        check(["Friseur", "Wäsche", "Staubsaugen", "Handtuch wechseln"])
+        draft = TodoDraft(try #require(todos.book.todos[laundry]))
+        draft.time = nil
+        #expect(todos.save(draft))
+        check(["Friseur", "Staubsaugen", "Handtuch wechseln", "Wäsche"])
+    }
+
+    @Test func leavingTheAccountIsNoticed() async throws {
+        let backend = MemoryBackend(server: MemoryServer(), isSignedIn: true)
+        let sync = SyncStore(backend: backend, folder: nil, deviceID: "test", name: "iPhone", kind: .iPhone, lanes: { _ in [] })
+        var events: [String] = []
+        sync.onOpen = { _ in events.append("open") }
+        sync.onClose = { events.append("close") }
+        #expect(await sync.restore())
+        await sync.signOut()
+        #expect(events == ["open", "close"])
+        #expect(await !sync.restore())
+        #expect(events == ["open", "close", "close"], "Also known after the next launch")
     }
 
     /// Through the real keychain, with a group like the one a signing tool gives.
@@ -109,9 +150,9 @@ final class TodoWidgetFrames: XCTestCase {
             .glance(TodoGlance(items: Array(all.prefix(1)))), .glance(TodoGlance(items: Array(all.prefix(3)))),
             .glance(TodoGlance(items: Array(all.prefix(4)))), .glance(TodoGlance(items: all)),
             .glance(TodoGlance(items: long)), .glance(TodoGlance(items: items([("Einkaufen", nil)]) + old)),
-            .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .missing, .unreachable,
+            .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .glance(TodoGlance(isSignedOut: true)), .missing, .unreachable,
         ]
-        for (name, size, type) in [("small", CGSize(width: 157, height: 66), DynamicTypeSize.large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 172, height: 76), .accessibility3)] {
+        for (name, size, type) in [("small", CGSize(width: 157, height: 66), DynamicTypeSize.large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 157, height: 66), .accessibility3)] {
             let sheet = LazyVGrid(columns: [GridItem(.fixed(200)), GridItem(.fixed(200))], spacing: 16) {
                 ForEach(states.indices, id: \.self) { index in
                     TodoGlanceView(reading: states[index], day: today, yesterday: "2026-12-28")

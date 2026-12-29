@@ -88,8 +88,11 @@ struct TodoField: UIViewRepresentable {
         private var marks: [NSRange] = []
 
         /// Taken as soon as the view is on screen.
+        ///
+        /// Always a moment later: UIKit asks SwiftUI who may be focused next. In the middle of an update
+        /// SwiftUI would wait for itself, and the app would stand still for good.
         var wantsFocus = false {
-            didSet { if wantsFocus != oldValue { followFocus() } }
+            didSet { if wantsFocus != oldValue { followFocusSoon() } }
         }
 
         func addPlaceholder(_ text: String) {
@@ -103,7 +106,11 @@ struct TodoField: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            followFocus()
+            followFocusSoon()
+        }
+
+        private func followFocusSoon() {
+            DispatchQueue.main.async { [weak self] in self?.followFocus() }
         }
 
         private func followFocus() {

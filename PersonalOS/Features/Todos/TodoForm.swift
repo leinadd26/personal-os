@@ -98,7 +98,7 @@ struct TodoForm: View {
             }
         } else {
             HStack {
-                Button("Abbrechen", role: .cancel, action: onCancel)
+                Button("Abbrechen", role: .cancel) { close(onCancel) }
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("todo-cancel")
                 Spacer()
@@ -243,8 +243,14 @@ struct TodoForm: View {
     private func save(_ draft: TodoDraft) {
         guard todos.save(draft) else { return wasRefused = problem != .empty }
         isSaved = true
+        close { onSaved(draft) }
+    }
+
+    /// The keyboard lets go before the field disappears.
+    private func close(_ then: () -> Void) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         isFocused = false
-        onSaved(draft)
+        then()
     }
 
     /// A day that has passed can stay, but not be chosen.

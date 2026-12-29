@@ -41,7 +41,7 @@ struct TodoGlanceView: View {
                 .privacySensitive()
             }
         case .missing:
-            note("Zum Laden Personal OS öffnen", "checklist")
+            note("Personal OS einmal öffnen", "checklist")
         case .unreachable:
             note("Aufgaben hier nicht verfügbar", "exclamationmark.circle")
         }
@@ -53,10 +53,13 @@ struct TodoGlanceView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "circle").font(.callout.weight(.bold))
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.headline)
-                    // The time keeps its place.
-                    .lineLimit(detail == nil ? lines : max(1, lines - 1))
+                // The time keeps its place.
+                let nameLines = detail == nil ? lines : max(1, lines - 1)
+                if nameLines == 1 {
+                    name(item.title, font: .headline, smaller: .subheadline.weight(.semibold)).lineLimit(1)
+                } else {
+                    Text(item.title).font(.headline).lineLimit(nameLines)
+                }
                 if let detail {
                     Text(item.day < day ? detail : "\(detail) Uhr")
                         .font(.callout)
@@ -80,16 +83,18 @@ struct TodoGlanceView: View {
                 line {
                     name(item.title, font: isRoomy ? .callout : .subheadline, smaller: isRoomy ? .subheadline : .footnote)
                     if let detail = detail(item) {
-                        Text(detail).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        Text(detail).font(.footnote).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }
                 }
             }
             if rest > 0 {
                 line(hasCircle: false) {
-                    Text(rest == 1 ? "+1 weitere Aufgabe" : "+\(rest) weitere Aufgaben")
-                        .font(.footnote)
-                        .minimumScaleFactor(0.8)
-                        .foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        Text(rest == 1 ? "+1 weitere Aufgabe" : "+\(rest) weitere Aufgaben")
+                        Text("+\(rest) weitere")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -111,7 +116,7 @@ struct TodoGlanceView: View {
     }
 
     private func line(hasCircle: Bool = true, @ViewBuilder text: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "circle").imageScale(.small).opacity(hasCircle ? 1 : 0)
             text()
         }

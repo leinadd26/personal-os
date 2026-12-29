@@ -7,6 +7,8 @@ import Foundation
 final class TodoDesk {
     /// The entry being written. Kept until it is saved or discarded, whatever happens around it.
     var draft: TodoDraft?
+    /// The form opens with the choice of a time.
+    var picksTime = false
     /// The list of a day.
     private(set) var isListOpen = false
     /// Counts up with every request from outside, so that the page can make room.
@@ -19,7 +21,7 @@ final class TodoDesk {
 
     /// From the Action Button and the other controls. A draft that is already open stays as it is.
     func capture(on day: CalendarDay) {
-        if draft == nil { draft = TodoDraft(day: day) }
+        if draft == nil { draft = TodoDraft(day: day, today: day) }
         captureRequests += 1
     }
 

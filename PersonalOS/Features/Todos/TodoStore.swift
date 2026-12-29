@@ -183,6 +183,9 @@ final class TodoStore {
     /// Repeating it changes nothing, because the draft already carries the identity.
     @discardableResult
     func save(_ draft: TodoDraft) -> Bool {
+        // The last text counts, even if Return came right after it.
+        var draft = draft
+        draft.read(at: now())
         guard problem(draft) == nil else { return false }
         let title = String(draft.trimmedTitle.prefix(Self.titleLimit)), now = now()
         if var todo = book.todos[draft.id] {
@@ -377,24 +380,106 @@ struct TodoDraft: Identifiable, Equatable {
     }
 
     let id: UUID
+    /// As it was typed. In a new one, days and times are read from it.
     var title = ""
-    var day: CalendarDay
-    var time: ClockTime?
     /// What it was before, if it exists already.
     let original: Todo?
 
-    init(day: CalendarDay) {
+    private var startDay: CalendarDay
+    /// Written for "today", so it moves along at midnight.
+    private var followsToday: Bool
+    // What was chosen counts more than what was read, for each of them alone.
+    private var chosenDay: CalendarDay?
+    private var chosenTime: ClockTime?
+
+    private var reading = TodoPhrases.Reading()
+    private var anchors: [String: Date] = [:]
+    private var ignored: Set<String> = []
+    private var lastRead: Date?
+
+    /// - Parameter today: if known, a draft for today stays one after midnight.
+    init(day: CalendarDay, today: CalendarDay? = nil) {
         id = UUID()
-        self.day = day
         original = nil
+        startDay = day
+        followsToday = day == today
     }
 
     init(_ todo: Todo) {
-        (id, title, day, time, original) = (todo.id, todo.title, todo.day, todo.time, todo)
+        (id, title, original) = (todo.id, todo.title, todo)
+        (startDay, chosenTime, followsToday) = (todo.day, todo.time, false)
+    }
+
+    // MARK: Reading
+
+    /// Takes over the days and times in the text. Names that are already stored are never read again.
+    mutating func read(at now: Date) {
+        guard original == nil else { return }
+        lastRead = now
+        if followsToday { startDay = max(startDay, CalendarDay(now)) }
+        var used: [String: Date] = [:]
+        reading = TodoPhrases.read(title, from: chosenDay ?? startDay, ignoring: ignored) { [anchors] phrase in
+            let date = anchors[phrase] ?? now
+            used[phrase] = date
+            return date
+        }
+        anchors = used
+    }
+
+    mutating func write(_ text: String, at now: Date) {
+        title = text
+        read(at: now)
+    }
+
+    /// The parts of the text that are now in the fields. They leave the name when it is saved.
+    var passages: [NSRange] { reading.passages.filter(isTaken).map(\.range) }
+
+    private func isTaken(_ passage: TodoPhrases.Passage) -> Bool {
+        passage.field == .day ? chosenDay == nil : chosenTime == nil
     }
 
     var trimmedTitle: String {
-        title.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = title.components(separatedBy: .newlines).joined(separator: " ")
+        return TodoPhrases.strip(line, passages)
+    }
+
+    // MARK: Choosing
+
+    /// Setting it replaces the words it was read from, so that they can't bring the old day back.
+    var day: CalendarDay {
+        get { chosenDay ?? reading.day ?? startDay }
+        set {
+            take(.day)
+            chosenDay = newValue
+            readAgain()
+        }
+    }
+
+    var time: ClockTime? {
+        get { chosenTime ?? reading.time }
+        set {
+            let day = day
+            take(.time)
+            chosenTime = newValue
+            readAgain()
+            // "In 30 min" shortly before midnight also meant the day.
+            if newValue != nil, self.day != day { chosenDay = day }
+            // Nothing else in the text may step in for the time that was removed.
+            if newValue == nil, reading.time != nil {
+                ignored.formUnion(reading.passages.filter { $0.field == .time }.map(\.phrase))
+                readAgain()
+            }
+        }
+    }
+
+    private mutating func readAgain() {
+        if let lastRead { read(at: lastRead) }
+    }
+
+    /// Takes the words of one field out of the text.
+    private mutating func take(_ field: TodoPhrases.Field) {
+        let ranges = reading.passages.filter { $0.field == field && isTaken($0) }.map(\.range)
+        if !ranges.isEmpty { title = TodoPhrases.strip(title, ranges) }
     }
 }
 

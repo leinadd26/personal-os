@@ -4,20 +4,99 @@ import SwiftUI
 struct TodoForm: View {
     @Binding var draft: TodoDraft
     let todos: TodoStore
+    /// Only where reminders are shown.
+    var reminders: Reminders?
     let onCancel: () -> Void
     /// After saving. The time tells whether a reminder is wanted.
     let onSaved: (TodoDraft) -> Void
 
-    @FocusState private var isFocused: Bool
+    private enum Choice { case day, time }
+
+    @State private var isFocused: Bool
+    /// What is being chosen in place of the keyboard.
+    @State private var choice: Choice?
+    /// Where the wheel stands. Counts only once it is taken over.
+    @State private var wheel: ClockTime
     /// Return or the button were tapped although something is still wrong.
     @State private var wasRefused = false
     @State private var isSaved = false
+
+    init(
+        draft: Binding<TodoDraft>, todos: TodoStore, reminders: Reminders? = nil, picksTime: Bool = false,
+        onCancel: @escaping () -> Void, onSaved: @escaping (TodoDraft) -> Void
+    ) {
+        _draft = draft
+        self.todos = todos
+        self.reminders = reminders
+        self.onCancel = onCancel
+        self.onSaved = onSaved
+        let value = draft.wrappedValue
+        _isFocused = State(initialValue: value.original == nil && !picksTime)
+        _choice = State(initialValue: picksTime ? .time : nil)
+        _wheel = State(initialValue: value.time ?? .suggestion(for: value.day, now: todos.now()))
+    }
 
     private var isNew: Bool { draft.original == nil }
     private var problem: TodoDraft.Problem? { todos.problem(draft) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            actions
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+
+            TodoField(
+                placeholder: "Was möchtest du erledigen?", text: draft.title, marks: draft.passages, isFocused: $isFocused,
+                onChange: { write($0) },
+                onReturn: { text in
+                    write(text)
+                    save(draft)
+                }
+            )
+            .padding(.vertical, 4)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { when }
+                VStack(alignment: .leading, spacing: 10) { when }
+            }
+
+            switch choice {
+            case .time: timeWheel
+            case .day: calendar
+            case nil: hints
+            }
+        }
+        .animation(.pageChange, value: problem == .timeHasPassed)
+        .animation(.pageChange, value: draft.time == nil)
+        .animation(.pageChange, value: choice)
+        .sensoryFeedback(.warning, trigger: wasRefused) { _, new in new }
+        .sensoryFeedback(.success, trigger: isSaved) { _, new in new }
+        // Back in the text means the choice is over.
+        .onChange(of: isFocused) { _, isFocused in if isFocused { choice = nil } }
+    }
+
+    // MARK: Parts
+
+    /// While something is chosen, the two buttons belong to it.
+    @ViewBuilder
+    private var actions: some View {
+        if let choice {
+            HStack {
+                Button("Zurück", role: .cancel) { self.choice = nil }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("todo-choice-cancel")
+                Spacer()
+                Button("Übernehmen") {
+                    if choice == .time { draft.time = wheel }
+                    self.choice = nil
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.indigo)
+                .accessibilityIdentifier("todo-choice-done")
+            }
+        } else {
             HStack {
                 Button("Abbrechen", role: .cancel, action: onCancel)
                     .buttonStyle(.glass)
@@ -29,90 +108,136 @@ struct TodoForm: View {
                     .disabled(problem == .empty)
                     .accessibilityIdentifier("todo-save")
             }
-            .fontWeight(.semibold)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-
-            TextField("Was möchtest du erledigen?", text: $draft.title, axis: .vertical)
-                .font(.title3.weight(.medium))
-                .lineLimit(1...3)
-                .submitLabel(.done)
-                .focused($isFocused)
-                .padding(.vertical, 4)
-                // A field with several lines takes Return as a new line. Here it saves.
-                .onChange(of: draft.title) { _, title in
-                    if title.contains(where: \.isNewline) {
-                        draft.title = title.filter { !$0.isNewline }
-                        save(draft)
-                    } else if title.count > TodoStore.titleLimit {
-                        draft.title = String(title.prefix(TodoStore.titleLimit))
-                    }
-                }
-                .accessibilityIdentifier("todo-title")
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { when }
-                VStack(alignment: .leading, spacing: 10) { when }
-            }
-
-            if problem == .timeHasPassed {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Diese Uhrzeit ist schon vorbei. Wähle eine spätere oder sichere ohne Erinnerung.")
-                        .font(.footnote)
-                        .foregroundStyle(wasRefused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("todo-past")
-                    Button("Ohne Erinnerung sichern") {
-                        var plain = draft
-                        plain.time = nil
-                        save(plain)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .tint(.indigo)
-                    .disabled(draft.trimmedTitle.isEmpty)
-                    .accessibilityIdentifier("todo-without-time")
-                }
-                .transition(.opacity)
-            }
         }
-        .animation(.pageChange, value: problem == .timeHasPassed)
-        .animation(.pageChange, value: draft.time == nil)
-        .sensoryFeedback(.warning, trigger: wasRefused) { _, new in new }
-        .sensoryFeedback(.success, trigger: isSaved) { _, new in new }
-        .task { isFocused = isNew }
     }
 
     @ViewBuilder
     private var when: some View {
-        DatePicker("Datum", selection: day, in: firstDay..., displayedComponents: .date)
-            .labelsHidden()
-            .accessibilityIdentifier("todo-day")
-        if draft.time != nil {
-            HStack(spacing: 2) {
-                DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .accessibilityIdentifier("todo-time")
-                Button("Uhrzeit entfernen", systemImage: "xmark.circle.fill") { draft.time = nil }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.tertiary)
-                    .buttonStyle(.plain)
-                    .frame(width: 40, height: 40)
-                    .contentShape(.rect)
-                    .accessibilityIdentifier("todo-time-remove")
+        Button { choose(.day) } label: {
+            Label(todos.shortDayTitle(draft.day), systemImage: "calendar")
+                .modifier(TodoChip(isChosen: choice == .day))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Datum")
+        .accessibilityValue(todos.dayTitle(draft.day))
+        .accessibilityIdentifier("todo-day")
+
+        if let time = draft.time {
+            HStack(spacing: 0) {
+                Button { choose(.time) } label: {
+                    Label(time.title, systemImage: isMuted ? "bell.slash.fill" : "bell.fill")
+                        .monospacedDigit()
+                        .padding(.leading, 14)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel("Erinnerung")
+                .accessibilityValue("\(time.title) Uhr")
+                .accessibilityIdentifier("todo-time")
+                Button("Uhrzeit entfernen", systemImage: "xmark.circle.fill") {
+                    draft.time = nil
+                    if choice == .time { choice = nil }
+                }
+                .labelStyle(.iconOnly)
+                .imageScale(.large)
+                .symbolRenderingMode(.hierarchical)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+                .accessibilityIdentifier("todo-time-remove")
             }
+            .buttonStyle(.plain)
+            .fontWeight(.medium)
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(Color.todoText)
+            .background(Color.todoSurfaceTop, in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.todoRim.opacity(choice == .time ? 0.9 : 0.35)) }
         } else {
-            Button { draft.time = .suggestion(for: draft.day, now: todos.now()) } label: {
+            Button { choose(.time) } label: {
                 Label("Erinnern", systemImage: "bell")
-                    .font(.body)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 34)
-                    .background(.fill.tertiary, in: .capsule)
-                    .contentShape(.capsule)
+                    .modifier(TodoChip(isChosen: choice == .time))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("todo-time-add")
         }
+    }
+
+    private var timeWheel: some View {
+        DatePicker("Uhrzeit", selection: $wheel.asDate, displayedComponents: .hourAndMinute)
+            .datePickerStyle(.wheel)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            .frame(height: 190)
+            .clipped()
+            .accessibilityIdentifier("todo-time-wheel")
+            .transition(.opacity)
+    }
+
+    private var calendar: some View {
+        // A tap on a day is the whole choice.
+        DatePicker(
+            "Datum",
+            selection: Binding(get: { $draft.day.asDate.wrappedValue }, set: { date in
+                $draft.day.asDate.wrappedValue = date
+                choice = nil
+            }),
+            in: firstDay...,
+            displayedComponents: .date
+        )
+        .datePickerStyle(.graphical)
+        .labelsHidden()
+        .tint(.indigo)
+        .accessibilityIdentifier("todo-calendar")
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private var hints: some View {
+        if problem == .timeHasPassed {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Diese Uhrzeit ist schon vorbei. Wähle eine spätere oder sichere ohne Erinnerung.")
+                    .font(.footnote)
+                    .foregroundStyle(wasRefused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("todo-past")
+                Button("Ohne Erinnerung sichern") {
+                    var plain = draft
+                    plain.time = nil
+                    save(plain)
+                }
+                .font(.subheadline.weight(.semibold))
+                .tint(.indigo)
+                .disabled(draft.trimmedTitle.isEmpty)
+                .accessibilityIdentifier("todo-without-time")
+            }
+            .transition(.opacity)
+        } else if draft.time != nil, isMuted {
+            Text("Mitteilungen sind aus. Die Uhrzeit wird gesichert, aber du wirst nicht erinnert.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("todo-muted")
+        }
+    }
+
+    private var isMuted: Bool { reminders?.permission == .denied }
+
+    // MARK: Actions
+
+    private func write(_ text: String) {
+        var next = draft
+        next.write(text, at: todos.now())
+        // Only what will be stored counts, not the words that become a day or a time.
+        let excess = next.trimmedTitle.count - TodoStore.titleLimit
+        if excess > 0 { next.write(String(text.dropLast(excess)), at: todos.now()) }
+        draft = next
+    }
+
+    /// The choice takes the place of the keyboard, which only returns with a tap into the text.
+    private func choose(_ next: Choice) {
+        if next == .time, choice != .time { wheel = draft.time ?? .suggestion(for: draft.day, now: todos.now()) }
+        isFocused = false
+        choice = choice == next ? nil : next
     }
 
     private func save(_ draft: TodoDraft) {
@@ -124,8 +249,21 @@ struct TodoForm: View {
 
     /// A day that has passed can stay, but not be chosen.
     private var firstDay: Date { min(todos.today, draft.original?.day ?? todos.today, draft.day).date(at: ClockTime(hour: 0, minute: 0)) }
-    private var day: Binding<Date> { $draft.day.asDate }
-    private var time: Binding<Date> { $draft.time.asDate(or: ClockTime(hour: 9, minute: 0)) }
+}
+
+private struct TodoChip: ViewModifier {
+    let isChosen: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Color(uiColor: .tertiarySystemFill), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.todoRim.opacity(isChosen ? 0.9 : 0)) }
+            .contentShape(.capsule)
+    }
 }
 
 extension Binding where Value == CalendarDay {
@@ -149,6 +287,12 @@ extension Binding where Value == ClockTime? {
     }
 }
 
+extension Binding where Value == ClockTime {
+    @MainActor var asDate: Binding<Date> {
+        Binding<ClockTime?>(get: { wrappedValue }, set: { if let time = $0 { wrappedValue = time } }).asDate(or: wrappedValue)
+    }
+}
+
 /// The form as a sheet of its own on the iPhone. As high as it needs to be, right above the keyboard.
 struct TodoFormSheet: View {
     let desk: TodoDesk
@@ -160,7 +304,7 @@ struct TodoFormSheet: View {
     var body: some View {
         ScrollView {
             if let draft = desk.draft {
-                TodoForm(draft: Binding(get: { desk.draft ?? draft }, set: { if desk.draft != nil { desk.draft = $0 } }), todos: todos) {
+                TodoForm(draft: Binding(get: { desk.draft ?? draft }, set: { if desk.draft != nil { desk.draft = $0 } }), todos: todos, reminders: reminders) {
                     desk.draft = nil
                 } onSaved: { saved in
                     desk.draft = nil
@@ -179,8 +323,10 @@ struct TodoFormSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.hidden)
+        // Quiet behind text and controls, whatever colour the page below has.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // Swiping down by accident must not throw away what was written.
-        .interactiveDismissDisabled(desk.draft?.trimmedTitle.isEmpty == false)
+        .interactiveDismissDisabled(desk.draft?.title.isEmpty == false)
         .environment(\.locale, Locale(identifier: "de_DE"))
     }
 }

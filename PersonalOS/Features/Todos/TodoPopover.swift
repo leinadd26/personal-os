@@ -27,9 +27,17 @@ private struct TodoPopover: View {
     let desk: TodoDesk
 
     @State private var showsDone = false
-    @State private var quickTitle = ""
+    /// The next one, still in the list's own field.
+    @State private var quick: TodoDraft
     @State private var height: CGFloat = 220
-    @FocusState private var isQuickFocused: Bool
+    @State private var isQuickFocused = false
+
+    init(day: CalendarDay, todos: TodoStore, desk: TodoDesk) {
+        self.day = day
+        self.todos = todos
+        self.desk = desk
+        _quick = State(initialValue: TodoDraft(day: day, today: todos.today))
+    }
 
     private var isPast: Bool { day < todos.today }
 
@@ -44,10 +52,10 @@ private struct TodoPopover: View {
 
     private func form(_ draft: TodoDraft) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            TodoForm(draft: Binding(get: { desk.draft ?? draft }, set: { if desk.draft != nil { desk.draft = $0 } }), todos: todos) {
+            TodoForm(draft: Binding(get: { desk.draft ?? draft }, set: { if desk.draft != nil { desk.draft = $0 } }), todos: todos, picksTime: desk.picksTime) {
                 desk.draft = nil
             } onSaved: { _ in
-                quickTitle = ""
+                quick = nextDraft
                 desk.draft = nil
             }
             if draft.time != nil {
@@ -140,29 +148,41 @@ private struct TodoPopover: View {
     }
 
     /// The field has to let go of the keyboard before the form takes its place.
-    private func edit(_ draft: TodoDraft) {
-        afterTyping(isQuickFocused) { desk.draft = draft }
+    private func edit(_ draft: TodoDraft, picksTime: Bool = false) {
+        afterTyping(isQuickFocused) {
+            desk.picksTime = picksTime
+            desk.draft = draft
+        }
     }
 
-    /// Name and Return. The bell opens day and time.
+    /// Name and Return. The bell opens day and time, and shows a time that was written.
     private var quickEntry: some View {
         HStack(spacing: 4) {
-            TextField("Neues To-do", text: $quickTitle)
-                .submitLabel(.done)
-                .focused($isQuickFocused)
-                .onSubmit(add)
-                .accessibilityIdentifier("todo-quick")
-            Button("Mit Erinnerung", systemImage: "bell") {
-                var draft = TodoDraft(day: day)
-                draft.title = quickTitle
-                draft.time = .suggestion(for: day, now: todos.now())
-                edit(draft)
+            TodoField(
+                placeholder: "Neues To-do", text: quick.title, marks: quick.passages, isFocused: $isQuickFocused,
+                style: .body, weight: .regular, maxLines: 1, identifier: "todo-quick",
+                onChange: { quick.write($0, at: todos.now()) },
+                onReturn: { text in
+                    quick.write(text, at: todos.now())
+                    add()
+                }
+            )
+            Button { edit(quick, picksTime: true) } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: quick.time == nil ? "bell" : "bell.fill")
+                    if let time = quick.time { Text(time.title).font(.subheadline.weight(.medium)).monospacedDigit() }
+                }
+                .fixedSize()
+                .padding(.horizontal, 6)
+                .frame(minWidth: 40, minHeight: 44)
+                .contentShape(.rect)
             }
-            .foregroundStyle(.secondary)
-            .frame(width: 40, height: 44)
-            .contentShape(.rect)
+            .foregroundStyle(quick.time == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.todoText))
+            .accessibilityLabel("Mit Erinnerung")
+            .accessibilityValue(quick.time.map { "\($0.title) Uhr" } ?? "")
             .accessibilityIdentifier("todo-quick-time")
             Button("Hinzufügen", systemImage: "plus.circle.fill", action: add)
+                .labelStyle(.iconOnly)
                 .font(.title2)
                 .foregroundStyle(isBlank ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.indigo))
                 .frame(width: 40, height: 44)
@@ -170,23 +190,23 @@ private struct TodoPopover: View {
                 .disabled(isBlank)
                 .accessibilityIdentifier("todo-quick-add")
         }
-        .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .padding(.leading, 16)
         .padding(.trailing, 6)
-        .frame(height: 48)
+        .frame(minHeight: 48)
         .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 16, style: .continuous))
         .padding(16)
     }
 
-    private var isBlank: Bool { quickTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isBlank: Bool { quick.trimmedTitle.isEmpty }
+    private var nextDraft: TodoDraft { TodoDraft(day: day, today: todos.today) }
 
     private func add() {
         guard !isBlank else { return }
-        var draft = TodoDraft(day: day)
-        draft.title = quickTitle
-        quickTitle = ""
-        withAnimation(.planEdit) { _ = todos.save(draft) }
+        // A time that has passed is settled in the form.
+        guard todos.problem(quick) == nil else { return edit(quick) }
+        withAnimation(.planEdit) { _ = todos.save(quick) }
+        quick = nextDraft
         // The next one can follow right away.
         isQuickFocused = true
     }

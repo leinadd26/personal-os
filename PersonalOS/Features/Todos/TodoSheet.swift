@@ -7,7 +7,25 @@ struct TodoSheet: View {
     let reminders: Reminders?
 
     @State private var showsDone = false
+    /// Everything in the list with the bars around it.
+    @State private var height: CGFloat
+    @State private var detent: PresentationDetent
     @Environment(\.openURL) private var openURL
+
+    /// Longer lists scroll or are pulled up.
+    private static let tallest: CGFloat = 460
+
+    init(desk: TodoDesk, todos: TodoStore, reminders: Reminders?) {
+        self.desk = desk
+        self.todos = todos
+        self.reminders = reminders
+        // Close to the real height, so that the sheet doesn't jump once it is measured.
+        let day = todos.day(todos.today)
+        let rows = max(1, day.open.count) + day.overdue.count + (day.done.isEmpty ? 0 : 1)
+        let height = min(CGFloat(rows) * 52 + 170, Self.tallest)
+        _height = State(initialValue: height)
+        _detent = State(initialValue: .height(height))
+    }
 
     private var day: TodoStore.Day { todos.day(todos.today) }
 
@@ -37,23 +55,41 @@ struct TodoSheet: View {
             }
             .listSectionSpacing(16)
             .contentMargins(.top, 8, for: .scrollContent)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
+            } action: { _, height in
+                fit(height)
+            }
             .navigationTitle("To-dos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig", systemImage: "checkmark") { desk.closeList() }
+                // A cross: the check belongs to the to-dos.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Schließen", systemImage: "xmark") { desk.closeList() }
                         .accessibilityIdentifier("todos-close")
                 }
             }
             .safeAreaInset(edge: .bottom) { bottom }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(height), .large], selection: $detent)
+        // Quiet behind text and controls, whatever colour the page below has.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .environment(\.locale, Locale(identifier: "de_DE"))
         .sheet(isPresented: Binding(get: { desk.draft != nil }, set: { if !$0 { desk.draft = nil } })) {
             TodoFormSheet(desk: desk, todos: todos, reminders: reminders)
         }
         .onDisappear { todos.dismissUndo() }
         .sensoryFeedback(.impact(weight: .light), trigger: day.done.count)
+    }
+
+    /// Follows the content. Once pulled up, the sheet stays there.
+    private func fit(_ content: CGFloat) {
+        let next = min(max(content, 200), Self.tallest)
+        guard abs(next - height) > 1 else { return }
+        let isPulledUp = detent == .large
+        height = next
+        if !isPulledUp { detent = .height(next) }
     }
 
     private func row(_ entry: TodoEntry, showsDay: Bool = false) -> some View {
@@ -72,7 +108,7 @@ struct TodoSheet: View {
     private var bottom: some View {
         VStack(spacing: 12) {
             if let removed = todos.lastRemoval { TodoUndo(todos: todos, removed: removed) }
-            Button { desk.draft = TodoDraft(day: todos.today) } label: {
+            Button { desk.draft = TodoDraft(day: todos.today, today: todos.today) } label: {
                 Label("Neues To-do", systemImage: "plus")
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity, minHeight: 32)

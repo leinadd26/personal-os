@@ -85,6 +85,8 @@ final class PhoneTodoUITests: XCTestCase {
         tap(app.buttons["todo-Fenster putzen"])
         XCTAssertTrue(title(app).waitForExistence(timeout: 5))
         tap(app.buttons["todo-time-add"])
+        tap(app.buttons["todo-choice-done"])
+        XCTAssertTrue(app.buttons["todo-time"].waitForExistence(timeout: 5))
         capture(app, "todos-iphone-edit")
         tap(app.buttons["todo-save"])
         waitGone(title(app))
@@ -98,6 +100,83 @@ final class PhoneTodoUITests: XCTestCase {
         tap(app.buttons["todos-close"])
         expect(pill, value: "1 offen")
         capture(app, "todos-iphone-one")
+    }
+
+    private var atTen: [String] { ["-now", "2026-12-29T10:26:00", "-reminders", "allowed"] }
+
+    /// The time is taken from the text: marked, set and gone from the name, with nothing but Return.
+    @MainActor
+    func testAWrittenTimeIsTakenOver() {
+        let app = launchPhone("overview", extra: atTen + ["-capture", "YES"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Geschirrspüler 12 uhr")
+        expect(app.buttons["todo-time"], value: "12:00 Uhr")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        capture(app, "todos-iphone-recognized")
+        // Corrected in the text, and back
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        app.typeText("r")
+        expect(app.buttons["todo-time"], value: "12:00 Uhr")
+        app.typeText("\n")
+        waitGone(title(app))
+        tap(app.buttons["todos"])
+        let row = app.buttons["todo-Geschirrspüler"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(row.label, "Geschirrspüler, 12:00 Uhr")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'todo-tick-'")).count, 1)
+        capture(app, "todos-iphone-sheet-one")
+
+        // By hand: one tap opens the wheel, going back changes nothing.
+        tap(app.buttons["todo-new"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Wäsche aufhängen")
+        tap(app.buttons["todo-time-add"])
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        waitGone(app.keyboards.firstMatch)
+        capture(app, "todos-iphone-wheel")
+        tap(app.buttons["todo-choice-cancel"])
+        waitGone(wheel)
+        XCTAssertTrue(app.buttons["todo-time-add"].exists)
+        XCTAssertFalse(app.buttons["todo-time"].exists)
+        tap(app.buttons["todo-time-add"])
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        let shown = wheel.value as? String ?? ""
+        XCTAssertTrue(shown.contains("11"), "Starts at \(shown)")
+        wheel.adjust(toPickerWheelValue: shown.replacingOccurrences(of: "11", with: "13"))
+        tap(app.buttons["todo-choice-done"])
+        expect(app.buttons["todo-time"], value: "13:00 Uhr")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard waits for a tap")
+        capture(app, "todos-iphone-chosen")
+        tap(app.buttons["todo-day"])
+        XCTAssertTrue(elements(app, "todo-calendar").firstMatch.waitForExistence(timeout: 5))
+        capture(app, "todos-iphone-calendar")
+        tap(app.buttons["todo-choice-cancel"])
+        tap(app.buttons["todo-save"])
+        waitGone(title(app))
+        XCTAssertEqual(app.buttons["todo-Wäsche aufhängen"].label, "Wäsche aufhängen, 13:00 Uhr")
+    }
+
+    /// Another time on the wheel replaces the written one for good, and without a time nothing reminds.
+    @MainActor
+    func testChoosingReplacesWhatWasWritten() {
+        let app = launchPhone("overview", extra: ["-now", "2026-12-29T10:26:00", "-reminders", "denied", "-capture", "YES"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Friseur Samstag um 12 Uhr anrufen")
+        expect(app.buttons["todo-time"], value: "12:00 Uhr")
+        XCTAssertTrue(elements(app, "todo-muted").firstMatch.waitForExistence(timeout: 5))
+        capture(app, "todos-iphone-muted")
+        tap(app.buttons["todo-time-remove"])
+        XCTAssertTrue(app.buttons["todo-time-add"].waitForExistence(timeout: 5))
+        XCTAssertEqual(title(app).value as? String, "Friseur Samstag anrufen")
+        XCTAssertEqual(app.buttons["todo-day"].value as? String, "Samstag, 2. Januar")
+        // Too late today
+        title(app).tap()
+        app.typeText(" heute um 9 Uhr")
+        capture(app, "todos-iphone-two-days")
+        tap(app.buttons["todo-cancel"])
+        waitGone(title(app))
     }
 
     @MainActor
@@ -129,6 +208,8 @@ final class PhoneTodoUITests: XCTestCase {
             tap(app.buttons["todo-new"])
             Thread.sleep(forTimeInterval: 1)
             capture(app, "todos-iphone-form-\(name)")
+            app.typeText("Unterlagen für die Steuererklärung sortieren und einscannen morgen um 12 Uhr")
+            capture(app, "todos-iphone-written-\(name)")
         }
         let app = launchPhone("empty", extra: ["-todos", "few"])
         capture(app, "todos-iphone-noplan")
@@ -155,7 +236,7 @@ final class PadTodoUITests: XCTestCase {
         let pill = app.buttons["todos"]
         expect(pill, value: "Nichts offen")
         tap(pill)
-        let field = app.textFields["todo-quick"]
+        let field = app.textViews["todo-quick"]
         tap(field)
         field.typeText("Wäsche aufhängen\n")
         expect(pill, value: "1 offen")

@@ -72,6 +72,10 @@
 
 **Das Licht ist ein Hinweis, kein Puls.** Es läuft beim Öffnen der App, nach dem Hinzufügen und zu Beginn einer Pause einmal zur Zahl. Dicht aufeinanderfolgende Anlässe zählen als einer (`GlintGate`). Während eines laufenden Blocks bleibt es aus und wird auch nicht nachgeholt. Mit „Bewegung reduzieren“ hellt nur der Rand kurz auf.
 
+**Zeit und Tag kommen aus dem Text.** Beim Schreiben eines neuen To-dos liest `TodoPhrases` deutsche Angaben wie „morgen um 10 Uhr“ oder „in 30 min“, nur auf dem Gerät. Übernommene Stellen sind violett unterstrichen, stehen sofort in den Feldern und fallen beim Sichern aus dem Titel. Was mehreres heißen kann, bleibt Text. „In 30 min“ zählt ab dem Moment, in dem es dastand. Eine Auswahl von Hand gilt mehr als der Text, für Tag und Uhrzeit getrennt, und nimmt die ersetzten Wörter mit. Gespeicherte Titel werden nie neu gelesen.
+
+**Auswählen ersetzt die Tastatur.** Uhrzeit und Kalender öffnen sich mit einem Tipp im Formular. Erst „Übernehmen“ setzt die Uhrzeit. Die Tastatur kommt nur mit einem Tipp in den Text zurück.
+
 **Überfälliges bleibt an seinem Tag.** Heute steht es einmal unter „Noch offen“ mit dem ursprünglichen Datum. Der Kalender zeigt es weiter dort, wo es hingehörte.
 
 ## Einschränkungen

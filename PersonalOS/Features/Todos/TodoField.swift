@@ -1,0 +1,150 @@
+import SwiftUI
+import UIKit
+
+/// Where a to-do is written. Underlines the days and times that were understood, without touching the
+/// cursor or the keyboard, and saves on Return.
+struct TodoField: UIViewRepresentable {
+    let placeholder: String
+    let text: String
+    /// What to underline, in UTF-16.
+    let marks: [NSRange]
+    @Binding var isFocused: Bool
+    var style = UIFont.TextStyle.title3
+    var weight = UIFont.Weight.medium
+    var maxLines = 3
+    var identifier = "todo-title"
+    let onChange: (String) -> Void
+    /// With the text as it stands at that moment.
+    let onReturn: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> FieldView {
+        let view = FieldView(frame: .zero, textContainer: nil)
+        view.addPlaceholder(placeholder)
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.returnKeyType = .done
+        view.isScrollEnabled = false
+        view.showsVerticalScrollIndicator = false
+        view.accessibilityIdentifier = identifier
+        view.accessibilityLabel = placeholder
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+
+    func updateUIView(_ view: FieldView, context: Context) {
+        context.coordinator.field = self
+        let base = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: style, compatibleWith: .init(preferredContentSizeCategory: .large)).pointSize, weight: weight)
+        let size = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(context.environment.dynamicTypeSize))
+        view.show(text, marks: marks, font: UIFontMetrics(forTextStyle: style).scaledFont(for: base, compatibleWith: size))
+        view.wantsFocus = isFocused
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: FieldView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let height = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let limit = ((view.font?.lineHeight ?? 24) * CGFloat(maxLines)).rounded(.up)
+        return CGSize(width: width, height: min(height.rounded(.up), limit))
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var field: TodoField
+
+        init(_ field: TodoField) { self.field = field }
+
+        func textViewDidChange(_ textView: UITextView) {
+            textView.invalidateIntrinsicContentSize()
+            field.onChange(textView.text)
+        }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard text.contains(where: \.isNewline) else { return true }
+            if text.allSatisfy(\.isNewline) {
+                field.onReturn(textView.text)
+            } else if let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
+                      let end = textView.position(from: start, offset: range.length),
+                      let place = textView.textRange(from: start, to: end) {
+                // Pasted lines become one.
+                let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+                textView.replace(place, withText: line)
+                textViewDidChange(textView)
+            }
+            return false
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            if !field.isFocused { field.isFocused = true }
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            if field.isFocused { field.isFocused = false }
+        }
+    }
+
+    final class FieldView: UITextView {
+        let placeholder = UILabel()
+        private var marks: [NSRange] = []
+
+        /// Taken as soon as the view is on screen.
+        var wantsFocus = false {
+            didSet { if wantsFocus != oldValue { followFocus() } }
+        }
+
+        func addPlaceholder(_ text: String) {
+            placeholder.text = text
+            placeholder.textColor = .placeholderText
+            placeholder.isAccessibilityElement = false
+            placeholder.adjustsFontSizeToFitWidth = true
+            placeholder.minimumScaleFactor = 0.6
+            addSubview(placeholder)
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            followFocus()
+        }
+
+        private func followFocus() {
+            guard window != nil, wantsFocus != isFirstResponder else { return }
+            if wantsFocus { becomeFirstResponder() } else { resignFirstResponder() }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            placeholder.frame = CGRect(x: 0, y: 0, width: bounds.width, height: font?.lineHeight ?? 24)
+            // Longer texts scroll inside the field.
+            let scrolls = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height > bounds.height + 1
+            if isScrollEnabled != scrolls { isScrollEnabled = scrolls }
+        }
+
+        func show(_ text: String, marks: [NSRange], font: UIFont) {
+            // While a character is being composed or dictated, the text belongs to the keyboard.
+            guard markedTextRange == nil else { return placeholder.isHidden = true }
+            let isOther = self.text != text, isResized = self.font != font
+            if isOther {
+                self.text = text
+                selectedRange = NSRange(location: (text as NSString).length, length: 0)
+            }
+            placeholder.isHidden = !text.isEmpty
+            guard isOther || isResized || marks != self.marks || typingAttributes[.underlineStyle] != nil else { return }
+            self.marks = marks
+            let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+            placeholder.font = font
+            if text.isEmpty { self.font = font }
+            let selection = selectedRange
+            textStorage.beginEditing()
+            textStorage.setAttributes(plain, range: NSRange(location: 0, length: textStorage.length))
+            for mark in marks where NSMaxRange(mark) <= textStorage.length {
+                textStorage.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: UIColor(Color.todoRim)], range: mark)
+            }
+            textStorage.endEditing()
+            if selectedRange != selection { selectedRange = selection }
+            // What follows is written without the line.
+            typingAttributes = plain
+        }
+    }
+}

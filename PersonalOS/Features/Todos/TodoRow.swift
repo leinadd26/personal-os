@@ -146,4 +146,12 @@ extension TodoStore {
         if day == today { return "Heute" }
         return day == today.adding(days: 1) ? "Morgen" : day.title
     }
+
+    /// "Heute", "Morgen" or "Sa., 2. Jan."
+    func shortDayTitle(_ day: CalendarDay) -> String {
+        if day == today || day == today.adding(days: 1) { return dayTitle(day) }
+        let title = "\(day.shortWeekday)., \(day.shortTitle)"
+        // Far away, the date alone would point to the wrong year.
+        return abs(today.days(until: day)) > 300 ? "\(title) \(day.year)" : title
+    }
 }

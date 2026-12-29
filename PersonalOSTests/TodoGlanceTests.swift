@@ -1,0 +1,134 @@
+import SwiftUI
+import Testing
+import XCTest
+@testable import PersonalOS
+
+private func day(_ id: String) -> CalendarDay { CalendarDay(id: id)! }
+
+@MainActor
+struct TodoGlanceTests {
+    private final class Clock { var now = day("2026-12-29").date(at: ClockTime(hour: 10, minute: 26)) }
+    private let clock = Clock()
+
+    private func store() -> TodoStore { TodoStore(now: { [clock] in clock.now }) }
+
+    @discardableResult
+    private func add(_ title: String, _ date: String = "2026-12-29", _ time: String? = nil, to todos: TodoStore) -> UUID {
+        let id = UUID()
+        todos.adopt(Todo(id: id, title: title, day: day(date), time: time.flatMap { ClockTime(id: $0) }, createdAt: clock.now, changedAt: clock.now))
+        return id
+    }
+
+    @Test func timesComeFirstThenTheRest() {
+        let todos = store()
+        add("Geschirrspüler ausräumen", to: todos)
+        add("Staubsaugen", "2026-12-29", "15:30", to: todos)
+        add("Friseur anrufen", "2026-12-29", "12:00", to: todos)
+        add("Aufräumen", to: todos)
+        add("Wäsche aufhängen", "2026-12-29", "13:00", to: todos)
+        let expected = ["Friseur anrufen", "Wäsche aufhängen", "Staubsaugen", "Aufräumen", "Geschirrspüler ausräumen"]
+        #expect(todos.glance.open(on: "2026-12-29").map(\.title) == expected)
+        #expect(todos.day(todos.today).open.map(\.title) == expected, "The lists show the same order")
+    }
+
+    @Test func whatIsLeftOverFollowsInTheSameOrder() {
+        let todos = store()
+        add("Alt ohne", "2026-12-26", to: todos)
+        add("Gestern spät", "2026-12-28", "18:00", to: todos)
+        add("Vorgestern", "2026-12-27", "20:00", to: todos)
+        add("Gestern früh", "2026-12-28", "08:00", to: todos)
+        add("Heute", to: todos)
+        let list = todos.day(todos.today)
+        #expect(list.overdue.map(\.title) == ["Vorgestern", "Gestern früh", "Gestern spät", "Alt ohne"])
+        #expect(todos.glance.open(on: todos.today.id).map(\.title) == (list.open + list.overdue).map(\.title))
+    }
+
+    /// The widget turns to the next day while the app is closed. It has to show what the app would.
+    @Test func theNextDaysAreKnownInAdvance() throws {
+        let todos = store()
+        add("Heute", to: todos)
+        add("Morgen", "2026-12-30", "09:00", to: todos)
+        add("Neujahr", "2027-01-01", to: todos)
+        let schedule = Routine.Schedule(rule: RepeatRule(unit: .day, count: 4), basis: .fixed, start: day("2026-12-31"))
+        todos.adopt(Routine(id: UUID(), name: "Handtuch wechseln", schedule: schedule, createdAt: clock.now, changedAt: clock.now))
+        let early = todos.glance
+        #expect(early.open(on: "2026-12-29").map(\.title) == ["Heute"])
+        for id in ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-06"] {
+            clock.now = day(id).date(at: ClockTime(hour: 8, minute: 0))
+            todos.refresh()
+            let list = todos.day(todos.today)
+            #expect(early.open(on: id).map(\.title) == (list.open + list.overdue).map(\.title), "\(id)")
+        }
+    }
+
+    @Test func doneAndDeletedDisappear() throws {
+        let todos = store()
+        add("Erledigt", to: todos)
+        let id = add("Gelöscht", to: todos)
+        todos.remove(id)
+        #expect(todos.glance.items.map(\.title) == ["Erledigt"] && todos.glance.doneOn == nil)
+        todos.setDone(try #require(todos.day(todos.today).open.first), true)
+        #expect(todos.glance.items.isEmpty && todos.glance.doneOn == "2026-12-29")
+    }
+
+    @Test func onlyChangesReachTheWidget() {
+        var written: [TodoGlance] = [], reloads = 0, works = false
+        let glancer = TodoGlancer(write: { if works { written.append($0) }; return works }, reload: { reloads += 1 })
+        let todos = store()
+        add("Eins", to: todos)
+        glancer.update(todos)
+        #expect(reloads == 0, "Nothing new to draw")
+        works = true
+        glancer.update(todos)
+        glancer.update(todos)
+        #expect(written.count == 1 && reloads == 1, "Tried again after a failure, then only once")
+        add("Zwei", to: todos)
+        glancer.update(todos)
+        #expect(written.last?.items.count == 2 && reloads == 2)
+    }
+
+    /// Through the real keychain, with a group like the one a signing tool gives.
+    @Test func theNoteArrives() {
+        let glance = TodoGlance(items: [.init(title: "Wäsche aufhängen", day: "2026-12-29", time: "13:00")], doneOn: "2026-12-28")
+        #expect(TodoGlanceNote.write(glance))
+        #expect(TodoGlanceNote.read() == .glance(glance))
+        #expect(TodoGlanceNote.write(TodoGlance()) && TodoGlanceNote.read() == .glance(TodoGlance()))
+    }
+}
+
+/// The widget in the sizes of small and large iPhones.
+final class TodoWidgetFrames: XCTestCase {
+    @MainActor
+    func testFrames() throws {
+        let today = "2026-12-29"
+        func items(_ list: [(String, String?)], _ day: String = "2026-12-29") -> [TodoGlance.Item] { list.map { .init(title: $0.0, day: day, time: $0.1) } }
+        let all = items([("Friseur anrufen", "12:00"), ("Wäsche aufhängen", "13:00"), ("Staubsaugen", "15:30"), ("Handtuch wechseln", nil), ("Geschirrspüler ausräumen", nil)])
+        let long = items([("Rechnung für die Waschmaschine heraussuchen", "09:00"), ("Vorbereitung der Abschlusspräsentation", nil)])
+        let old = items([("Anrufen", "18:00")], "2026-12-28") + items([("Bücher zurückgeben", nil)], "2026-12-26")
+        let states: [TodoGlanceNote.Reading] = [
+            .glance(TodoGlance(items: Array(all.prefix(1)))), .glance(TodoGlance(items: Array(all.prefix(3)))),
+            .glance(TodoGlance(items: Array(all.prefix(4)))), .glance(TodoGlance(items: all)),
+            .glance(TodoGlance(items: long)), .glance(TodoGlance(items: items([("Einkaufen", nil)]) + old)),
+            .glance(TodoGlance(doneOn: today)), .glance(TodoGlance()), .missing, .unreachable,
+        ]
+        for (name, size, type) in [("small", CGSize(width: 157, height: 66), DynamicTypeSize.large), ("large", CGSize(width: 172, height: 76), .large), ("type", CGSize(width: 172, height: 76), .accessibility3)] {
+            let sheet = LazyVGrid(columns: [GridItem(.fixed(200)), GridItem(.fixed(200))], spacing: 16) {
+                ForEach(states.indices, id: \.self) { index in
+                    TodoGlanceView(reading: states[index], day: today, yesterday: "2026-12-28")
+                        .frame(width: size.width, height: size.height)
+                        .border(.white.opacity(0.15))
+                }
+            }
+            .padding(16)
+            .background(Color(white: 0.1))
+            .environment(\.colorScheme, .dark)
+            .dynamicTypeSize(type)
+            let renderer = ImageRenderer(content: sheet.frame(width: 440))
+            renderer.scale = 2
+            let attachment = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
+            attachment.name = "todos-iphone-widget-\(name)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+}

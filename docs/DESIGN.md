@@ -74,6 +74,8 @@
 
 **Zeit und Tag kommen aus dem Text.** Beim Schreiben eines neuen To-dos liest `TodoPhrases` deutsche Angaben wie „morgen um 10 Uhr“ oder „in 30 min“, nur auf dem Gerät. Übernommene Stellen sind violett unterstrichen, stehen sofort in den Feldern und fallen beim Sichern aus dem Titel. Was mehreres heißen kann, bleibt Text. „In 30 min“ zählt ab dem Moment, in dem es dastand. Eine Auswahl von Hand gilt mehr als der Text, für Tag und Uhrzeit getrennt, und nimmt die ersetzten Wörter mit. Gespeicherte Titel werden nie neu gelesen.
 
+**Das To-do-Widget zeigt drei Zeilen und öffnet die Liste.** Bis drei offene Aufgaben stehen alle da, sonst zwei und die Zahl der übrigen. Überall gilt dieselbe Reihenfolge: zuerst mit Uhrzeit aufsteigend, dann ohne, Rückstände danach. Abgehakt wird in der App. Der Tageswechsel gelingt ohne die App, Änderungen vom iPad erscheinen, sobald sie auf dem iPhone abgeglichen sind. App und Widget teilen sich einen Eintrag im Schlüsselbund. Eine App Group vergibt eine kostenlose Apple-ID nicht, und eine nicht gewährte Berechtigung könnte die Erweiterung samt Live Activity lahmlegen. Kann das Widget den Eintrag nicht lesen, sagt es das.
+
 **Auswählen ersetzt die Tastatur.** Uhrzeit und Kalender öffnen sich mit einem Tipp im Formular. Erst „Übernehmen“ setzt die Uhrzeit. Die Tastatur kommt nur mit einem Tipp in den Text zurück.
 
 **Überfälliges bleibt an seinem Tag.** Heute steht es einmal unter „Noch offen“ mit dem ursprünglichen Datum. Der Kalender zeigt es weiter dort, wo es hingehörte.

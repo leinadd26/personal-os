@@ -97,9 +97,21 @@ final class TodoStore {
         for completion in book.completions.values where completion.isDone && completion.day == today && completion.due != today {
             if let entry = entry(completion) { result.done.append(entry) }
         }
-        result.overdue.sort { ($0.day, $0.id) < ($1.day, $1.id) }
+        result.overdue.sort(by: TodoEntry.inOrder)
         result.done.sort(by: TodoEntry.inOrder)
         return result
+    }
+
+    /// For the widget: everything that is open or will be, however far away.
+    var glance: TodoGlance {
+        var open = book.todos.values.filter { !$0.isDeleted && $0.completion == nil }.map { entry($0) }
+        open += book.routines.values.filter(\.isActive).map { entry($0, on: due($0), .open) }
+        // Whatever is further away than that finds its way in long before its day.
+        let next = open.sorted { ($0.day, $0.id) < ($1.day, $1.id) }.prefix(100).sorted(by: TodoEntry.inOrder)
+        return TodoGlance(
+            items: next.map { TodoGlance.Item(title: $0.title, day: $0.day.id, time: $0.time?.title) },
+            doneOn: day(today).done.isEmpty ? nil : today.id
+        )
     }
 
     /// Every entry on the day it was meant for.

@@ -7,6 +7,7 @@ struct PersonalOSWidgets: WidgetBundle {
     var body: some Widget {
         DayActivityWidget()
         NewTodoControl()
+        TodoWidget()
     }
 }
 

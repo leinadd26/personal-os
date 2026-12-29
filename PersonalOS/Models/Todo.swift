@@ -66,10 +66,11 @@ struct TodoEntry: Identifiable, Hashable, Sendable {
     var isRoutine: Bool { if case .routine = source { true } else { false } }
     var isDone: Bool { state == .done }
 
-    /// By time, then what has none. Names settle the rest, so the order never changes by itself.
+    /// What has a time first, by date and time, then what has none. Names settle the rest, so the order
+    /// never changes by itself. The lists and the widget all use it.
     static func inOrder(_ lhs: TodoEntry, _ rhs: TodoEntry) -> Bool {
-        func rank(_ entry: TodoEntry) -> (Int, CalendarDay) {
-            (entry.time.map { $0.hour * 60 + $0.minute } ?? 24 * 60, entry.day)
+        func rank(_ entry: TodoEntry) -> (Int, CalendarDay, Int) {
+            (entry.time == nil ? 1 : 0, entry.day, entry.time.map { $0.hour * 60 + $0.minute } ?? 0)
         }
         let (left, right) = (rank(lhs), rank(rhs))
         if left != right { return left < right }

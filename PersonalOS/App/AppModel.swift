@@ -18,6 +18,8 @@ final class AppModel {
     let runs: RunStore?
     let sync: SyncStore
     private let activity = DayActivityPresenter()
+    /// The to-dos on the lock screen.
+    private let glancer = TodoGlancer()
     /// A step from the lock screen updates the display itself.
     private var isTakingStep = false
 
@@ -39,6 +41,7 @@ final class AppModel {
             guard let self else { return }
             sync.noteChange()
             reminders?.update(todos)
+            glancer.update(todos)
         }
         reminders?.onOpen = { [desk] in desk.showList() }
         NewTodoIntent.connect { [desk, todos] in
@@ -46,6 +49,7 @@ final class AppModel {
             desk.capture(on: todos.today)
         }
         reminders?.update(todos)
+        glancer.update(todos)
         guard let runs else { return }
         runs.onChange = { [weak self] in
             guard let self, !isTakingStep else { return }

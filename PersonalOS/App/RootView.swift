@@ -43,18 +43,25 @@ struct RootView: View {
         }
         // The control also exists on the iPad.
         .onChange(of: desk.captureRequests, initial: true) { _, count in
-            guard count > 0 else { return }
-            afterTyping(planner.isTyping || library.isTyping || todos.isTyping) {
-                page = .planner
-                planner.go(to: .today)
-                desk.showList()
-            }
+            if count > 0 { showTodos() }
+        }
+        // So does the widget.
+        .onOpenURL { url in
+            if url == TodoLink.list { showTodos() }
         }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(planner.timeUntilMidnight + 0.2))
                 if !Task.isCancelled { refresh() }
             }
+        }
+    }
+
+    private func showTodos() {
+        afterTyping(planner.isTyping || library.isTyping || todos.isTyping) {
+            page = .planner
+            planner.go(to: .today)
+            desk.showList()
         }
     }
 

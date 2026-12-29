@@ -51,8 +51,10 @@ struct RunView: View {
             library.retrySaving()
         }
         // A tap on the lock screen or the Dynamic Island.
-        .onOpenURL { _ in
+        .onOpenURL { url in
             showsSettings = false
+            // The widget. What is being written stays, above the list.
+            if url == TodoLink.list { return desk.showList() }
             desk.closeList()
             runs.showCurrentEntry()
         }

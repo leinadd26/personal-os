@@ -80,11 +80,11 @@ struct TodoGlanceView: View {
         let shown = TodoGlance.shown(of: open.count, lines: lines), rest = open.count - shown
         // Two have the room of three.
         let isRoomy = open.count == 2 && shown == 2 && !isTight
-        let font = isRoomy ? Font.callout : isTight ? .footnote : .subheadline
-        return VStack(alignment: .leading, spacing: isRoomy ? 6 : isTight ? 0 : 1) {
+        let font = isTight ? Font.footnote : .subheadline
+        return VStack(alignment: .leading, spacing: isRoomy ? 8 : isTight ? 0 : 1) {
             ForEach(Array(open.prefix(shown).enumerated()), id: \.offset) { _, item in
                 line {
-                    name(item.title, fonts: [font, .subheadline, .footnote])
+                    name(item.title, fonts: [font, .footnote, .caption])
                     if let detail = detail(item) {
                         Text(detail).font(.footnote).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }

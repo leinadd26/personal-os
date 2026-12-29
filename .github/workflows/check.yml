@@ -1,0 +1,31 @@
+name: Check
+on: push
+permissions:
+  contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain | tail -2
+      - id: build
+        run: set -o pipefail; xcodebuild build-for-testing -project PersonalOS.xcodeproj -scheme PersonalOS -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee b.log | grep -E "error:|warning. .*PersonalOS|BUILD" || { grep -nE -A14 "rror:|Stack dump|crash|unable to" b.log | cut -c1-300 | head -90 | sed "s/^/TEST-LOG /"; exit 1; }
+
+      - if: always() && steps.build.outcome == 'success'
+        run: |
+          xcrun simctl shutdown all || true; xcrun simctl boot 'iPhone 17'; xcrun simctl bootstatus 'iPhone 17' > /dev/null
+          xcrun simctl ui booted content_size large; xcrun simctl ui booted appearance dark
+          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -parallel-testing-enabled NO -only-testing:PersonalOSTests -only-testing:PersonalOSUITests/PhoneTodoUITests -resultBundlePath R1.xcresult | grep -E 'TAP |error:|Test Case|Test run|✘|recorded an issue|TEST' || true
+          xcrun xcresulttool export attachments --path R1.xcresult --output-path at1 && python3 scripts/collect_screenshots.py at1 out/1/shots || true
+      - if: always() && steps.build.outcome == 'success'
+        run: |
+          xcrun simctl shutdown all || true; xcrun simctl boot 'iPad Pro 11-inch (M5)'; xcrun simctl bootstatus 'iPad Pro 11-inch (M5)' > /dev/null
+          xcrun simctl ui booted content_size large; xcrun simctl ui booted appearance light
+          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' -derivedDataPath build -parallel-testing-enabled NO -only-testing:PersonalOSUITests/PadTodoUITests -resultBundlePath R2.xcresult | grep -E 'TAP |error:|Test Case|Test run|✘|recorded an issue|TEST' || true
+          xcrun xcresulttool export attachments --path R2.xcresult --output-path at2 && python3 scripts/collect_screenshots.py at2 out/2/shots || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: out, path: out}

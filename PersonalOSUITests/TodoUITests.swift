@@ -143,7 +143,7 @@ final class PhoneTodoUITests: XCTestCase {
         XCTAssertTrue(wheel.waitForExistence(timeout: 5))
         let shown = wheel.value as? String ?? ""
         XCTAssertTrue(shown.contains("11"), "Starts at \(shown)")
-        wheel.adjust(toPickerWheelValue: shown.replacingOccurrences(of: "11", with: "13"))
+        wheel.adjust(toPickerWheelValue: "13")
         tap(app.buttons["todo-choice-done"])
         expect(app.buttons["todo-time"], value: "13:00 Uhr")
         Thread.sleep(forTimeInterval: 1)

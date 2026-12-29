@@ -141,6 +141,8 @@ struct TodoForm: View {
                 .labelStyle(.iconOnly)
                 .imageScale(.large)
                 .symbolRenderingMode(.hierarchical)
+                // Stays inside its area, clear of the time.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
                 .accessibilityIdentifier("todo-time-remove")

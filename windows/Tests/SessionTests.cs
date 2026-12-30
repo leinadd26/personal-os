@@ -1,0 +1,361 @@
+namespace PersonalOS.Companion.Tests;
+
+/// <summary>The user's example: course in front, editor on the left, Discord and Spotify beside them.</summary>
+public sealed class SessionTests : IDisposable
+{
+    private readonly TemporaryFolder folder = new();
+    private readonly FakeDesktop desktop = FakeDesktop.WithTwoMonitors();
+    private readonly WindowKey chrome, code, discord, spotify;
+    private CompanionService service;
+
+    public SessionTests()
+    {
+        service = new(desktop, folder.Store);
+        chrome = desktop.Open("Chrome", "Kurs", new(0, 0, 1920, 1152));
+        code = desktop.Open("Code", "PersonalOS", new(-1920, 0, 1920, 1200));
+        discord = desktop.Open("Discord", "Discord", new(-1500, 200, 900, 700), WindowState.Minimized);
+        spotify = desktop.Open("Spotify", "Spotify", new(200, 100, 1200, 800), WindowState.Minimized);
+    }
+
+    public void Dispose() => folder.Dispose();
+
+    private Workspace Save(string name) => service.Save(name, desktop.Monitors, Arrangement.Capture(desktop.Read()))!;
+
+    private Task<Outcome> Start(Workspace workspace, bool allowMissing = false, bool allowOther = false, Dictionary<Guid, WindowKey>? chosen = null)
+    {
+        var now = service.Find(workspace.Id)!;
+        return service.Execute(new StartCommand(now.Id, now.Revision, service.Session?.Id, chosen, allowMissing, allowOther));
+    }
+
+    private Task<Outcome> End(bool restore) => service.Execute(new EndCommand(service.Session?.Id, restore));
+
+    /// <summary>The desktop before the start: Discord on the left, Spotify in front, the work minimized.</summary>
+    private DesktopSnapshot Relax()
+    {
+        desktop.Drag(chrome, new(300, 120, 1000, 700), WindowState.Minimized);
+        desktop.Drag(code, new(-1700, 90, 1100, 800), WindowState.Minimized);
+        desktop.Drag(discord, new(-1500, 200, 900, 700));
+        desktop.Drag(spotify, new(200, 100, 1200, 800));
+        return desktop.Read();
+    }
+
+    private void AssertSame(DesktopSnapshot expected)
+    {
+        foreach (var window in expected.Windows)
+        {
+            var now = desktop[window.Key];
+            Assert.Equal((window.AppName, window.State, window.NormalFrame), (now.AppName, now.State, now.NormalFrame));
+        }
+    }
+
+    [Fact]
+    public async Task StartArrangesAndMinimizesAndEndBringsEverythingBack()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        var outcome = await Start(work);
+        Assert.Equal((OutcomeKind.Done, 2, 2, 2), (outcome.Kind, outcome.Arranged, outcome.Total, outcome.Minimized));
+        Assert.Equal(new(-1920, 0, 1920, 1200), desktop[code].Frame);
+        Assert.Equal(new(0, 0, 1920, 1152), desktop[chrome].Frame);
+        Assert.Equal(WindowState.Minimized, desktop[discord].State);
+        Assert.Equal(WindowState.Minimized, desktop[spotify].State);
+        Assert.Equal(work.Id, service.Active!.Id);
+
+        Assert.Equal(OutcomeKind.Done, (await End(restore: true)).Kind);
+        AssertSame(before);
+        Assert.Null(service.Session);
+    }
+
+    [Fact]
+    public async Task ASwitchKeepsTheOriginalDesktop()
+    {
+        var work = Save("Programmieren");
+        desktop.Drag(chrome, new(0, 0, 960, 1152), WindowState.Minimized);
+        desktop.Drag(discord, new(0, 0, 960, 1152));
+        var talk = Save("Besprechung");
+        var before = Relax();
+
+        await Start(work);
+        var session = service.Session!.Id;
+        Assert.Equal(OutcomeKind.Done, (await Start(talk)).Kind);
+        Assert.Equal(session, service.Session.Id);
+        Assert.Equal(WindowState.Minimized, desktop[chrome].State);
+        Assert.Equal(new(0, 0, 960, 1152), desktop[discord].Frame);
+
+        await End(restore: true);
+        AssertSame(before);
+    }
+
+    [Fact]
+    public async Task ASwitchCanBeTakenBackAloneAndTheOriginalDesktopRemains()
+    {
+        var work = Save("Programmieren");
+        desktop.Drag(chrome, new(0, 0, 960, 1152), WindowState.Minimized);
+        var talk = Save("Besprechung");
+        var before = Relax();
+        await Start(work);
+        var working = desktop.Read();
+        await Start(talk);
+        await service.Execute(new UndoStartCommand(service.Session!.Id));
+        AssertSame(working);
+        Assert.Equal(work.Id, service.Active!.Id);
+        await End(restore: true);
+        AssertSame(before);
+    }
+
+    [Fact]
+    public async Task KeepingTheArrangementMovesNothing()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        await Start(work);
+        desktop.Log.Clear();
+        await End(restore: false);
+        Assert.Empty(desktop.Log);
+        Assert.Null(service.Session);
+    }
+
+    [Fact]
+    public async Task NewWindowsAreMinimizedAndClosedOnesStayClosed()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        await Start(work);
+        var note = desktop.Open("Editor", "Neue Notiz*", new(400, 300, 600, 400));
+        desktop.Close(discord);
+        Assert.Equal(OutcomeKind.Done, (await End(restore: true)).Kind);
+        Assert.Equal(WindowState.Minimized, desktop[note].State);
+        Assert.DoesNotContain(desktop.Read().Windows, w => w.Key == discord);
+        Assert.Equal(WindowState.Normal, desktop[spotify].State);
+    }
+
+    [Fact]
+    public async Task AMaximizedWindowComesBackMaximizedOnItsMonitor()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        desktop.Close(discord);
+        var player = desktop.Open("Player", "Film", new(-1800, 50, 800, 600), WindowState.Maximized);
+        await Start(work);
+        Assert.Equal(WindowState.Minimized, desktop[player].State);
+        await End(restore: true);
+        Assert.Equal((WindowState.Maximized, FakeDesktop.Left.WorkArea), (desktop[player].State, desktop[player].Frame));
+        Assert.Equal(new(-1800, 50, 800, 600), desktop[player].NormalFrame);
+    }
+
+    [Fact]
+    public async Task AMissingMonitorIsReportedBeforeAnythingChanges()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        desktop.Monitors = [FakeDesktop.Main];
+        desktop.Log.Clear();
+        Assert.Equal(OutcomeKind.MonitorMissing, (await Start(work)).Kind);
+        Assert.Empty(desktop.Log);
+        Assert.Null(service.Session);
+
+        Assert.Equal(OutcomeKind.Done, (await Start(work, allowOther: true)).Kind);
+        Assert.Equal(desktop[code].Frame, desktop[code].Frame.Inside(FakeDesktop.Main.WorkArea));
+    }
+
+    [Fact]
+    public async Task AMonitorUnpluggedDuringTheSessionLeavesNoWindowOutside()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        await Start(work);
+        desktop.Monitors = [FakeDesktop.Main];
+        await End(restore: true);
+        Assert.Equal(desktop[discord].Frame, desktop[discord].Frame.Inside(FakeDesktop.Main.WorkArea));
+    }
+
+    [Fact]
+    public async Task MissingWindowsAreReportedFirstAndPartlyArrangedOnRequest()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        desktop.Close(code);
+        desktop.Log.Clear();
+        Assert.Equal(OutcomeKind.WindowMissing, (await Start(work)).Kind);
+        Assert.Empty(desktop.Log);
+
+        var outcome = await Start(work, allowMissing: true);
+        Assert.Equal((OutcomeKind.Partial, 1, 2), (outcome.Kind, outcome.Arranged, outcome.Total));
+        Assert.Equal(("Code", Problem.Missing), (outcome.Problems![0].AppName, outcome.Problems[0].Problem));
+        await service.Execute(new UndoStartCommand(service.Session!.Id));
+        AssertSame(before with { Windows = [.. before.Windows.Where(w => w.Key != code)] });
+        Assert.Null(service.Session);
+    }
+
+    [Fact]
+    public async Task NothingStartsWithoutAnyWindow()
+    {
+        var work = Save("Programmieren");
+        desktop.Close(code);
+        desktop.Close(chrome);
+        Assert.Equal(OutcomeKind.WindowMissing, (await Start(work, allowMissing: true)).Kind);
+        Assert.Null(service.Session);
+    }
+
+    [Fact]
+    public async Task AnUnclearWindowIsAskedForOnceAndThenRemembered()
+    {
+        var work = Save("Programmieren");
+        desktop.Close(chrome);
+        desktop.Open("Chrome", "Mail", new(0, 0, 900, 900));
+        var course = desktop.Open("Chrome", "Anderer Kurs", new(0, 0, 900, 900));
+        Assert.Equal(OutcomeKind.NeedsChoice, (await Start(work)).Kind);
+        var slot = work.Windows.Single(w => w.AppName == "Chrome").Id;
+        Assert.Equal(OutcomeKind.Done, (await Start(work, chosen: new() { [slot] = course })).Kind);
+        Assert.Equal(1, service.Find(work.Id)!.Revision);
+        await End(restore: true);
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Contains(course, service.Session!.Placed);
+    }
+
+    [Fact]
+    public async Task AnotherProgramCanTakeAPlaceAndThatIsANewRevision()
+    {
+        var work = Save("Programmieren");
+        desktop.Close(chrome);
+        var edge = desktop.Open("Edge", "Kurs", new(0, 0, 900, 900));
+        var slot = work.Windows.Single(w => w.AppName == "Chrome").Id;
+        Assert.Equal(OutcomeKind.Done, (await Start(work, chosen: new() { [slot] = edge })).Kind);
+        var now = service.Find(work.Id)!;
+        Assert.Equal((2, "Edge"), (now.Revision, now.Windows.Single(w => w.Id == slot).AppName));
+        Assert.Equal(2, service.Session!.WorkspaceRevision);
+    }
+
+    [Fact]
+    public async Task WhatRefusesToMoveIsNamed()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        desktop.Stubborn[code] = MoveResult.Refused;
+        var outcome = await Start(work);
+        Assert.Equal((OutcomeKind.Partial, 1), (outcome.Kind, outcome.Arranged));
+        Assert.Equal(new WindowProblem("Code", "PersonalOS", Problem.Protected), Assert.Single(outcome.Problems!));
+    }
+
+    [Fact]
+    public async Task IfNothingMovesTheDesktopStaysAndNothingIsActive()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        desktop.Stubborn[code] = desktop.Stubborn[chrome] = MoveResult.NotResponding;
+        Assert.Equal(OutcomeKind.Failed, (await Start(work)).Kind);
+        Assert.Null(service.Session);
+        AssertSame(before);
+    }
+
+    [Fact]
+    public async Task OutdatedCommandsChangeNothing()
+    {
+        var work = Save("Programmieren");
+        desktop.Log.Clear();
+        Assert.Equal(OutcomeKind.Outdated, (await service.Execute(new StartCommand(work.Id, 7, null))).Kind);
+        Assert.Equal(OutcomeKind.Outdated, (await service.Execute(new StartCommand(work.Id, 1, Guid.NewGuid()))).Kind);
+        Assert.Equal(OutcomeKind.Outdated, (await service.Execute(new EndCommand(null, true))).Kind);
+        Assert.Empty(desktop.Log);
+    }
+
+    [Fact]
+    public async Task ALockedPcIsLeftAlone()
+    {
+        var work = Save("Programmieren");
+        desktop.IsUsable = false;
+        Assert.Equal(OutcomeKind.Locked, (await Start(work)).Kind);
+        Assert.Empty(desktop.Log);
+    }
+
+    [Fact]
+    public async Task ASecondClickWhileMovingIsRefused()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        using var moving = new ManualResetEventSlim();
+        using var goOn = new ManualResetEventSlim();
+        desktop.BeforeChange = () => { moving.Set(); goOn.Wait(); };
+        var first = Start(work);
+        moving.Wait();
+        Assert.Equal(OutcomeKind.Busy, (await Start(work)).Kind);
+        goOn.Set();
+        Assert.Equal(OutcomeKind.Done, (await first).Kind);
+    }
+
+    [Fact]
+    public async Task TheWayBackIsSavedBeforeTheFirstWindowMoves()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        Session? saved = null;
+        desktop.BeforeChange = () => { desktop.BeforeChange = null; saved = folder.Store.LoadSession(); };
+        await Start(work);
+        Assert.Equal(before.Windows.Select(w => (w.Key, w.State, w.NormalFrame)), saved!.Original.Windows.Select(w => (w.Key, w.State, w.NormalFrame)));
+
+        // The companion was ended in between: the session goes on.
+        service = new(desktop, folder.Store);
+        Assert.Equal(work.Id, service.Active!.Id);
+        await End(restore: true);
+        AssertSame(before);
+    }
+
+    [Fact]
+    public async Task AfterARestartOfThePcNoOldDesktopComesBack()
+    {
+        var work = Save("Programmieren");
+        await Start(work);
+        desktop.Reboot();
+        desktop.Log.Clear();
+        service = new(desktop, folder.Store);
+        Assert.Null(service.Session);
+        Assert.Null(folder.Store.LoadSession());
+        Assert.Empty(desktop.Log);
+        Assert.Single(service.Workspaces);
+    }
+
+    [Fact]
+    public void NamesAreNeverOverwrittenByAccident()
+    {
+        var work = Save("Programmieren");
+        var windows = Arrangement.Capture(desktop.Read());
+        Assert.Null(service.Save(" programmieren ", desktop.Monitors, windows));
+        Assert.Null(service.Save("  ", desktop.Monitors, windows));
+        Assert.Null(service.Save("Leer", desktop.Monitors, []));
+        var replaced = service.Save("Programmieren", desktop.Monitors, [windows[0]], work.Id)!;
+        Assert.Equal((work.Id, 2, 1), (replaced.Id, replaced.Revision, replaced.Windows.Count));
+        Assert.Single(service.Workspaces);
+    }
+
+    [Fact]
+    public async Task AnActiveWorkspaceCannotBeDeleted()
+    {
+        var work = Save("Programmieren");
+        await Start(work);
+        Assert.False(service.Delete(work.Id));
+        await End(restore: false);
+        Assert.True(service.Delete(work.Id));
+        Assert.Empty(folder.Store.LoadWorkspaces());
+    }
+
+    [Fact]
+    public void WorkspacesSurviveARestartUnchanged()
+    {
+        var work = Save("Programmieren");
+        var loaded = Assert.Single(folder.Store.LoadWorkspaces());
+        Assert.Equal((work.Id, work.Name, work.Revision, work.SavedAt), (loaded.Id, loaded.Name, loaded.Revision, loaded.SavedAt));
+        Assert.Equal(work.Windows, loaded.Windows);
+        Assert.Equal(work.Monitors, loaded.Monitors);
+    }
+
+    [Fact]
+    public void AnUnreadableFileIsPutAsideNotOverwritten()
+    {
+        File.WriteAllText(Path.Combine(folder.Path, "workspaces.json"), "{ kaputt");
+        Assert.Empty(folder.Store.LoadWorkspaces());
+        Assert.Single(Directory.GetFiles(folder.Path, "*.unlesbar"));
+        File.WriteAllText(Path.Combine(folder.Path, "workspaces.json"), """{ "version": 99, "workspaces": [] }""");
+        Assert.Empty(folder.Store.LoadWorkspaces());
+        Assert.Equal(2, Directory.GetFiles(folder.Path, "*.unlesbar").Length);
+    }
+}

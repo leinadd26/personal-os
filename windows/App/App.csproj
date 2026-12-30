@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>PersonalOS.Companion</RootNamespace>
+    <AssemblyName>PersonalOS</AssemblyName>
+    <AssemblyTitle>Personal OS</AssemblyTitle>
+    <Product>Personal OS</Product>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the symbol in the notification area. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The advice is for Windows Forms. WPF takes the scale from the manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationIcon>Assets/PersonalOS.ico</ApplicationIcon>
+    <!-- One file that runs without anything installed. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Resource Include="Assets/PersonalOS.ico" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <InternalsVisibleTo Include="PersonalOS.Companion.Tests" />
+  </ItemGroup>
+</Project>

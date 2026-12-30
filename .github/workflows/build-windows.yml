@@ -1,0 +1,75 @@
+name: Build Windows Companion
+
+# Portable build of the tray app in windows/. The push trigger makes the workflow available while
+# it is not on the default branch yet.
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows]
+    paths: ["windows/**", ".github/workflows/build-windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  SHOTS: ${{ github.workspace }}/windows/shots
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test rules, panel and real windows
+        run: dotnet test Tests/Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" --results-directory artifacts/results
+
+      - name: Publish
+        run: |
+          dotnet publish App/App.csproj -c Release -r win-x64 -p:FileVersion=0.13.1.${{ github.run_number }} -p:InformationalVersion=0.13.1-build.${{ github.run_number }} -o artifacts/PersonalOS
+          cp Anleitung.txt artifacts/PersonalOS/
+          ls -la artifacts/PersonalOS
+
+      - name: Check the finished program
+        shell: pwsh
+        run: |
+          $exe = "artifacts/PersonalOS/PersonalOS.exe"
+          $names = Get-ChildItem artifacts/PersonalOS -Name | Sort-Object
+          if (($names -join ",") -ne "Anleitung.txt,PersonalOS.exe") { throw "Unexpected files: $names" }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
+          $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3c) + 4)
+          if ($machine -ne 0x8664) { throw "Not an x64 program: $machine" }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, FileVersion, ProductVersion
+
+      # Clicks through the panel of the EXE that is delivered.
+      - name: Use the finished program
+        run: |
+          export E2E_EXE="$(cygpath -w "$PWD/artifacts/PersonalOS/PersonalOS.exe")"
+          dotnet test Tests/Tests.csproj -c Release --no-build --filter EndToEndTests --logger "console;verbosity=normal" --logger "trx;LogFileName=e2e.trx" --results-directory artifacts/results
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-Windows-x64-build${{ github.run_number }}
+          path: windows/artifacts/PersonalOS
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-test-results-${{ github.run_number }}
+          path: |
+            windows/artifacts/results
+            windows/shots

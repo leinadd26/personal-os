@@ -1,0 +1,31 @@
+PERSONAL OS FÜR WINDOWS · PHASE 13.1
+====================================
+
+ERSTER START
+1. Entpacke die ZIP-Datei in einen festen Ordner, zum Beispiel "Dokumente\Personal OS".
+2. Öffne "PersonalOS.exe". Es wird nichts installiert.
+3. Meldet Windows "Der Computer wurde durch Windows geschützt", liegt das an der
+   fehlenden Signatur. Klicke auf "Weitere Informationen" und "Trotzdem ausführen".
+4. Das Fenster öffnet sich unten rechts. Danach findest du Personal OS im
+   Infobereich neben der Uhr, zuerst meist hinter dem kleinen Pfeil.
+   Zieh das Symbol neben die Uhr, damit es sichtbar bleibt.
+
+ANORDNUNG SPEICHERN
+1. Ordne deine Fenster auf beiden Monitoren an. Was nicht dazugehört: minimieren.
+2. Klicke auf das Symbol und auf "Aktuelle Anordnung speichern".
+3. Gib einen Namen ein, wähle einzelne Fenster ab und speichere.
+
+STARTEN UND BEENDEN
+- "Workspace starten" ordnet die Fenster an und minimiert alle anderen.
+  Die Programme müssen dafür schon geöffnet sein. Musik läuft weiter.
+- "Workspace beenden" bietet zwei Wege: den Desktop von vorher
+  wiederherstellen oder alles so lassen.
+- Personal OS schließt nie ein Fenster und beendet nie ein Programm.
+
+GUT ZU WISSEN
+- Rechtsklick auf das Symbol und "Beenden" schließt Personal OS ganz.
+- Nach einem Neustart des PCs öffnest du PersonalOS.exe wieder selbst.
+- Programme mit Administratorrechten lässt Windows nicht verschieben.
+- Fenster auf anderen virtuellen Desktops werden nicht berücksichtigt.
+- Deine Workspaces liegen nur auf diesem PC, unter
+  %LOCALAPPDATA%\Personal OS\Companion. Zum Aktualisieren ersetzt du nur die EXE.

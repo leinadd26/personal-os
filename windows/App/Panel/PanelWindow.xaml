@@ -1,0 +1,52 @@
+<Window x:Class="PersonalOS.Companion.Panel.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:panel="clr-namespace:PersonalOS.Companion.Panel"
+        Title="Personal OS" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" WindowStartupLocation="Manual" SizeToContent="Manual"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#F6F7FF"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary Source="Pages.xaml" />
+    </Window.Resources>
+    <!-- The window keeps its size. Only the card in it grows, always from the bottom up. -->
+    <Grid x:Name="Card" VerticalAlignment="Bottom" Margin="24" RenderTransformOrigin="0.85,1">
+        <Grid.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform x:Name="CardScale" />
+                <TranslateTransform x:Name="CardShift" />
+            </TransformGroup>
+        </Grid.RenderTransform>
+        <!-- A surface of its own for the shadow, so that text and moving parts are not drawn through the effect. -->
+        <Border CornerRadius="14" Background="#1F2029">
+            <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="7" Direction="270" Opacity="0.5" Color="#050619" /></Border.Effect>
+        </Border>
+        <Border CornerRadius="14" BorderThickness="1" BorderBrush="#24FFFFFF" SnapsToDevicePixels="True">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.7,1">
+                    <GradientStop Color="#2B2C39" Offset="0" />
+                    <GradientStop Color="#1A1B24" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <DockPanel>
+                <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="19,14">
+                    <DockPanel>
+                        <Border Width="25" Height="25" CornerRadius="6" Background="#8983FF" Margin="0,0,10,0">
+                            <Canvas Width="17" Height="17">
+                                <Path Data="M4,2.5 V14.5" Stroke="#CFCBFF" StrokeThickness="1.2" />
+                                <Ellipse Width="3.4" Height="3.4" Canvas.Left="2.3" Canvas.Top="0.6" Fill="White" />
+                                <Ellipse Width="3.4" Height="3.4" Canvas.Left="2.3" Canvas.Top="13" Fill="White" />
+                                <Rectangle Width="12" Height="3.2" RadiusX="1.2" RadiusY="1.2" Canvas.Left="2.6" Canvas.Top="4.8" Fill="White" />
+                                <Rectangle Width="12" Height="3.2" RadiusX="1.2" RadiusY="1.2" Canvas.Left="2.6" Canvas.Top="9" Fill="White" />
+                            </Canvas>
+                        </Border>
+                        <!-- No account yet, so no claim of a connection either. -->
+                        <TextBlock DockPanel.Dock="Right" Text="Nur auf diesem PC" Style="{StaticResource Label}" Foreground="{StaticResource Faint}" VerticalAlignment="Center" />
+                        <TextBlock Text="Personal OS" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <panel:PageHost x:Name="Host" Page="{Binding Page}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

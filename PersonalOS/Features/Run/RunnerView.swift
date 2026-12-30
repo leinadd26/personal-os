@@ -7,7 +7,8 @@ struct RunnerView: View {
 
     @Environment(LibraryStore.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showsWorkspace = false
+    @Environment(PCStore.self) private var pcs: PCStore?
+    @Environment(\.openPCCard) private var openPCCard
 
     var body: some View {
         GeometryReader { area in
@@ -28,7 +29,6 @@ struct RunnerView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .persistentSystemOverlays(.hidden)
         .modifier(KeepsScreenOn(isOn: run.isMeasuring && scenePhase == .active))
-        .onChange(of: run.phase) { showsWorkspace = false }
     }
 
     private var background: some View {
@@ -72,24 +72,22 @@ struct RunnerView: View {
     }
 
     private var workspace: Workspace? {
-        run.currentBlock?.workspace.map { library.current($0) }
+        run.workspaceOnPC { pcs?.isActive($0) == true }.map { library.current($0) }
     }
 
     private func workspaceButton(_ workspace: Workspace) -> some View {
-        Button { showsWorkspace = true } label: {
-            Label(workspace.name, systemImage: "desktopcomputer")
+        let isActive = pcs?.isActive(workspace.id) == true
+        return Button { openPCCard?(workspace.id) } label: {
+            Label(isActive ? "\(workspace.name) · Aktiv" : workspace.name, systemImage: "display")
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
                 .frame(minHeight: 32)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
+        .accessibilityLabel("Workspace \(workspace.name)")
+        .accessibilityValue(isActive ? "Aktiv auf dem PC" : "")
         .accessibilityIdentifier("run-workspace")
-        .popover(isPresented: $showsWorkspace) {
-            WorkspacePreview(workspace: workspace, setup: library.library.workspaces.first { $0.id == workspace.id }?.setup)
-                .environment(\.computerStatus, .unknown)
-                .presentationCompactAdaptation(.popover)
-        }
     }
 
     // MARK: Middle
@@ -151,35 +149,6 @@ struct RunnerView: View {
                 .frame(width: min(260, width * 0.4))
         }
         .frame(height: 52)
-    }
-}
-
-/// What the workspace looks like on the PC. Only a picture: nothing is started.
-private struct WorkspacePreview: View {
-    let workspace: Workspace
-    let setup: WorkspaceSetup?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                Text(workspace.name).font(.headline)
-                Spacer(minLength: 16)
-                if let setup { ComputerStatusLabel(name: setup.computer) }
-            }
-            if let setup {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(setup.monitors) { MonitorView(monitor: $0) }
-                }
-                .frame(maxWidth: setup.monitors.count == 1 ? 190 : .infinity)
-                .frame(maxWidth: .infinity)
-            }
-            Text("Nur eine Vorschau. Auf dem PC wird nichts gestartet.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(18)
-        .frame(width: 380)
     }
 }
 

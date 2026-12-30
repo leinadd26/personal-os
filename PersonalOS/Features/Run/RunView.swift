@@ -12,6 +12,8 @@ struct RunView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Here and not at the button, so that turning the phone doesn't close the settings.
     @State private var showsSettings = false
+    @State private var card = PCCardState()
+    @Environment(PCStore.self) private var pcs: PCStore?
 
     var body: some View {
         GeometryReader { area in
@@ -28,7 +30,13 @@ struct RunView: View {
             }
             .frame(width: area.size.width, height: area.size.height)
         }
+        .modifier(PCCardHost(card: card, library: library, isCovered: isCovered))
+        // Below the card's blur, so that the edges of the screen stay as they are.
         .background { Color.pageBackground.ignoresSafeArea() }
+        // So that a block knows whether its workspace is running.
+        .task(id: PCStore.Listening(isActive: scenePhase == .active, isSignedIn: pcs?.isSignedIn == true)) {
+            if scenePhase == .active { await pcs?.follow() }
+        }
         .sheet(isPresented: $showsSettings) { SettingsView(runs: runs) }
         .sheet(isPresented: Binding(get: { desk.isListOpen && !showsSettings }, set: { if !$0 { desk.closeList() } })) {
             TodoSheet(desk: desk, todos: todos, reminders: reminders)
@@ -37,8 +45,11 @@ struct RunView: View {
         .sheet(isPresented: Binding(get: { desk.draft != nil && !desk.isListOpen && !showsSettings }, set: { if !$0 { desk.draft = nil } })) {
             TodoFormSheet(desk: desk, todos: todos, reminders: reminders)
         }
-        .onChange(of: desk.captureRequests) { showsSettings = false }
-        .modifier(GlintReasons(runs: runs, todos: todos, desk: desk, isCovered: isCovered))
+        .onChange(of: desk.captureRequests) {
+            showsSettings = false
+            card.close()
+        }
+        .modifier(GlintReasons(runs: runs, todos: todos, desk: desk, isCovered: isCovered || card.isShown))
         .environment(library)
         .environment(\.locale, Locale(identifier: "de_DE"))
         .sensoryFeedback(.impact(weight: .medium), trigger: runs.run?.phase) { old, new in
@@ -53,6 +64,7 @@ struct RunView: View {
         // A tap on the lock screen or the Dynamic Island.
         .onOpenURL { url in
             showsSettings = false
+            card.close()
             // The widget. What is being written stays, above the list.
             if url == TodoLink.list { return desk.showList() }
             desk.closeList()
@@ -142,10 +154,14 @@ struct RunCorner: View {
     var isWaiting = false
     let onSettings: () -> Void
 
+    @Environment(\.openPCCard) private var openPCCard
+
     var body: some View {
         HStack(spacing: 4) {
             TodoPill(count: todos.day(todos.today).openCount, glints: desk.glints) { desk.showList() }
             SettingsGear(isWaiting: isWaiting, action: onSettings)
+                // For everyone who can't swipe in from the edge.
+                .accessibilityAction(named: "Workspaces auf dem PC") { openPCCard?(nil) }
         }
     }
 }

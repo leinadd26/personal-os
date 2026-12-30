@@ -90,11 +90,11 @@ private extension LibraryStore.Section {
     LibraryView(library: LibraryStore())
 }
 
-#Preview("Workspaces – PC online", traits: .landscapeLeft) {
+#Preview("Workspaces – PC bereit", traits: .landscapeLeft) {
     let library = LibraryStore()
     library.go(to: .workspaces)
     return LibraryView(library: library)
-        .environment(\.computerStatus, .online)
+        .environment(PCStore.preview("ready"))
         .environment(library)
 }
 
@@ -102,7 +102,7 @@ private extension LibraryStore.Section {
     let library = LibraryStore()
     library.go(to: .workspaces)
     return LibraryView(library: library)
-        .environment(\.computerStatus, .offline)
+        .environment(PCStore.preview("offline"))
         .environment(library)
         .preferredColorScheme(.dark)
 }

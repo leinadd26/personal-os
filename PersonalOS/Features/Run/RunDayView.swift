@@ -211,6 +211,7 @@ private struct RunCard: View {
     let run: DayRun
 
     @Environment(LibraryStore.self) private var library
+    @Environment(PCStore.self) private var pcs: PCStore?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -218,6 +219,7 @@ private struct RunCard: View {
             RunTimeView(runs: runs, run: run) { reading in
                 VStack(alignment: .leading, spacing: 18) {
                     heading(reading)
+                    if let workspace { PCWorkspacePill(workspace: workspace) }
                     if showsTime { time(reading).transition(.afterTheButton) }
                 }
             }
@@ -298,17 +300,17 @@ private struct RunCard: View {
     private func detail(_ reading: RunReading) -> String? {
         switch run.phase {
         case .ready:
-            let length = run.currentBlock?.durationMinutes.map { "\($0) min" } ?? "Stoppuhr"
-            return [length, workspace].compactMap(\.self).joined(separator: " · ")
-        case .active: return workspace
+            return run.currentBlock?.durationMinutes.map { "\($0) min" } ?? "Stoppuhr"
+        // The pill below names the workspace.
+        case .active: return nil
         case .pause: return run.blockAfterPause.map { "Danach \(library.title(of: $0))" }
         // The header counts the blocks.
         case .finished: return nil
         }
     }
 
-    private var workspace: String? {
-        run.currentBlock?.workspace.map { library.current($0).name }
+    private var workspace: Workspace? {
+        run.workspaceOnPC { pcs?.isActive($0) == true }.map { library.current($0) }
     }
 
     private func time(_ reading: RunReading) -> some View {

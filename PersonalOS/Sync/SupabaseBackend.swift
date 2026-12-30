@@ -147,8 +147,8 @@ final class SupabaseBackend: SyncBackend {
         case let AuthError.api(message, _, _, response):
             // A session that can no longer be renewed. Anything else, such as a server that is down, passes.
             return [400, 401, 403].contains(response.statusCode) ? SyncError.signedOut : .rejected(message)
-        // PostgREST doesn't know the table, or the database itself doesn't.
-        case let error as PostgrestError where ["PGRST205", "42P01"].contains(error.code): return SyncError.missingTable
+        // PostgREST doesn't know the table or function, or the database itself doesn't.
+        case let error as PostgrestError where ["PGRST205", "PGRST202", "42P01", "42883"].contains(error.code): return SyncError.missingTable
         case let error as PostgrestError: return SyncError.rejected(error.message)
         default: return SyncError.rejected(error.localizedDescription)
         }
@@ -244,6 +244,42 @@ final class SupabaseBackend: SyncBackend {
             tokens.forEach { $0.cancel() }
             await client.removeChannel(channel)
             onLeave()
+        }
+    }
+}
+
+// MARK: - PCs
+
+extension SupabaseBackend: PCBackend {
+    private struct Asked: Encodable { let p_request: UUID }
+
+    func pcOverview() async throws -> PCOverview {
+        try await translating { try JSONDecoder().decode(PCOverview.self, from: try await client.rpc("pc_overview").execute().data) }
+    }
+
+    func ask(_ request: PCRequest) async throws -> PCResult {
+        try await translating { try JSONDecoder().decode(PCResult.self, from: try await client.rpc("pc_send", params: request).execute().data) }
+    }
+
+    func result(of request: UUID) async throws -> PCResult? {
+        try await translating { try JSONDecoder().decode(PCResult?.self, from: try await client.rpc("pc_command", params: Asked(p_request: request)).execute().data) }
+    }
+
+    /// On a channel of its own: a missing table would silence all others.
+    func pcEvents() -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let task = Task { [self] in
+                await follow {
+                    let channel = client.channel("personal-os-pcs")
+                    let tokens = ["pc_devices", "pc_commands"].map { table in
+                        channel.onPostgresChange(AnyAction.self, schema: "public", table: table) { _ in continuation.yield() }
+                    }
+                    return (channel, tokens)
+                } onJoin: { _ in
+                    continuation.yield()
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }

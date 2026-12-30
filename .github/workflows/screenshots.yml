@@ -91,6 +91,9 @@ jobs:
           - name: iphone-todos
             device: iPhone 17
             tests: -only-testing:PersonalOSUITests/PhoneTodoUITests
+          - name: iphone-pc
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/PCCardUITests
           - name: onboarding
             tests: -only-testing:PersonalOSUITests/PadOnboardingUITests
           - name: iphone-onboarding
@@ -106,6 +109,7 @@ jobs:
               -skip-testing:PersonalOSUITests/PhoneSettingsUITests
               -skip-testing:PersonalOSUITests/DayActivityUITests
               -skip-testing:PersonalOSUITests/PadTodoUITests
+              -skip-testing:PersonalOSUITests/PCCardUITests
               -skip-testing:PersonalOSUITests/PhoneTodoUITests
               -skip-testing:PersonalOSUITests/PadOnboardingUITests
               -skip-testing:PersonalOSUITests/PhoneOnboardingUITests

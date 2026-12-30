@@ -1,6 +1,7 @@
 import Foundation
 
-/// The window arrangement of a workspace and what opens when it starts.
+/// The invented arrangement of the examples. Kept in stored libraries, but no longer shown: what a
+/// workspace looks like comes from the PC, see `PCLayout`.
 struct WorkspaceSetup: Codable, Hashable, Sendable {
     let computer: String
     let monitors: [WorkspaceMonitor]
@@ -41,11 +42,4 @@ enum ContentKind: String, Codable, Hashable, Sendable {
     case project
     case document
     case terminal
-}
-
-/// Whether the PC can be reached. Stays unknown until there is a real connection.
-enum ComputerStatus: String, Sendable {
-    case unknown
-    case online
-    case offline
 }

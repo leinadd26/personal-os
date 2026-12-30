@@ -291,6 +291,8 @@ private struct SignInSection: View {
 private struct DeviceSection: View {
     let sync: SyncStore
 
+    @Environment(PCStore.self) private var pcs: PCStore?
+
     var body: some View {
         SettingsGroup("Meine Geräte") {
             row(sync.deviceName, sync.deviceKind) { Text("Dieses Gerät") }
@@ -309,12 +311,27 @@ private struct DeviceSection: View {
                     }
                 }
             }
+            ForEach(pcs?.pcs ?? []) { pc in
+                let status = pcs?.status(of: pc) ?? .unknown
+                Divider().padding(.horizontal, 16)
+                row(pc.name, symbol: "desktopcomputer", identifier: "PC") {
+                    HStack(spacing: 6) {
+                        if status == .ready || status == .locked { Circle().fill(status.tint).frame(width: 7, height: 7) }
+                        Text(status.title)
+                    }
+                }
+            }
         }
+        .task { await pcs?.look() }
     }
 
     private func row(_ name: String, _ kind: DeviceValue.Kind, @ViewBuilder status: () -> some View) -> some View {
+        row(name, symbol: kind == .iPad ? "ipad" : "iphone", identifier: kind.rawValue, status: status)
+    }
+
+    private func row(_ name: String, symbol: String, identifier: String, @ViewBuilder status: () -> some View) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: kind == .iPad ? "ipad" : "iphone")
+            Image(systemName: symbol)
                 .foregroundStyle(.secondary)
                 .frame(width: 28)
             Text(name).lineLimit(1)
@@ -327,7 +344,7 @@ private struct DeviceSection: View {
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("device-\(kind.rawValue)")
+        .accessibilityIdentifier("device-\(identifier)")
     }
 }
 

@@ -83,17 +83,34 @@ enum LaunchScenario: String {
         return SystemReminderCenter()
     }
 
+    /// One connection for everything, because there is one session.
     @MainActor
-    static func makeSync(planner: PlannerStore, library: LibraryStore, runs: RunStore?, todos: TodoStore) -> SyncStore {
+    static func makeBackend(isPhone: Bool) -> any SyncBackend & PCBackend {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "scenario") != nil { return testBackend(besides: isPhone ? .iPhone : .iPad) }
+        #endif
+        return SupabaseBackend()
+    }
+
+    @MainActor
+    static func makePCs(backend: any PCBackend) -> PCStore {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "scenario") != nil { return PCStore(backend: backend) }
+        #endif
+        return PCStore(backend: backend, folder: URL.applicationSupportDirectory.appending(path: "Sync"))
+    }
+
+    @MainActor
+    static func makeSync(backend: any SyncBackend, planner: PlannerStore, library: LibraryStore, runs: RunStore?, todos: TodoStore) -> SyncStore {
         let lanes = SyncStore.appLanes(planner: planner, library: library, runs: runs, todos: todos)
         let kind: DeviceValue.Kind = runs == nil ? .iPad : .iPhone
         #if DEBUG
         if UserDefaults.standard.string(forKey: "scenario") != nil {
-            return SyncStore(backend: testBackend(besides: kind), folder: nil, deviceID: "test", name: kind.rawValue, kind: kind, lanes: lanes)
+            return SyncStore(backend: backend, folder: nil, deviceID: "test", name: kind.rawValue, kind: kind, lanes: lanes)
         }
         #endif
         return SyncStore(
-            backend: SupabaseBackend(),
+            backend: backend,
             folder: URL.applicationSupportDirectory.appending(path: "Sync"),
             deviceID: DeviceIdentity.load(),
             name: UIDevice.current.name,
@@ -115,15 +132,6 @@ enum LaunchScenario: String {
         returns += 1
         let first = UserDefaults.standard.integer(forKey: "widgetTap")
         if first > 0, returns >= first { AppModel.shared.desk.showList() }
-        #endif
-    }
-
-    /// `-computerStatus online|offline` simulates a connection in debug builds.
-    static var computerStatus: ComputerStatus {
-        #if DEBUG
-        return UserDefaults.standard.string(forKey: "computerStatus").flatMap { ComputerStatus(rawValue: $0) } ?? .unknown
-        #else
-        return .unknown
         #endif
     }
 
@@ -203,6 +211,7 @@ extension LaunchScenario {
         return LibraryStore(samples: samples)
     }
 
+    /// `-pc ready|active|changed|locked|offline|unknown|partial|silent|none` adds a PC, see `MemoryPC`.
     /// `-sync connected|offline` signs the test account in on a server in memory. Otherwise it is signed out.
     private static func testBackend(besides kind: DeviceValue.Kind) -> MemoryBackend {
         let mode = UserDefaults.standard.string(forKey: "sync")
@@ -210,7 +219,8 @@ extension LaunchScenario {
         if UserDefaults.standard.bool(forKey: "missingTables") { server.missingTables = Set(SyncTable.added) }
         let other = DeviceValue(name: kind == .iPad ? "iPhone" : "iPad", kind: kind == .iPad ? .iPhone : .iPad, seenAt: .now.addingTimeInterval(-7200))
         if let payload = try? JSONEncoder().encode(other) { _ = server.write(payload, to: "other", in: .devices, after: nil) }
-        return MemoryBackend(server: server, isSignedIn: mode != nil, failure: mode == "offline" ? .offline : nil, reportsEvents: true)
+        let desk = UserDefaults.standard.string(forKey: "pc").flatMap { MemoryPC.sample($0, isMissing: !server.missingTables.isEmpty) }
+        return MemoryBackend(server: server, isSignedIn: mode != nil || desk != nil, failure: mode == "offline" ? .offline : nil, reportsEvents: true, pc: desk)
     }
 
     /// `-todos one|few|many` starts with to-dos and routines around today.

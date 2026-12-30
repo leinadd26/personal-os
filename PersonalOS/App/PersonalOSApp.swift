@@ -21,6 +21,7 @@ struct PersonalOSApp: App {
                 if setup.stage != .done || setup.isPreviewing { onboarding }
             }
             .environment(model.sync)
+            .environment(model.pcs)
             .environment(setup)
             .preferredColorScheme(setup.stage != .done || setup.isPreviewing ? .dark : LaunchScenario.forcedColorScheme)
             .task { await setup.decide { await model.sync.restore() } }

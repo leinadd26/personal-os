@@ -69,8 +69,10 @@ final class MemoryBackend: SyncBackend, @unchecked Sendable {
     private var nextFailure: Failure?
     private var writes = 0
     private let reportsEvents: Bool
+    let pc: MemoryPC?
 
-    init(server: MemoryServer = MemoryServer(), isSignedIn: Bool = true, failure: Failure? = nil, reportsEvents: Bool = false) {
+    init(server: MemoryServer = MemoryServer(), isSignedIn: Bool = true, failure: Failure? = nil, reportsEvents: Bool = false, pc: MemoryPC? = nil) {
+        self.pc = pc
         self.server = server
         self.isSignedIn = isSignedIn
         self.reportsEvents = reportsEvents
@@ -131,6 +133,173 @@ final class MemoryBackend: SyncBackend, @unchecked Sendable {
             let id = server.listen(device, continuation)
             continuation.onTermination = { [server] _ in server.leave(id) }
         }
+    }
+}
+
+/// A PC in memory. It answers like the real one: only to what fits what is true there.
+final class MemoryPC: @unchecked Sendable {
+    enum Behaviour {
+        case carriesOut
+        /// One window is not open.
+        case partial
+        /// Takes the request and is never heard of again.
+        case silent
+        /// The server never hears of the request.
+        case unreachable
+        /// Carries it out, but the answer gets lost.
+        case lostAnswer
+    }
+
+    static let id = UUID(uuidString: "00000000-0000-4000-8000-0000000000AA")!
+
+    private let lock = NSLock()
+    private var state: PC
+    private var results: [UUID: PCResult] = [:]
+    private var listeners: [UUID: AsyncStream<Void>.Continuation] = [:]
+    private var asked: [PCRequest] = []
+    private var isDown = false
+    private let isMissing: Bool
+    private let behaviour: Behaviour
+    private let delay: Duration
+
+    init(_ state: PC, behaviour: Behaviour = .carriesOut, delay: Duration = .milliseconds(900), isMissing: Bool = false) {
+        (self.state, self.behaviour, self.delay, self.isMissing) = (state, behaviour, delay, isMissing)
+    }
+
+    var requests: [PCRequest] { lock.withLock { asked } }
+    /// Whether this device can reach the server.
+    var isUnreachable: Bool {
+        get { lock.withLock { isDown } }
+        set { lock.withLock { isDown = newValue } }
+    }
+
+    var pc: PC {
+        get { lock.withLock { state } }
+        set {
+            lock.withLock { state = newValue }
+            tell()
+        }
+    }
+
+    private func tell() { lock.withLock { Array(listeners.values) }.forEach { $0.yield() } }
+
+    fileprivate func overview() throws -> PCOverview {
+        if isMissing { throw SyncError.missingTable }
+        if isUnreachable { throw SyncError.offline }
+        return PCOverview(now: Date.now.timeIntervalSince1970, fresh: 40, pcs: [pc])
+    }
+
+    fileprivate func ask(_ request: PCRequest) async throws -> PCResult {
+        lock.withLock { asked.append(request) }
+        if behaviour == .unreachable || isUnreachable { throw SyncError.offline }
+        let now = pc
+        var refusal: String?
+        if now.state != .ready { refusal = now.state.rawValue }
+        if now.session != request.session { refusal = "outdated" }
+        if let workspace = request.workspace, now.preview(of: workspace)?.revision != request.revision { refusal = "outdated" }
+        if let refusal { return PCResult(status: "refused", reason: refusal) }
+        lock.withLock { results[request.id] = PCResult(status: "claimed") }
+        if behaviour != .silent {
+            Task { [self] in
+                try? await Task.sleep(for: delay)
+                carryOut(request)
+            }
+        }
+        if behaviour == .lostAnswer { throw SyncError.offline }
+        return PCResult(status: "open")
+    }
+
+    private func carryOut(_ request: PCRequest) {
+        let old = pc
+        let isStart = request.action == .start || request.action == .change
+        let total = request.workspace.flatMap { old.preview(of: $0) }?.layout.windowCount ?? 2
+        lock.withLock {
+            results[request.id] = behaviour == .partial && isStart
+                ? PCResult(status: "partial", arranged: total - 1, total: total)
+                : PCResult(status: "done", arranged: total, total: total)
+        }
+        pc = PC(id: old.id, name: old.name, state: old.state, age: 0, workspace: isStart ? request.workspace : nil, session: isStart ? UUID() : nil, isChanged: false, canRestore: isStart, previews: old.previews)
+    }
+
+    fileprivate func result(of request: UUID) throws -> PCResult? {
+        if isUnreachable { throw SyncError.offline }
+        return lock.withLock { results[request] }
+    }
+
+    fileprivate func events() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let id = UUID()
+            lock.withLock { listeners[id] = continuation }
+            continuation.onTermination = { [weak self] _ in self?.lock.withLock { self?.listeners[id] = nil } }
+        }
+    }
+
+    // MARK: Samples
+
+    static func window(_ app: String, _ x: Double = 0, _ y: Double = 0, _ width: Double = 1, _ height: Double = 1) -> PCLayout.Window {
+        PCLayout.Window(app: app, x: x, y: y, width: width, height: height)
+    }
+
+    private static func layout(_ left: [PCLayout.Window], _ main: [PCLayout.Window]) -> PCLayout {
+        PCLayout(monitors: [
+            .init(name: "Linker Monitor", isMain: false, x: 0, y: 0, width: 0.5, height: 0.3125, windows: left),
+            .init(name: "Hauptmonitor", isMain: true, x: 0.5, y: 0, width: 0.5, height: 0.3125, windows: main),
+        ])
+    }
+
+    static let previews = [
+        PCPreview(workspace: "personal-os", revision: 3, layout: layout([window("Visual Studio Code")], [window("Google Chrome")])),
+        PCPreview(workspace: "study", revision: 1, layout: layout(
+            [window("Adobe Acrobat")],
+            [window("Google Chrome", 0, 0, 0.6), window("OneNote", 0.6, 0, 0.4)]
+        )),
+    ]
+
+    static func desk(_ state: PC.State = .ready, active: String? = nil, isChanged: Bool = false, age: Double = 1, previews: [PCPreview] = previews) -> PC {
+        PC(id: id, name: "Schreibtisch", state: state, age: age, workspace: active, session: active == nil ? nil : UUID(), isChanged: isChanged, canRestore: active != nil, previews: previews)
+    }
+
+    static func sample(_ kind: String, isMissing: Bool = false) -> MemoryPC? {
+        switch kind {
+        case "ready": return MemoryPC(desk(), isMissing: isMissing)
+        case "active": return MemoryPC(desk(active: "personal-os"))
+        case "changed": return MemoryPC(desk(active: "personal-os", isChanged: true))
+        case "locked": return MemoryPC(desk(.locked, active: "personal-os"))
+        case "offline": return MemoryPC(desk(.offline))
+        case "partial": return MemoryPC(desk(), behaviour: .partial)
+        case "silent": return MemoryPC(desk(), behaviour: .silent)
+        case "none": return MemoryPC(desk(previews: []))
+        case "unknown":
+            let pc = MemoryPC(desk())
+            pc.isUnreachable = true
+            return pc
+        default: return nil
+        }
+    }
+}
+
+extension MemoryBackend: PCBackend {
+    func pcOverview() async throws -> PCOverview {
+        if failure == .offline { throw SyncError.offline }
+        guard let pc else { return PCOverview(now: Date.now.timeIntervalSince1970, fresh: 40, pcs: []) }
+        return try pc.overview()
+    }
+
+    func ask(_ request: PCRequest) async throws -> PCResult {
+        guard let pc else { return PCResult(status: "refused", reason: "not_connected") }
+        return try await pc.ask(request)
+    }
+
+    func result(of request: UUID) async throws -> PCResult? { try pc?.result(of: request) }
+
+    func pcEvents() -> AsyncStream<Void> { pc?.events() ?? AsyncStream { _ in } }
+}
+
+extension PCStore {
+    static func preview(_ kind: String) -> PCStore {
+        let store = PCStore(backend: MemoryBackend(pc: .sample(kind)))
+        store.open(MemoryBackend.account.id)
+        return store
     }
 }
 #endif

@@ -10,8 +10,7 @@ final class LibraryUITests: XCTestCase {
     @MainActor
     private func captureAll(_ appearance: String) {
         for (orientation, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait")] {
-            // The status is only simulated here; without this argument it is unknown.
-            let status = appearance == "dark" ? ["-computerStatus", "online"] : []
+            let status = ["-pc", appearance == "dark" ? "active" : "offline"]
             let app = launch("filled", orientation: orientation, appearance: appearance, extra: status)
             let suffix = "\(name)-\(appearance)"
             open(app, "activities")
@@ -77,20 +76,26 @@ final class LibraryUITests: XCTestCase {
     // MARK: Workspaces
 
     @MainActor
-    func testWorkspacesShowTheirSetupAndCanBeArchived() {
-        let app = launch("filled")
+    func testWorkspacesShowTheRealArrangementAndCanBeArchived() {
+        let app = launch("filled", extra: ["-pc", "active"])
         open(app, "workspaces")
-        XCTAssertTrue(elements(app, "computer-status").firstMatch.label.contains("Status unbekannt"))
+        let status = elements(app, "computer-status").firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.label.contains("Schreibtisch") && status.label.contains("Bereit"), status.label)
+        XCTAssertTrue(elements(app, "workspace-summary").firstMatch.label.contains("2 Monitore · 2 Fenster · Aktiv am PC"))
         XCTAssertEqual(elements(app, "monitor").count, 2)
         XCTAssertTrue(elements(app, "used-in").firstMatch.label.contains("Projekttag"))
-        XCTAssertFalse(elements(app, "start-location").firstMatch.exists)
-        tap(app.buttons["start-Personal OS"])
-        XCTAssertTrue(elements(app, "start-location").firstMatch.waitForExistence(timeout: 5))
-        capture(app, "library-workspace-location")
+        let names = elements(app, "monitor").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.map(\.label)
+        XCTAssertEqual(names, ["Linker Monitor: Visual Studio Code", "Hauptmonitor: Google Chrome"])
+        // The iPad starts nothing.
+        XCTAssertFalse(app.buttons["pc-action"].exists)
 
-        // Without a template there is nothing to say.
+        // Never saved on the PC, so nothing is made up.
         tap(app.buttons["entry-Zuhause"])
         XCTAssertEqual(title(app), "Zuhause")
+        XCTAssertTrue(elements(app, "workspace-empty").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(elements(app, "monitor").count, 0)
+        capture(app, "library-workspace-empty")
         tap(app.buttons["more"])
         tap(app.buttons["Umbenennen"].firstMatch)
         clear(app)

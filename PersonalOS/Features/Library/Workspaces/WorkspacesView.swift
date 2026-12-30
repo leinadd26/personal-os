@@ -1,16 +1,13 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// Unknown until there is a real connection to the PC. Only previews and debug builds simulate it.
-    @Entry var computerStatus: ComputerStatus = LaunchScenario.computerStatus
-}
-
 /// The workspaces on the left, the saved window arrangement of the chosen one on the right.
 struct WorkspacesView: View {
     let library: LibraryStore
     let isUpright: Bool
     let onName: (NameRequest) -> Void
 
+    @Environment(PCStore.self) private var pcs: PCStore?
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var isCompact: Bool { horizontalSizeClass == .compact }
@@ -19,7 +16,7 @@ struct WorkspacesView: View {
         HStack(alignment: .top, spacing: Metrics.sidebarGap(isUpright: isUpright)) {
             LibrarySidebar(
                 entries: library.workspaces().map {
-                    SidebarEntry(id: $0.id, title: $0.workspace.name, symbol: $0.setup.monitors.count > 1 ? "display.2" : "display")
+                    SidebarEntry(id: $0.id, title: $0.workspace.name, symbol: (pcs?.place(of: $0.id)?.preview.layout.monitors.count ?? 1) > 1 ? "display.2" : "display")
                 },
                 selection: library.selectedWorkspace?.id,
                 onSelect: { id in withAnimation(.pageChange) { library.selectWorkspace(id) } },
@@ -47,6 +44,12 @@ struct WorkspacesView: View {
         .padding(.horizontal, Metrics.pagePadding(isCompact: isCompact))
         .padding(.top, Metrics.navigationGap(isCompact: isCompact, isUpright: isUpright))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .task(id: PCStore.Listening(isActive: scenePhase == .active, isSignedIn: pcs?.isSignedIn == true)) {
+            guard scenePhase == .active, let pcs else { return }
+            async let following: Void = pcs.follow()
+            async let looking: Void = pcs.look()
+            _ = await (following, looking)
+        }
     }
 
     @ViewBuilder

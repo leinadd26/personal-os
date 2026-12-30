@@ -257,16 +257,17 @@ final class RunUITests: XCTestCase {
 
     @MainActor
     private func screenshots(_ look: String) {
-        let app = launchPhone("empty", appearance: look)
+        let app = launchPhone("empty", appearance: look, extra: ["-pc", "ready"])
         func both(_ name: String) {
             capture(app, "iphone-\(name)-portrait-\(look)")
             turn(.landscapeLeft)
             capture(app, "iphone-\(name)-landscape-\(look)")
             if name == "active" {
                 tap(app.buttons["run-workspace"])
-                XCTAssertTrue(elements(app, "computer-status").firstMatch.waitForExistence(timeout: 5))
+                XCTAssertTrue(elements(app, "pc-card").firstMatch.waitForExistence(timeout: 5))
                 capture(app, "iphone-workspace-landscape-\(look)")
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).tap()
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5)).tap()
+                XCTAssertTrue(elements(app, "pc-card").firstMatch.waitForNonExistence(timeout: 5))
             }
             turn(.portrait)
         }

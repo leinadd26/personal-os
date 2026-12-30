@@ -17,6 +17,7 @@ final class AppModel {
     /// Only the iPhone carries out a day.
     let runs: RunStore?
     let sync: SyncStore
+    let pcs: PCStore
     private let activity = DayActivityPresenter()
     /// The to-dos on the lock screen.
     private let glancer = TodoGlancer()
@@ -34,16 +35,20 @@ final class AppModel {
         runs = isPhone ? LaunchScenario.makeRuns(planner: planner) : nil
         todos = LaunchScenario.makeTodos()
         reminders = isPhone ? Reminders(center: LaunchScenario.makeReminderCenter()) : nil
-        sync = LaunchScenario.makeSync(planner: planner, library: library, runs: runs, todos: todos)
+        let backend = LaunchScenario.makeBackend(isPhone: isPhone)
+        pcs = LaunchScenario.makePCs(backend: backend)
+        sync = LaunchScenario.makeSync(backend: backend, planner: planner, library: library, runs: runs, todos: todos)
 
         planner.onChange = { [sync] in sync.noteChange() }
         library.onChange = { [sync] in sync.noteChange() }
-        sync.onOpen = { [weak self, todos] in
+        sync.onOpen = { [weak self, todos, pcs] in
+            pcs.open($0)
             self?.isSignedIn = true
             todos.use(account: $0)
             self?.updateGlance()
         }
-        sync.onClose = { [weak self] in
+        sync.onClose = { [weak self, pcs] in
+            pcs.close()
             self?.isSignedIn = false
             self?.updateGlance()
         }

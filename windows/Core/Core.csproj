@@ -4,4 +4,8 @@
     <RootNamespace>PersonalOS.Companion.Core</RootNamespace>
     <AssemblyName>PersonalOS.Companion.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PersonalOS.Companion.Tests" />
+    <InternalsVisibleTo Include="PersonalOS.Companion.CloudTests" />
+  </ItemGroup>
 </Project>

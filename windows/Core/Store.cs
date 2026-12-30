@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using PersonalOS.Companion.Core.Cloud;
+
 namespace PersonalOS.Companion.Core;
 
-/// <summary>Workspaces and the running session, in two files on this PC.</summary>
+/// <summary>Workspaces, the running session and what belongs to the connection, in files on this PC.</summary>
 public sealed class Store(string folder)
 {
     private const int Version = 1;
@@ -18,9 +20,11 @@ public sealed class Store(string folder)
 
     private sealed record WorkspaceFile(int Version, IReadOnlyList<Workspace> Workspaces);
     private sealed record SessionFile(int Version, Session Session);
+    private sealed record ConnectionDocument(int Version, ConnectionFile Connection);
 
     private string WorkspacesPath => Path.Combine(folder, "workspaces.json");
     private string SessionPath => Path.Combine(folder, "session.json");
+    private string ConnectionPath => Path.Combine(folder, "connection.json");
 
     public IReadOnlyList<Workspace> LoadWorkspaces() => Load<WorkspaceFile>(WorkspacesPath)?.Workspaces ?? [];
     public void SaveWorkspaces(IReadOnlyList<Workspace> workspaces) => Save(WorkspacesPath, new WorkspaceFile(Version, workspaces));
@@ -31,6 +35,9 @@ public sealed class Store(string folder)
         if (session is null) File.Delete(SessionPath);
         else Save(SessionPath, new SessionFile(Version, session));
     }
+
+    public ConnectionFile? LoadConnection() => Load<ConnectionDocument>(ConnectionPath)?.Connection;
+    public void SaveConnection(ConnectionFile connection) => Save(ConnectionPath, new ConnectionDocument(Version, connection));
 
     private static T? Load<T>(string path) where T : class
     {

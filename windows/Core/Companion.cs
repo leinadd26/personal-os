@@ -9,6 +9,7 @@ public sealed class CompanionService
     private readonly Store store;
     private readonly TimeProvider time;
     private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly Lock editing = new();
     private List<Workspace> workspaces;
     /// <summary>The session comes from an earlier run, and nobody has seen yet that the windows still fit.</summary>
     private bool isUnconfirmed;
@@ -22,6 +23,12 @@ public sealed class CompanionService
         isUnconfirmed = Session is not null;
         ReviewSession();
     }
+
+    /// <summary>After every change to a workspace or the session, on whatever thread it happened.</summary>
+    public event Action? Changed;
+
+    /// <summary>False while the PC is locked.</summary>
+    public bool IsUsable => desktop.IsUsable;
 
     /// <summary>By name.</summary>
     public IReadOnlyList<Workspace> Workspaces => [.. workspaces.OrderBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase)];
@@ -69,6 +76,7 @@ public sealed class CompanionService
         if (replacing is not null && old is null) return null;
         var saved = new Workspace(old?.Id ?? Guid.NewGuid(), (old?.Revision ?? 0) + 1, name, time.GetUtcNow(), monitors, windows);
         Put(saved);
+        Changed?.Invoke();
         return saved;
     }
 
@@ -76,17 +84,35 @@ public sealed class CompanionService
     public bool Delete(Guid id)
     {
         if (Session?.WorkspaceId == id) return false;
-        var left = workspaces.Where(w => w.Id != id).ToList();
-        store.SaveWorkspaces(left);
-        workspaces = left;
+        lock (editing)
+        {
+            var left = workspaces.Where(w => w.Id != id).ToList();
+            store.SaveWorkspaces(left);
+            workspaces = left;
+        }
+        Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>Takes over the name from the library. The arrangement and its revision stay.</summary>
+    public void Rename(Guid id, string name)
+    {
+        lock (editing)
+        {
+            if (Find(id) is not { } workspace || workspace.Name == name || name.Trim() == "") return;
+            Put(workspace with { Name = name });
+        }
+        Changed?.Invoke();
     }
 
     private void Put(Workspace workspace)
     {
-        var changed = workspaces.Where(w => w.Id != workspace.Id).Append(workspace).ToList();
-        store.SaveWorkspaces(changed);
-        workspaces = changed;
+        lock (editing)
+        {
+            var changed = workspaces.Where(w => w.Id != workspace.Id).Append(workspace).ToList();
+            store.SaveWorkspaces(changed);
+            workspaces = changed;
+        }
     }
 
     private void SetSession(Session? session)
@@ -125,7 +151,11 @@ public sealed class CompanionService
                 };
             });
         }
-        finally { gate.Release(); }
+        finally
+        {
+            gate.Release();
+            Changed?.Invoke();
+        }
     }
 
     private Outcome Start(StartCommand command)
@@ -190,9 +220,13 @@ public sealed class CompanionService
             isChanged = true;
             return saved with { AppId = window.AppId, AppName = window.AppName, AppPath = window.AppPath, ClassName = window.ClassName, Title = window.Title, LastSeen = window.Key };
         }).ToList();
-        var updated = workspace with { Windows = windows, Revision = workspace.Revision + (isChanged ? 1 : 0) };
-        Put(updated);
-        return updated;
+        lock (editing)
+        {
+            // Only the name can have changed in the meantime.
+            var updated = workspace with { Name = Find(workspace.Id)?.Name ?? workspace.Name, Windows = windows, Revision = workspace.Revision + (isChanged ? 1 : 0) };
+            Put(updated);
+            return updated;
+        }
     }
 
     private Outcome End(EndCommand command)

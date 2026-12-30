@@ -12,7 +12,7 @@ from pathlib import Path
 
 # XCTest appends "_<index>_<UUID>" to the attachment name.
 SUFFIX = re.compile(r"_\d+_[0-9A-Fa-f-]{36}$")
-OURS = re.compile(r"^(empty|filled|overview|interaction|planner|library|iphone|settings|progress|onboarding|island|lock|todos|routines)-")
+OURS = re.compile(r"^(empty|filled|overview|interaction|planner|library|iphone|settings|progress|onboarding|island|lock|todos|routines|pc)-")
 
 
 def png_size(path: Path) -> tuple:
@@ -22,7 +22,8 @@ def png_size(path: Path) -> tuple:
 def turn_upright(path: Path) -> None:
     """The simulator records landscape rotated clockwise in a portrait frame."""
     width, height = png_size(path)
-    if "-portrait-" not in path.name and not path.name.startswith("todos-iphone-") and height > width:
+    is_upright = "-portrait-" in path.name or path.name.startswith("todos-iphone-") or path.name.startswith("pc-") and "-landscape-" not in path.name
+    if not is_upright and height > width:
         subprocess.run(["sips", "-r", "270", str(path)], check=True, stdout=subprocess.DEVNULL)
 
 

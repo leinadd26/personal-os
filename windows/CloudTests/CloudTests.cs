@@ -24,6 +24,7 @@ public sealed class CloudTests : IAsyncLifetime
         public void Save(byte[]? secret) => Secret = secret;
     }
 
+    private readonly string name = "PC " + Guid.NewGuid().ToString("N")[..8];
     private readonly TemporaryFolder folder = new();
     private readonly FakeDesktop desktop = FakeDesktop.WithTwoMonitors();
     private readonly Memory vault = new();
@@ -41,7 +42,7 @@ public sealed class CloudTests : IAsyncLifetime
         code = desktop.Open("Code", "Projekt", new(-1920, 0, 1920, 1200));
         service = new(desktop, folder.Store);
         cloud = new(vault, Url, Key);
-        connection = new(service, cloud, folder.Store, "Schreibtisch");
+        connection = new(service, cloud, folder.Store, name);
         http.DefaultRequestHeaders.Add("apikey", Key);
     }
 
@@ -73,12 +74,12 @@ public sealed class CloudTests : IAsyncLifetime
     }
 
     private async Task<JsonNode> Overview() => (await Rest("rpc/pc_overview", new { })).Body!;
-    private async Task<JsonNode?> Pc() => (await Overview())["pcs"]!.AsArray().FirstOrDefault(p => (string)p!["name"]! == "Schreibtisch");
+    private async Task<JsonNode?> Pc() => (await Overview())["pcs"]!.AsArray().FirstOrDefault(p => (string)p!["name"]! == name);
 
     private async Task<JsonNode> Send(string kind, string? workspace, Guid? request = null)
     {
         var overview = await Overview();
-        var pc = overview["pcs"]!.AsArray().First(p => (string)p!["name"]! == "Schreibtisch")!;
+        var pc = overview["pcs"]!.AsArray().First(p => (string)p!["name"]! == name)!;
         var revision = workspace is null ? null : pc["previews"]!.AsArray().First(p => (string)p!["workspace"]! == workspace)!["revision"]!.DeepClone();
         var (status, body) = await Rest("rpc/pc_send", new JsonObject
         {
@@ -157,7 +158,8 @@ public sealed class CloudTests : IAsyncLifetime
         var request = Guid.NewGuid();
         var both = await Task.WhenAll(Send("start", work.Id.ToString("D"), request), Send("start", work.Id.ToString("D"), request));
         Assert.Equal(["open", "open"], both.Select(b => (string)b["status"]!));
-        Assert.Equal(("refused", "busy"), await Send("start", work.Id.ToString("D")) is { } second ? ((string)second["status"]!, (string)second["reason"]!) : default);
+        // Tapped again on the same phone, with a request of its own: still the first one.
+        Assert.Equal(request, (Guid)(await Send("start", work.Id.ToString("D")))["request"]!);
         await Task.WhenAll(connection.TakeCommand(), connection.TakeCommand());
         Assert.Equal("done", (string)(await Finished(both[0]))["status"]!);
         Assert.Equal(2, desktop.Log.Count(l => l.StartsWith("place")));
@@ -186,7 +188,7 @@ public sealed class CloudTests : IAsyncLifetime
         await connection.DisposeAsync();
         service = new(desktop, folder.Store);
         cloud = new(vault, Url, Key);
-        connection = new(service, cloud, folder.Store, "Schreibtisch");
+        connection = new(service, cloud, folder.Store, name);
         await connection.Step();
         Assert.Equal(ConnectionStatus.Connected, connection.Status);
         var rows = (await Rest($"workspaces?select=record_key&record_key=eq.{work.Id:D}")).Body!.AsArray();
@@ -234,9 +236,9 @@ public sealed class CloudTests : IAsyncLifetime
         await Connect();
         await Until(async () => await connection.Step() == TimeSpan.FromSeconds(15), 30);
         var id = work.Id.ToString("D");
-        var name = "Neu " + Guid.NewGuid().ToString("N")[..6];
-        var (status, body) = await Rest($"workspaces?record_key=eq.{id}", new { revision = 2, payload = new { version = 1, position = 0, isArchived = false, workspace = new { id, name, symbol = "display" } } }, method: HttpMethod.Patch);
+        var renamed = "Neu " + Guid.NewGuid().ToString("N")[..6];
+        var (status, body) = await Rest($"workspaces?record_key=eq.{id}", new { revision = 2, payload = new { version = 1, position = 0, isArchived = false, workspace = new { id, name = renamed, symbol = "display" } } }, method: HttpMethod.Patch);
         Assert.True((int)status is 200 or 204, $"{status} {body}");
-        await Until(() => Task.FromResult(service.Find(work.Id)!.Name == name), 5);
+        await Until(() => Task.FromResult(service.Find(work.Id)!.Name == renamed), 5);
     }
 }

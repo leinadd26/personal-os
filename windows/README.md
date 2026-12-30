@@ -30,6 +30,8 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **`IDesktop` kann nichts schließen.** Es gibt dort kein Schließen, kein Beenden und keine Wiedergabe.
 
+**Autostart nur für den angemeldeten Benutzer.** Beim ersten Öffnen trägt sich die App unter `HKCU\…\Run` ein, danach entscheidet nur noch der Schalter im Tray-Menü oder Windows selbst. Aus einem temporären Ordner heraus (direkt aus dem ZIP) wird nichts eingetragen.
+
 **Hängende Programme halten nichts auf.** Jedes Fenster wird vorher kurz angesprochen und danach asynchron bewegt. Ob es dort steht, wird nachgemessen.
 
 ## Vorbereitet für später

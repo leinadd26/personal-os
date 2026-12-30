@@ -140,6 +140,28 @@ public sealed class EndToEndTests : IDisposable
         Shoot("e2e-5-wiederhergestellt");
     }
 
+    /// <summary>With the real entry in Windows, so only on a PC of its own.</summary>
+    [EndToEndFact]
+    public void StartsWithWindowsWithoutShowingItself()
+    {
+        if (Environment.GetEnvironmentVariable("CI") is null) return;
+        const string key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
+        app = Process.Start(exe);
+        Find("Aktuelle Anordnung speichern");
+        var command = Assert.IsType<string>(Microsoft.Win32.Registry.GetValue(key, "Personal OS", null));
+        Assert.Equal($"\"{exe}\" --autostart", command);
+        app.Kill();
+        app.WaitForExit();
+
+        // As Windows does it at sign-in.
+        app = Process.Start(exe, "--autostart");
+        Thread.Sleep(5000);
+        Assert.False(app.HasExited);
+        Assert.True(Panel() is null || Panel()!.Current.IsOffscreen, "The panel is open");
+        using (var second = Process.Start(exe)) Assert.True(second.WaitForExit(20000));
+        Find("Aktuelle Anordnung speichern");
+    }
+
     /// <summary>Only looks: nothing on the desktop changes.</summary>
     [EndToEndFact]
     public void OpensQuicklyAndOnlyOnce()

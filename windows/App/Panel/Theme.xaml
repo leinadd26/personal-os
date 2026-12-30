@@ -256,10 +256,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="12,8,36,8">
-                        <ContentPresenter ContentSource="Header" />
+                    <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="12,8,12,8">
+                        <DockPanel>
+                            <Path x:Name="Tick" DockPanel.Dock="Right" Data="{StaticResource TickIcon}" Style="{StaticResource Icon}" Stroke="{StaticResource Accent}" StrokeThickness="2.2" Width="12" Height="12" Margin="22,0,0,0" Visibility="Hidden" />
+                            <ContentPresenter ContentSource="Header" />
+                        </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.5" /></Trigger>
                         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#1CFFFFFF" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

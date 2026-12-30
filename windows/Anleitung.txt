@@ -24,8 +24,11 @@ STARTEN UND BEENDEN
 
 GUT ZU WISSEN
 - Rechtsklick auf das Symbol und "Beenden" schließt Personal OS ganz.
-- Nach einem Neustart des PCs öffnest du PersonalOS.exe wieder selbst.
+- Personal OS startet mit Windows und wartet still neben der Uhr.
+  Abschalten: Rechtsklick auf das Symbol, "Mit Windows starten".
+  Verschiebst du den Ordner, öffne PersonalOS.exe dort einmal selbst.
 - Programme mit Administratorrechten lässt Windows nicht verschieben.
 - Fenster auf anderen virtuellen Desktops werden nicht berücksichtigt.
 - Deine Workspaces liegen nur auf diesem PC, unter
-  %LOCALAPPDATA%\Personal OS\Companion. Zum Aktualisieren ersetzt du nur die EXE.
+  %LOCALAPPDATA%\Personal OS\Companion. Zum Aktualisieren beendest du
+  Personal OS und öffnest dann die neue EXE.

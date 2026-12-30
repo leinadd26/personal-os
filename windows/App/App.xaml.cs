@@ -19,11 +19,13 @@ public partial class App : Application
     private Forms.NotifyIcon? tray;
     private PanelWindow? panel;
     private PanelModel? model;
+    private Autostart? autostart;
     private string folder = "";
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var isAutomatic = e.Args is [Autostart.Argument];
         // Tests keep their data elsewhere.
         var isElsewhere = e.Args is ["--data", _];
         folder = isElsewhere ? Path.GetFullPath(e.Args[1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Personal OS", "Companion");
@@ -33,7 +35,7 @@ public partial class App : Application
         if (!isFirst)
         {
             // It runs already. Opening the file again shows its panel.
-            wake.Set();
+            if (!isAutomatic) wake.Set();
             Shutdown();
             return;
         }
@@ -57,8 +59,19 @@ public partial class App : Application
             else if (click.Button == Forms.MouseButtons.Right) ShowMenu();
         };
         ThreadPool.RegisterWaitForSingleObject(wake, (_, _) => Dispatcher.BeginInvoke(panel.Open), null, -1, executeOnlyOnce: false);
-        // Started by hand, so something should be seen. Windows hides new symbols at first.
-        panel.Open();
+        if (!isElsewhere)
+        {
+            autostart = new(Environment.ProcessPath!, folder);
+            Try(autostart.Prepare);
+        }
+        // Started by hand, something should be seen. Windows hides new symbols at first.
+        if (!isAutomatic) panel.Open();
+    }
+
+    private void Try(Action change)
+    {
+        try { change(); }
+        catch (Exception error) when (Autostart.IsRefusal(error)) { Report(error); }
     }
 
     private void ShowMenu()
@@ -72,7 +85,15 @@ public partial class App : Application
             while (model!.IsBusy) await Task.Delay(50);
             Shutdown();
         };
-        var menu = new ContextMenu { Items = { open, quit }, Placement = PlacementMode.MousePoint, StaysOpen = false };
+        var menu = new ContextMenu { Items = { open }, Placement = PlacementMode.MousePoint, StaysOpen = false };
+        if (autostart is { } start)
+        {
+            var withWindows = new MenuItem { Header = "Mit Windows starten", IsCheckable = true, IsEnabled = start.IsPossible };
+            Try(() => withWindows.IsChecked = start.IsOn);
+            withWindows.Click += (_, _) => Try(() => start.Set(withWindows.IsChecked));
+            menu.Items.Add(withWindows);
+        }
+        menu.Items.Add(quit);
         // Without the foreground, a click elsewhere would not close it.
         menu.Opened += (_, _) =>
         {

@@ -327,6 +327,24 @@ public sealed class PanelTests
     });
 
     [Fact]
+    public void TheMenuShowsWhetherItStartsWithWindows() => Show(stage =>
+    {
+        var theme = new ResourceDictionary { Source = new("pack://application:,,,/PersonalOS;component/Panel/Theme.xaml") };
+        var items = new StackPanel { Background = new SolidColorBrush(Color.FromRgb(0x25, 0x26, 0x31)), Width = 210, Resources = theme };
+        foreach (var (text, isChecked) in new[] { ("Personal OS öffnen", false), ("Mit Windows starten", true), ("Beenden", false) }) items.Children.Add(new MenuItem { Header = text, IsCheckable = isChecked, IsChecked = isChecked });
+        items.Measure(new(210, 400));
+        items.Arrange(new(items.DesiredSize));
+        items.UpdateLayout();
+        var ticks = Descendants(items).OfType<System.Windows.Shapes.Path>().Select(p => p.Visibility).ToList();
+        Assert.Equal([Visibility.Hidden, Visibility.Visible, Visibility.Hidden], ticks);
+        if (Environment.GetEnvironmentVariable("SHOTS") is not { Length: > 0 } target) return;
+        var image = new RenderTargetBitmap(420, (int)items.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+        image.Render(items);
+        using var file = File.Create(Path.Combine(target, "19-menue.png"));
+        new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } }.Save(file);
+    });
+
+    [Fact]
     public void OtherDesksAreDrawnAsTheyStand()
     {
         var above = new MonitorInfo(@"\\?\DISPLAY#UP#1", new(200, -1080, 1920, 1080), new(200, -1080, 1920, 1080), false);

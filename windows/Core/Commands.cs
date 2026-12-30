@@ -35,6 +35,8 @@ public enum OutcomeKind
     NeedsChoice,
     WindowMissing,
     MonitorMissing,
+    /// <summary>None of the windows from before the start exist any more, as after a restart of the PC.</summary>
+    NothingToRestore,
     /// <summary>None of the windows could be arranged. The desktop is as before.</summary>
     Failed,
 }

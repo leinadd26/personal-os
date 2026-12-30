@@ -125,10 +125,24 @@ public sealed class EndToEndTests : IDisposable
         app.Kill();
         app.WaitForExit();
         app = Launch();
+        Find("Workspace aktiv");
+        app.Kill();
+        app.WaitForExit();
+
+        // Meanwhile a window was moved. The companion says so, and leaves it there until asked.
+        desktop.Place(this["Editor"].Key, other, false);
+        app = Launch();
+        Find("Anordnung geändert");
+        Thread.Sleep(2000);
+        Shoot("e2e-4-geaendert");
+        Assert.InRange(this["Editor"].Frame.Distance(other), 0, 1);
+        Press("Erneut anwenden");
+        Find("Workspace aktiv");
+        Assert.InRange(this["Editor"].Frame.Distance(left), 0, 1);
         Press("Workspace beenden");
         Find("Desktop wiederherstellen");
         Thread.Sleep(600);
-        Shoot("e2e-4-beenden");
+        Shoot("e2e-5-beenden");
         Press("Desktop wiederherstellen");
         Find("Desktop wiederhergestellt.");
         Assert.InRange(this["Musik"].Frame.Distance(other), 0, 1);
@@ -137,7 +151,7 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal(WindowState.Minimized, this["Kurs"].State);
         Assert.False(File.Exists(Path.Combine(folder.Path, "session.json")));
         Assert.False(File.Exists(Path.Combine(folder.Path, "fehler.log")));
-        Shoot("e2e-5-wiederhergestellt");
+        Shoot("e2e-6-wiederhergestellt");
     }
 
     /// <summary>A build is put into the folder while the old one runs. Nothing else on the desktop is touched.</summary>

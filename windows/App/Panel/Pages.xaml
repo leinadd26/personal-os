@@ -49,13 +49,18 @@
                 <Button Style="{StaticResource Primary}" Command="{Binding Save}" Visibility="{Binding IsEmpty, Converter={StaticResource IfTrue}}">
                     <TextBlock Text="Aktuelle Anordnung speichern" />
                 </Button>
+                <ItemsControl ItemsSource="{Binding Changes}" Focusable="False" Margin="0,0,0,14" Visibility="{Binding IsChanged, Converter={StaticResource IfTrue}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Label}" TextWrapping="Wrap" LineHeight="18" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <Button Style="{StaticResource Primary}" Command="{Binding Start}" Visibility="{Binding CanStart, Converter={StaticResource IfTrue}}">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource PlayIcon}" Style="{StaticResource Icon}" Width="12" Height="13" Margin="0,1,9,0" />
                         <TextBlock Text="{Binding StartText}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Secondary}" Command="{Binding End}" Visibility="{Binding IsActive, Converter={StaticResource IfTrue}}" Content="Workspace beenden" Height="40" Margin="0" />
+                <Button x:Name="End" Style="{StaticResource Secondary}" Command="{Binding End}" Visibility="{Binding IsActive, Converter={StaticResource IfTrue}}" Content="Workspace beenden" Height="40" Margin="0" />
                 <ContentControl Content="{Binding Notice}" Focusable="False" Visibility="{Binding HasNotice, Converter={StaticResource IfTrue}}" />
             </StackPanel>
             <Border Background="#52101118" CornerRadius="0,0,13,13" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="11,6" Visibility="{Binding HasWorkspace, Converter={StaticResource IfTrue}}">
@@ -69,6 +74,10 @@
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter TargetName="Tag" Property="Foreground" Value="{StaticResource Mint}" /></DataTrigger>
+            <DataTrigger Binding="{Binding IsChanged}" Value="True">
+                <Setter TargetName="Tag" Property="Foreground" Value="{StaticResource Amber}" />
+                <Setter TargetName="End" Property="Margin" Value="0,7,0,0" />
+            </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -211,11 +220,13 @@
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BackButton}" Focusable="False" />
             <TextBlock Text="{Binding Title}" Style="{StaticResource Label}" />
             <TextBlock Text="Workspace beenden" Style="{StaticResource Title}" Margin="0,2,0,0" />
-            <TextBlock Text="Vorherige Fensteranordnung" Style="{StaticResource Label}" Margin="0,7,0,0" />
-            <panel:PreviewView Picture="{Binding Picture}" Margin="0,16,0,12" />
-            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" />
-            <Button Style="{StaticResource Primary}" Command="{Binding Restore}" Margin="0,18,0,0"><TextBlock Text="Desktop wiederherstellen" /></Button>
-            <Button Style="{StaticResource Secondary}" Command="{Binding Keep}" Content="Anordnung beibehalten" />
+            <StackPanel Visibility="{Binding CanRestore, Converter={StaticResource IfTrue}}">
+                <TextBlock Text="Vorherige Fensteranordnung" Style="{StaticResource Label}" Margin="0,7,0,0" />
+                <panel:PreviewView Picture="{Binding Picture}" Margin="0,16,0,2" />
+            </StackPanel>
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" Margin="0,10,0,11" />
+            <Button Style="{StaticResource Primary}" Command="{Binding Restore}" Visibility="{Binding CanRestore, Converter={StaticResource IfTrue}}" Margin="0,7,0,0"><TextBlock Text="Desktop wiederherstellen" /></Button>
+            <Button Style="{StaticResource Secondary}" Command="{Binding Keep}" Content="{Binding KeepText}" />
         </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

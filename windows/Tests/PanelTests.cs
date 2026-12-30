@@ -28,8 +28,8 @@ public sealed class PanelTests
     {
         private readonly TemporaryFolder folder = new();
         public FakeDesktop Desktop { get; }
-        public PanelModel Model { get; }
-        public PanelWindow Window { get; }
+        public PanelModel Model { get; private set; }
+        public PanelWindow Window { get; private set; }
         public WindowKey Chrome { get; }
         public WindowKey Code { get; }
 
@@ -47,6 +47,14 @@ public sealed class PanelTests
         }
 
         public WindowKey Open(string app, string title, PixelRect frame, WindowState state = WindowState.Normal) => Desktop.Open(app, title, frame, state, PathOf(app));
+
+        /// <summary>Ends and starts again, as for an update.</summary>
+        public void Restart()
+        {
+            Window.Close();
+            Model = new(new CompanionService(Desktop, folder.Store));
+            Window = new(Model);
+        }
 
         /// <summary>Discord on the left, Spotify in front, the work minimized.</summary>
         public void Relax()
@@ -324,6 +332,53 @@ public sealed class PanelTests
         list.Rows[0].Choose.Execute(null);
         Assert.Equal("Hierher wechseln", stage.Page<HomePage>().StartText);
         stage.Shoot("15-wechseln");
+    });
+
+    [Fact]
+    public void AChangedArrangementIsShownAndOnlyAppliedOnRequest() => Show(stage =>
+    {
+        stage.Relax();
+        stage.Page<HomePage>().Start.Execute(null);
+        Until(() => !stage.Model.IsBusy && stage.Page<HomePage>().HasNotice);
+        stage.Restart();
+        Assert.Equal(("Workspace aktiv", false), (stage.Page<HomePage>().Tag, stage.Page<HomePage>().CanStart));
+
+        stage.Desktop.Drag(stage.Chrome, new(200, 100, 1000, 700));
+        stage.Desktop.Minimize(stage.Code);
+        stage.Restart();
+        stage.Desktop.Log.Clear();
+        stage.Model.Refresh();
+        var home = stage.Page<HomePage>();
+        Assert.Equal(("Anordnung geändert", "Erneut anwenden", true), (home.Tag, home.StartText, home.CanStart));
+        Assert.Equal(["Google Chrome steht nicht mehr an seinem Platz.", "Visual Studio Code ist minimiert."], home.Changes.Order());
+        Assert.False(home.Picture.IsLit);
+        stage.Shoot("20-geaendert");
+        stage.AssertNamed();
+        Assert.Empty(stage.Desktop.Log);
+
+        home.Start.Execute(null);
+        Until(() => !stage.Model.IsBusy && stage.Page<HomePage>().HasNotice);
+        home = stage.Page<HomePage>();
+        Assert.Equal(("Workspace aktiv", false, true), (home.Tag, home.CanStart, home.Picture.IsLit));
+        Assert.Empty(home.Changes);
+        stage.Shoot("21-erneut-angewendet");
+        home.End.Execute(null);
+        Assert.True(stage.Page<EndPage>().CanRestore);
+    });
+
+    [Fact]
+    public void AfterARestartOfThePcTheEndOffersOnlyWhatIsPossible() => Show(stage =>
+    {
+        stage.Relax();
+        stage.Page<HomePage>().Start.Execute(null);
+        Until(() => !stage.Model.IsBusy && stage.Page<HomePage>().HasNotice);
+        stage.Desktop.Reboot();
+        stage.Restart();
+        Assert.Equal("Anordnung geändert", stage.Page<HomePage>().Tag);
+        stage.Shoot("22-nach-neustart");
+        stage.Page<HomePage>().End.Execute(null);
+        Assert.False(stage.Page<EndPage>().CanRestore);
+        stage.Shoot("23-beenden-nach-neustart");
     });
 
     [Fact]

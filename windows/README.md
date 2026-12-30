@@ -26,7 +26,9 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Zuordnen statt raten.** Sicher ist nur dasselbe Fenster, ein eindeutiger Titel oder das einzige Fenster eines Programms. Alles andere wird gefragt und danach gemerkt, solange das Fenster offen ist. Fensterkennungen gelten nur mit Prozess und dessen Startzeit.
 
-**Der Rückweg liegt auf der Platte, bevor sich etwas bewegt.** Ein Wechsel behält die Sicherung vor dem ersten Start. Gibt es nach einem Neustart keines der Fenster mehr, wird die Sitzung verworfen und nie eingespielt.
+**Der Rückweg liegt auf der Platte, bevor sich etwas bewegt.** Ein Wechsel behält die Sicherung vor dem ersten Start. Kein Start und kein erneutes Anwenden überschreibt sie. Gibt es nach einem Neustart keines der Fenster von vorher mehr, bietet das Beenden nur noch das Beibehalten an.
+
+**Nach einem Neustart oder Update wird verglichen, nicht gehandelt.** Die Sitzung merkt sich, wie die Fenster nach dem Start wirklich standen (`Session.Arranged`). Weicht der Desktop davon ab (`Core/Review.cs`), zeigt die Oberfläche „Anordnung geändert“ und bietet „Erneut anwenden“ an, das denselben geprüften `StartCommand` nutzt. Es zählen nur Fenster des Workspace.
 
 **`IDesktop` kann nichts schließen.** Es gibt dort kein Schließen, kein Beenden und keine Wiedergabe.
 

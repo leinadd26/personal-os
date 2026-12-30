@@ -29,10 +29,12 @@ public sealed class HomePage : Page
     private Notice? notice;
     private Picture picture;
     private bool isArranging;
+    private IReadOnlyList<WindowDrift> drifts;
 
     public HomePage(PanelModel panel, Notice? notice = null) : base(panel)
     {
         this.notice = notice;
+        drifts = panel.Service.ReviewSession();
         picture = Resting();
         Save = new Do(() => panel.Show(new SavePage(panel)), () => !panel.IsBusy);
         ShowList = new Do(() => panel.Show(new ListPage(panel)), () => !panel.IsBusy);
@@ -49,10 +51,13 @@ public sealed class HomePage : Page
     public bool IsEmpty => Chosen is null;
     public bool HasWorkspace => Chosen is not null;
     public bool IsActive => Chosen is { } chosen && Panel.Service.Session?.WorkspaceId == chosen.Id;
-    public bool CanStart => HasWorkspace && !IsActive;
+    /// <summary>The session went on after a restart, but the windows did not stay as they were.</summary>
+    public bool IsChanged => IsActive && drifts.Count > 0;
+    public IReadOnlyList<string> Changes => IsChanged ? Texts.Describe(drifts) : [];
+    public bool CanStart => HasWorkspace && (!IsActive || IsChanged);
     public string Name => Chosen?.Name ?? "Dein Desktop";
-    public string Tag => IsActive ? "Workspace aktiv" : IsEmpty ? "Gerade geöffnet" : "Workspace";
-    public string StartText => isArranging ? "Wird angeordnet …" : Panel.Service.Session is null ? "Workspace starten" : "Hierher wechseln";
+    public string Tag => IsChanged ? "Anordnung geändert" : IsActive ? "Workspace aktiv" : IsEmpty ? "Gerade geöffnet" : "Workspace";
+    public string StartText => isArranging ? "Wird angeordnet …" : IsChanged ? "Erneut anwenden" : Panel.Service.Session is null ? "Workspace starten" : "Hierher wechseln";
     public Notice? Notice { get => notice; private set { if (Set(ref notice, value)) Changed(nameof(HasNotice)); } }
     public bool HasNotice => Notice is not null;
     public Picture Picture { get => picture; private set => Set(ref picture, value); }
@@ -61,8 +66,9 @@ public sealed class HomePage : Page
     {
         isArranging = false;
         Notice = notice;
+        drifts = Panel.Service.ReviewSession();
         Picture = Resting();
-        Changed(nameof(IsEmpty), nameof(HasWorkspace), nameof(IsActive), nameof(CanStart), nameof(Name), nameof(Tag), nameof(StartText));
+        Changed(nameof(IsChanged), nameof(Changes), nameof(IsEmpty), nameof(HasWorkspace), nameof(IsActive), nameof(CanStart), nameof(Name), nameof(Tag), nameof(StartText));
     }
 
     /// <summary>The windows leave their present places and fly to those of the workspace, together with the real ones.</summary>
@@ -82,7 +88,7 @@ public sealed class HomePage : Page
     private Picture Resting()
     {
         var desktop = Panel.Service.ReadDesktop();
-        return Chosen is { } workspace ? Picture.Of(workspace, desktop.Monitors, IsActive) : Picture.Of(desktop.Monitors, Arrangement.Capture(desktop));
+        return Chosen is { } workspace ? Picture.Of(workspace, desktop.Monitors, IsActive && !IsChanged) : Picture.Of(desktop.Monitors, Arrangement.Capture(desktop));
     }
 }
 
@@ -394,7 +400,8 @@ public sealed class EndPage : Page
         if (away.Count > 0) parts.Add($"{Texts.List(away)} {Verb(away, "wird", "werden")} wieder minimiert.");
         if (added.Count > 0) parts.Add($"Neu Geöffnetes ({Texts.List(added)}) bleibt offen und wird minimiert.");
         if (parts.Count == 0) parts.Add("Die Fenster kehren an ihre vorherigen Plätze zurück.");
-        Text = string.Join(" ", parts);
+        CanRestore = panel.Service.CanRestore;
+        Text = CanRestore ? string.Join(" ", parts) : "Die Fenster von vorher gibt es seit dem Neustart nicht mehr. Beim Beenden bleibt alles, wo es ist.";
         Restore = new Do(() => _ = panel.End(restore: true), () => !panel.IsBusy);
         Keep = new Do(() => _ = panel.End(restore: false), () => !panel.IsBusy);
     }
@@ -402,6 +409,8 @@ public sealed class EndPage : Page
     public string Title { get; }
     public Picture Picture { get; }
     public string Text { get; }
+    public bool CanRestore { get; }
+    public string KeepText => CanRestore ? "Anordnung beibehalten" : "Workspace beenden";
     public ICommand Restore { get; }
     public ICommand Keep { get; }
 

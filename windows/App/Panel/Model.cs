@@ -70,7 +70,6 @@ public sealed class PanelModel : Observable
     {
         if (IsBusy) return;
         FrontWindow = null;
-        service.ForgetLostSession();
         // A half-written name or choice survives closing the panel by accident.
         if (Page is HomePage or EndPage) ShowHome(direction: 0);
         else if (Page is SavePage save) save.UpdateWindows();
@@ -182,6 +181,7 @@ public sealed record Notice(string Text, bool IsProblem = false, IReadOnlyList<s
     private static Notice Refused(OutcomeKind kind) => new(kind switch
     {
         OutcomeKind.Busy => "Es läuft gerade noch eine andere Aktion.",
+        OutcomeKind.NothingToRestore => "Die Fenster von vorher gibt es nicht mehr. Es wurde nichts verändert.",
         OutcomeKind.Locked => "Dein PC ist gesperrt. Es wurde nichts verändert.",
         _ => "Der Workspace hat sich inzwischen geändert. Versuch es noch einmal.",
     }, true);
@@ -201,6 +201,20 @@ public static class Texts
         Problem.Protected => " läuft mit Administratorrechten und lässt sich nicht verschieben.",
         _ => " ließ sich nicht genau anordnen.",
     }))];
+
+    /// <summary>One line for each kind of change, the rest is counted.</summary>
+    public static IReadOnlyList<string> Describe(IReadOnlyList<WindowDrift> drifts)
+    {
+        var lines = drifts.Select(d => d.AppName + (d.Drift switch
+        {
+            Drift.Moved => " steht nicht mehr an seinem Platz.",
+            Drift.Minimized => " ist minimiert.",
+            Drift.Reopened => " wurde neu geöffnet.",
+            _ => " ist nicht mehr geöffnet.",
+        })).ToList();
+        if (lines.Count <= 4) return [.. lines.Distinct()];
+        return [.. lines.Take(3), $"{lines.Count - 3} weitere Fenster weichen ab."];
+    }
 
     /// <summary>"Discord, Spotify und 2 weitere"</summary>
     public static string List(IEnumerable<string> names)

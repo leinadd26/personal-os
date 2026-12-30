@@ -20,6 +20,9 @@ STARTEN UND BEENDEN
   Die Programme müssen dafür schon geöffnet sein. Musik läuft weiter.
 - "Workspace beenden" bietet zwei Wege: den Desktop von vorher
   wiederherstellen oder alles so lassen.
+- "Anordnung geändert" erscheint, wenn die Fenster eines aktiven Workspace
+  nach einem Neustart anders stehen. Verschoben wird nur, wenn du auf
+  "Erneut anwenden" klickst.
 - Personal OS schließt nie ein Fenster und beendet nie ein Programm.
 
 GUT ZU WISSEN

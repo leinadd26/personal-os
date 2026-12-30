@@ -300,18 +300,187 @@ public sealed class SessionTests : IDisposable
         AssertSame(before);
     }
 
+    /// <summary>The companion ends and starts again, by hand or for an update.</summary>
+    private void Restart()
+    {
+        desktop.Log.Clear();
+        service = new(desktop, folder.Store);
+    }
+
+    private void AssertOriginal(DesktopSnapshot expected) => Assert.Equal(
+        expected.Windows.Select(w => (w.Key, w.State, w.Frame, w.NormalFrame)),
+        folder.Store.LoadSession()!.Original.Windows.Select(w => (w.Key, w.State, w.Frame, w.NormalFrame)));
+
     [Fact]
-    public async Task AfterARestartOfThePcNoOldDesktopComesBack()
+    public async Task AfterAnUpdateAnUntouchedDesktopIsConfirmed()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        await Start(work);
+        // Beside the workspace, so no change to it.
+        desktop.Open("Editor", "Notiz", new(300, 300, 500, 400));
+        Restart();
+        Assert.Empty(service.ReviewSession());
+        // From now on a window may be moved without remarks, as before the update.
+        desktop.Drag(chrome, new(100, 100, 800, 600));
+        Assert.Empty(service.ReviewSession());
+        Assert.Empty(desktop.Log);
+    }
+
+    [Fact]
+    public async Task WhatChangedIsNamedAndNothingIsTouched()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        await Start(work);
+        desktop.Drag(chrome, new(200, 100, 900, 700));
+        desktop.Drag(code, new(-1920, 0, 1920, 1200), WindowState.Minimized);
+        var file = File.ReadAllText(Path.Combine(folder.Path, "session.json"));
+        var changed = desktop.Read();
+        Restart();
+        Assert.Equal([new("Chrome", Drift.Moved), new("Code", Drift.Minimized)], service.ReviewSession().OrderBy(d => d.AppName));
+        // Still so the next time somebody looks.
+        Assert.Equal(2, service.ReviewSession().Count);
+        Assert.Empty(desktop.Log);
+        Assert.Equal(changed.Windows, desktop.Read().Windows);
+        Assert.Equal(file, File.ReadAllText(Path.Combine(folder.Path, "session.json")));
+        AssertOriginal(before);
+    }
+
+    [Fact]
+    public async Task ApplyingAgainKeepsTheOriginalDesktop()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        await Start(work);
+        var session = service.Session!.Id;
+        desktop.Drag(chrome, new(200, 100, 900, 700));
+        desktop.Drag(spotify, new(50, 50, 500, 500));
+        Restart();
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Equal(new(0, 0, 1920, 1152), desktop[chrome].Frame);
+        Assert.Empty(service.ReviewSession());
+        Assert.Equal(session, service.Session!.Id);
+        AssertOriginal(before);
+        Restart();
+        Assert.Empty(service.ReviewSession());
+        await End(restore: true);
+        AssertSame(before);
+    }
+
+    [Fact]
+    public async Task ApplyingAgainCanBeTakenBack()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        await Start(work);
+        desktop.Drag(chrome, new(200, 100, 900, 700));
+        Restart();
+        var changed = desktop.Read();
+        await Start(work);
+        await service.Execute(new UndoStartCommand(service.Session!.Id));
+        AssertSame(changed);
+        Assert.Equal(work.Id, service.Active!.Id);
+        Assert.Equal(new("Chrome", Drift.Moved), Assert.Single(service.ReviewSession()));
+        AssertOriginal(before);
+    }
+
+    [Fact]
+    public async Task IfApplyingAgainFailsNothingIsLost()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        await Start(work);
+        desktop.Drag(chrome, new(200, 100, 900, 700));
+        Restart();
+        desktop.Stubborn[code] = desktop.Stubborn[chrome] = MoveResult.NotResponding;
+        Assert.Equal(OutcomeKind.Failed, (await Start(work)).Kind);
+        Assert.Single(service.ReviewSession());
+        AssertOriginal(before);
+    }
+
+    [Fact]
+    public async Task TheComparisonIsWithHowItReallyTurnedOut()
+    {
+        var work = Save("Programmieren");
+        Relax();
+        // The editor was not there and Chrome settled a little beside its place.
+        desktop.Close(code);
+        await Start(work, allowMissing: true);
+        desktop.Drag(chrome, new(0, 0, 1912, 1146));
+        Restart();
+        Assert.Empty(service.ReviewSession());
+    }
+
+    [Fact]
+    public async Task AWindowThatHangsHalfOutsideHasMoved()
     {
         var work = Save("Programmieren");
         await Start(work);
-        desktop.Reboot();
-        desktop.Log.Clear();
-        service = new(desktop, folder.Store);
-        Assert.Null(service.Session);
-        Assert.Null(folder.Store.LoadSession());
+        desktop.Drag(chrome, new(0, 500, 1920, 1152));
+        Restart();
+        Assert.Equal(new("Chrome", Drift.Moved), Assert.Single(service.ReviewSession()));
+    }
+
+    [Fact]
+    public async Task ASessionOfAnOlderVersionIsComparedWithItsWorkspace()
+    {
+        var work = Save("Programmieren");
+        await Start(work);
+        folder.Store.SaveSession(service.Session! with { Arranged = null });
+        Restart();
+        Assert.Empty(service.ReviewSession());
+        folder.Store.SaveSession(service.Session!);
+        desktop.Drag(code, new(-1000, 0, 900, 900));
+        Restart();
+        Assert.Equal(new("Code", Drift.Moved), Assert.Single(service.ReviewSession()));
+    }
+
+    [Fact]
+    public async Task AWorkspaceSavedAnewDuringTheSessionCounts()
+    {
+        var work = Save("Programmieren");
+        await Start(work);
+        desktop.Drag(chrome, new(0, 0, 960, 1152));
+        service.Save("Programmieren", desktop.Monitors, Arrangement.Capture(desktop.Read()), work.Id);
+        Restart();
+        Assert.Empty(service.ReviewSession());
+    }
+
+    [Fact]
+    public async Task AMissingMonitorIsAChangeToo()
+    {
+        var work = Save("Programmieren");
+        await Start(work);
+        desktop.Monitors = [FakeDesktop.Main];
+        desktop.Drag(code, new(100, 100, 1500, 900));
+        Restart();
+        Assert.Equal(new("Code", Drift.Moved), Assert.Single(service.ReviewSession()));
         Assert.Empty(desktop.Log);
-        Assert.Single(service.Workspaces);
+    }
+
+    [Fact]
+    public async Task AfterARestartOfThePcItCanBeAppliedAgainButNoOldDesktopComesBack()
+    {
+        var work = Save("Programmieren");
+        var before = Relax();
+        await Start(work);
+        desktop.Reboot();
+        desktop.Close(desktop.Read().Windows.Single(w => w.AppName == "Code").Key);
+        Restart();
+        Assert.Equal([new("Chrome", Drift.Reopened), new("Code", Drift.Closed)], service.ReviewSession().OrderBy(d => d.AppName));
+        Assert.False(service.CanRestore);
+        Assert.Equal(OutcomeKind.NothingToRestore, (await End(restore: true)).Kind);
+        Assert.Empty(desktop.Log);
+        AssertOriginal(before);
+
+        desktop.Open("Code", "PersonalOS", new(100, 100, 800, 600));
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Empty(service.ReviewSession());
+        AssertOriginal(before);
+        Assert.False(service.CanRestore);
+        Assert.Equal(OutcomeKind.Done, (await End(restore: false)).Kind);
+        Assert.Null(folder.Store.LoadSession());
     }
 
     [Fact]

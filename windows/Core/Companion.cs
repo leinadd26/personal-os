@@ -10,13 +10,17 @@ public sealed class CompanionService
     private readonly TimeProvider time;
     private readonly SemaphoreSlim gate = new(1, 1);
     private List<Workspace> workspaces;
+    /// <summary>The session comes from an earlier run, and nobody has seen yet that the windows still fit.</summary>
+    private bool isUnconfirmed;
 
     public CompanionService(IDesktop desktop, Store store, TimeProvider? time = null)
     {
         (this.desktop, this.store, this.time) = (desktop, store, time ?? TimeProvider.System);
         workspaces = [.. store.LoadWorkspaces()];
         Session = store.LoadSession();
-        ForgetLostSession();
+        if (Active is null && Session is not null) SetSession(null);
+        isUnconfirmed = Session is not null;
+        ReviewSession();
     }
 
     /// <summary>By name.</summary>
@@ -31,15 +35,26 @@ public sealed class CompanionService
     public DesktopSnapshot ReadDesktop() => desktop.Read();
 
     /// <summary>
-    /// After signing out or a restart none of the windows exist any more. The saved desktop belongs to
-    /// a past session then and must never be brought back.
+    /// After a restart or an update: what is no longer as the session left it. Never moves a window and never
+    /// touches the session. Once everything fits, or was applied again, it stays silent until the next restart.
     /// </summary>
-    public void ForgetLostSession()
+    public IReadOnlyList<WindowDrift> ReviewSession()
     {
-        if (Session is not { } session) return;
-        var open = desktop.Read().Windows.Select(w => w.Key).ToHashSet();
-        if (Find(session.WorkspaceId) is null || !session.Placed.Concat(session.Original.Windows.Select(w => w.Key)).Any(open.Contains)) SetSession(null);
+        if (!isUnconfirmed || Session is not { } session || Active is not { } workspace) return [];
+        var drifts = Review.Of(session, workspace, desktop.Read());
+        isUnconfirmed = drifts.Count > 0;
+        return drifts;
     }
+
+    /// <summary>
+    /// After signing out or a restart none of the windows from before the start exist any more. Restoring would
+    /// bring nothing back then, only minimize everything.
+    /// </summary>
+    public bool CanRestore => Session is { } session && CanRestoreOn(session, desktop.Read());
+
+    private static bool CanRestoreOn(Session session, DesktopSnapshot now) => session.Original.Windows.Count == 0
+        ? session.Placed.Any(k => now.Find(k) is not null)
+        : session.Original.Windows.Any(w => now.Find(w.Key) is not null);
 
     // MARK: Workspaces
 
@@ -147,6 +162,10 @@ public sealed class CompanionService
         var minimized = MinimizeAll(others, out var stubborn);
         desktop.Stack([.. matches.Select(m => m.Window!.Key).Where(k => results[k] is MoveResult.Done or MoveResult.Elsewhere)]);
 
+        var after = desktop.Read();
+        SetSession(Session! with { Arranged = after with { Windows = [.. after.Windows.Where(w => results.ContainsKey(w.Key))] } });
+        isUnconfirmed = false;
+
         var problems = Problems().Concat(stubborn).ToList();
         return new(problems.Count == 0 ? OutcomeKind.Done : OutcomeKind.Partial, arranged, workspace.Windows.Count, minimized, problems);
 
@@ -179,6 +198,7 @@ public sealed class CompanionService
     private Outcome End(EndCommand command)
     {
         if (Session is not { } session) return new(OutcomeKind.Outdated);
+        if (command.Restore && !CanRestoreOn(session, desktop.Read())) return new(OutcomeKind.NothingToRestore);
         var outcome = command.Restore ? Restore(session.Original) : new(OutcomeKind.Done);
         SetSession(null);
         return outcome;
@@ -189,8 +209,14 @@ public sealed class CompanionService
         if (Session is not { } session) return new(OutcomeKind.Outdated);
         var outcome = Restore(session.Before);
         SetSession(session.PreviousWorkspaceId is { } previous && Find(previous) is { } workspace
-            ? session with { WorkspaceId = previous, WorkspaceRevision = workspace.Revision, PreviousWorkspaceId = null, Before = session.Original }
+            ? session with
+            {
+                WorkspaceId = previous, WorkspaceRevision = workspace.Revision, PreviousWorkspaceId = null, Before = session.Original,
+                Arranged = previous == session.WorkspaceId ? session.Arranged : null,
+            }
             : null);
+        // Applying again was taken back, so the windows are as changed as before.
+        isUnconfirmed = Session is not null && session.PreviousWorkspaceId == session.WorkspaceId;
         return outcome;
     }
 

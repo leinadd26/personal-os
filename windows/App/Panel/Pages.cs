@@ -158,7 +158,13 @@ public sealed class SavePage : Page
     public string Name
     {
         get => name;
-        set { if (Set(ref name, value)) Changed(nameof(SaveText), nameof(CanReplace), nameof(ReplaceText)); }
+        set
+        {
+            if (!Set(ref name, value)) return;
+            Changed(nameof(SaveText), nameof(CanReplace), nameof(ReplaceText));
+            // Dictation and assistive tools set the text without a key being pressed.
+            CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     public int MaxNameLength => Workspace.MaxNameLength;

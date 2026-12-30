@@ -118,7 +118,8 @@ private struct PCWindowView: View {
         Text(app)
             .font(.caption.weight(.semibold))
             .multilineTextAlignment(.center)
-            .lineLimit(2)
+            // A single word is never hyphenated.
+            .lineLimit(app.contains(" ") ? 2 : 1)
             .minimumScaleFactor(0.6)
             .padding(4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

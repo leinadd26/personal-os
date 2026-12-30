@@ -73,7 +73,7 @@ final class PCCardUITests: XCTestCase {
         let app = launchPhone("empty", appearance: "light", extra: ["-pc", "active"])
         swipeIn(app)
         capture(app, "pc-active-light")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14)).tap()
         XCTAssertTrue(card(app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["try-example"].isHittable)
 

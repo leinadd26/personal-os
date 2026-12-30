@@ -118,7 +118,7 @@ struct PCCardHost: ViewModifier {
     }
 }
 
-/// The system's own edge recogniser. It knows an edge swipe from scrolling and from a swipe on a row.
+/// A pull that begins at the right edge and goes to the left. Everything else is left to the page.
 /// It sits on the window: in landscape the edge lies outside the page, and empty places take no touches.
 private struct EdgePull: UIViewRepresentable {
     let isEnabled: Bool
@@ -139,7 +139,7 @@ private struct EdgePull: UIViewRepresentable {
         var onEnd: (CGFloat) -> Void = { _ in }
         /// Only decides whether a new pull may begin. The running one goes on.
         var isWanted = false
-        private var recognizer: UIScreenEdgePanGestureRecognizer?
+        private var recognizer: UIPanGestureRecognizer?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -153,8 +153,8 @@ private struct EdgePull: UIViewRepresentable {
             super.didMoveToWindow()
             detach()
             guard let window else { return }
-            let new = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pulled))
-            new.edges = .right
+            let new = UIPanGestureRecognizer(target: self, action: #selector(pulled))
+            new.maximumNumberOfTouches = 1
             new.delegate = self
             window.addGestureRecognizer(new)
             recognizer = new
@@ -165,7 +165,7 @@ private struct EdgePull: UIViewRepresentable {
             recognizer = nil
         }
 
-        @objc private func pulled(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+        @objc private func pulled(_ recognizer: UIPanGestureRecognizer) {
             switch recognizer.state {
             case .began, .changed: onPull(-recognizer.translation(in: recognizer.view).x)
             case .ended: onEnd(-recognizer.velocity(in: recognizer.view).x)
@@ -174,7 +174,16 @@ private struct EdgePull: UIViewRepresentable {
             }
         }
 
-        override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { isWanted }
+        /// The edge itself, and in landscape the empty strip beside the page.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard isWanted, let window else { return false }
+            return touch.location(in: window).x > window.bounds.width - max(24, window.safeAreaInsets.right)
+        }
+
+        override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard isWanted, let way = (gestureRecognizer as? UIPanGestureRecognizer)?.translation(in: window) else { return false }
+            return way.x < 0 && abs(way.x) > abs(way.y)
+        }
 
         /// From the edge, everything else waits for it.
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

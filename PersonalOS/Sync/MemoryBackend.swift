@@ -261,7 +261,7 @@ final class MemoryPC: @unchecked Sendable {
 
     static func sample(_ kind: String, isMissing: Bool = false) -> MemoryPC? {
         switch kind {
-        case "ready": return MemoryPC(desk(), isMissing: isMissing)
+        case "ready": return MemoryPC(desk(), delay: .seconds(3), isMissing: isMissing)
         case "active": return MemoryPC(desk(active: "personal-os"))
         case "changed": return MemoryPC(desk(active: "personal-os", isChanged: true))
         case "locked": return MemoryPC(desk(.locked, active: "personal-os"))

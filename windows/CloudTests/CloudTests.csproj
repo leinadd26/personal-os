@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Against a Supabase of its own on this computer, see .github/workflows/cloud-tests.yml. Runs on Linux as well. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PersonalOS.Companion.Tests</RootNamespace>
+    <AssemblyName>PersonalOS.Companion.CloudTests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Compile Include="../Tests/FakeDesktop.cs" />
+    <Using Include="Xunit" />
+    <Using Include="PersonalOS.Companion.Core" />
+  </ItemGroup>
+</Project>

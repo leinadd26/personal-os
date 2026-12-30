@@ -7,7 +7,12 @@
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#F6F7FF"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True">
     <Window.Resources>
-        <ResourceDictionary Source="Pages.xaml" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Pages.xaml" />
+                <ResourceDictionary Source="ConnectionPages.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
     <!-- The window keeps its size. Only the card in it grows, always from the bottom up. -->
     <Grid x:Name="Card" VerticalAlignment="Bottom" Margin="24" RenderTransformOrigin="0.85,1">
@@ -40,8 +45,8 @@
                                 <Rectangle Width="12" Height="3.2" RadiusX="1.2" RadiusY="1.2" Canvas.Left="2.6" Canvas.Top="9" Fill="White" />
                             </Canvas>
                         </Border>
-                        <!-- No account yet, so no claim of a connection either. -->
-                        <TextBlock DockPanel.Dock="Right" Text="Nur auf diesem PC" Style="{StaticResource Label}" Foreground="{StaticResource Faint}" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Quietly}" Command="{Binding OpenConnection}" Content="{Binding Badge}" Padding="9,5" Margin="0,-4,-8,-4"
+                                AutomationProperties.Name="{Binding Badge.Text}" AutomationProperties.AutomationId="connection" />
                         <TextBlock Text="Personal OS" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>

@@ -84,6 +84,9 @@ public sealed class Connection : IAsyncDisposable
     /// <summary>On whatever thread it happened.</summary>
     public event Action? Changed;
 
+    /// <summary>Something that should not happen. The connection goes on.</summary>
+    public event Action<Exception>? Failed;
+
     public ConnectionStatus Status => status;
     public string PcName => name;
     public string? Email => file.IsLeaving ? null : cloud.Account?.Email;
@@ -131,12 +134,16 @@ public sealed class Connection : IAsyncDisposable
             Keep(file with { IsLeaving = false });
             // The same account after its session has ended: the permission given here still stands.
             SetStatus(IsAllowed ? ConnectionStatus.Connecting : ConnectionStatus.NeedsPermission);
-            if (!IsAllowed) await ReadLibrary(default);
+            if (IsAllowed) return;
+            try { await ReadLibrary(default); }
+            // Signed in all the same. The library is read again once it can be reached.
+            catch (CloudException) { }
         }
-        // Signed in all the same. The library is read again once it can be reached.
-        catch (CloudException error) when (cloud.Account is not null && error.Failure is not CloudFailure.WrongCredentials) { }
-        finally { stepping.Release(); }
-        Wake();
+        finally
+        {
+            stepping.Release();
+            Wake();
+        }
     }
 
     /// <param name="shared">The workspaces that may be seen and started from outside. Others stay on this PC.</param>
@@ -256,6 +263,13 @@ public sealed class Connection : IAsyncDisposable
                 await signal.WaitAsync(pause, ending.Token);
             }
             catch (OperationCanceledException) { }
+            // For example a full disk. Without this, the PC would silently stay offline until the next start.
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                Failed?.Invoke(error);
+                try { await Task.Delay(TimeSpan.FromSeconds(10), ending.Token); }
+                catch (OperationCanceledException) { }
+            }
         }
     }
 
@@ -554,7 +568,11 @@ public sealed class Connection : IAsyncDisposable
             }
             return Describe(await service.Execute(local));
         }
-        catch (Exception error) when (error is not OutOfMemoryException) { return new(RemoteStatus.Failed, RemoteReason.Error); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Failed?.Invoke(error);
+            return new(RemoteStatus.Failed, RemoteReason.Error);
+        }
     }
 
     private static RemoteResult Describe(Outcome outcome) => outcome.Kind switch

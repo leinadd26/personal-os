@@ -217,6 +217,28 @@
         </Setter>
     </Style>
 
+    <Style x:Key="SecretField" TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="CaretBrush" Value="{StaticResource Accent}" />
+        <Setter Property="SelectionBrush" Value="#7C74E8" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border CornerRadius="6" Background="#14151B" BorderThickness="1" BorderBrush="#26FFFFFF" ClipToBounds="True">
+                        <Grid>
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="9,9" />
+                            <Rectangle x:Name="Underline" Height="2" VerticalAlignment="Bottom" Fill="{StaticResource Accent}" Opacity="0.45" RadiusX="1" RadiusY="1" Margin="3,0" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Underline" Property="Opacity" Value="1" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ScrollBar">
         <Setter Property="Width" Value="8" />
         <Setter Property="MinWidth" Value="8" />

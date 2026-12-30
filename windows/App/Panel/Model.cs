@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using PersonalOS.Companion.Core.Cloud;
 
 namespace PersonalOS.Companion.Panel;
 
@@ -41,10 +42,23 @@ public sealed class PanelModel : Observable
     private readonly CompanionService service;
     private Page page;
     private bool isBusy;
+    private Guid? session;
 
-    public PanelModel(CompanionService service)
+    public PanelModel(CompanionService service, Connection? connection = null)
     {
         this.service = service;
+        Connection = connection;
+        session = service.Session?.Id;
+        // Both report from wherever they are working at the moment.
+        var here = SynchronizationContext.Current;
+        void Here(Action action) { if (here is null) action(); else here.Post(_ => action(), null); }
+        service.Changed += () => Here(FollowService);
+        if (connection is not null)
+        {
+            Badge = new(connection);
+            connection.Changed += () => Here(FollowConnection);
+        }
+        OpenConnection = new Do(() => ShowConnection(), () => !IsBusy);
         Chosen = service.Active ?? service.Workspaces.FirstOrDefault();
         page = new HomePage(this);
     }
@@ -53,6 +67,9 @@ public sealed class PanelModel : Observable
     public WindowKey? FrontWindow { get; private set; }
 
     public CompanionService Service => service;
+    public Connection? Connection { get; }
+    public ConnectionBadge? Badge { get; }
+    public ICommand OpenConnection { get; }
     public Workspace? Chosen { get; private set; }
     public Page Page { get => page; private set => Set(ref page, value); }
 
@@ -74,6 +91,52 @@ public sealed class PanelModel : Observable
         if (Page is HomePage or EndPage) ShowHome(direction: 0);
         else if (Page is SavePage save) save.UpdateWindows();
         else if (Page is StartPage start) start.CheckAgain();
+        else if (Page is PcPage) ShowHome(direction: 0);
+        FollowConnection();
+    }
+
+    /// <summary>A workspace was started or ended from outside, or renamed in the library.</summary>
+    private void FollowService()
+    {
+        // An action of the panel shows its own result.
+        if (IsBusy) return;
+        var isOther = session != service.Session?.Id;
+        session = service.Session?.Id;
+        if (isOther && service.Active is { } active) Chosen = active;
+        if (Page is HomePage home) ShowHome(isOther ? null : home.Notice);
+        else if (Page is EndPage && isOther) ShowHome();
+        else if (Page is PcPage pc) pc.Update();
+    }
+
+    private void FollowConnection()
+    {
+        Badge?.Update();
+        if (Page is PcPage pc)
+        {
+            if (Connection!.Status is ConnectionStatus.Expired) ShowHome();
+            else pc.Update();
+        }
+        // Answered by itself, for example because the entry is gone from the library.
+        else if (Page is LinkPage link && !IsQuestion(link.Id)) ShowConnection();
+    }
+
+    private bool IsQuestion(Guid workspace) => Connection!.Sharings.Any(s => s.Workspace.Id == workspace && s.Kind == SharingKind.Question);
+
+    /// <summary>The next step of connecting, or what is connected.</summary>
+    public void ShowConnection()
+    {
+        if (Connection is not { } connection || IsBusy) return;
+        if (connection.Status is ConnectionStatus.SignedOut or ConnectionStatus.Expired) Show(new SignInPage(this));
+        else if (connection.Status == ConnectionStatus.NeedsPermission) Show(new AllowPage(this));
+        else if (connection.Sharings.FirstOrDefault(s => s.Kind == SharingKind.Question) is { } question) Show(new LinkPage(this, question));
+        else if (Page is not PcPage) Show(new PcPage(this));
+    }
+
+    public async Task WhileBusy(Func<Task> action)
+    {
+        IsBusy = true;
+        try { await action(); }
+        finally { IsBusy = false; }
     }
 
     public void ShowHome(Notice? notice = null, int direction = -1)
@@ -112,6 +175,7 @@ public sealed class PanelModel : Observable
         {
             var outcome = await service.Execute(command);
             FrontWindow = outcome.IsCarriedOut && command is StartCommand ? service.Session?.Placed.FirstOrDefault() : null;
+            session = service.Session?.Id;
             return outcome;
         }
         finally { IsBusy = false; }

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PersonalOS.Companion.Core.Cloud;
 using PersonalOS.Companion.Panel;
 using Page = PersonalOS.Companion.Panel.Page;
 
@@ -12,7 +13,7 @@ namespace PersonalOS.Companion.Tests;
 /// <summary>
 /// The panel with an invented desk. Every state is checked and, if SHOTS names a folder, saved as a picture.
 /// </summary>
-public sealed class PanelTests
+public sealed partial class PanelTests
 {
     private static readonly string Programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
@@ -32,6 +33,8 @@ public sealed class PanelTests
         public PanelWindow Window { get; private set; }
         public WindowKey Chrome { get; }
         public WindowKey Code { get; }
+        public FakeCloud Cloud { get; } = new();
+        public Connection Connection { get; private set; }
 
         public Stage(IReadOnlyList<MonitorInfo>? monitors = null, bool isEmpty = false)
         {
@@ -42,7 +45,8 @@ public sealed class PanelTests
             Chrome = Open("Google Chrome", "Onlinekurs · Lektion 4 - Google Chrome", new(0, 0, 1920, 1152));
             var service = new CompanionService(Desktop, folder.Store);
             if (!isEmpty) service.Save("Programmieren", Desktop.Monitors, Arrangement.Capture(Desktop.Read()));
-            Model = new(service);
+            Connection = new(service, Cloud, folder.Store, "Schreibtisch");
+            Model = new(service, Connection);
             Window = new(Model);
         }
 
@@ -52,7 +56,9 @@ public sealed class PanelTests
         public void Restart()
         {
             Window.Close();
-            Model = new(new CompanionService(Desktop, folder.Store));
+            var service = new CompanionService(Desktop, folder.Store);
+            Connection = new(service, Cloud, folder.Store, "Schreibtisch");
+            Model = new(service, Connection);
             Window = new(Model);
         }
 
@@ -116,6 +122,7 @@ public sealed class PanelTests
         public void Dispose()
         {
             Window.Close();
+            Task.Run(async () => await Connection.DisposeAsync()).Wait();
             folder.Dispose();
         }
     }

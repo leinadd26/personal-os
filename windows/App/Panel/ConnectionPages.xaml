@@ -1,0 +1,112 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:panel="clr-namespace:PersonalOS.Companion.Panel">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <DataTemplate DataType="{x:Type panel:ConnectionBadge}">
+        <StackPanel Orientation="Horizontal">
+            <Path x:Name="Tick" Data="{StaticResource TickIcon}" Style="{StaticResource Icon}" Stroke="{StaticResource Mint}" Width="10" Height="10" Margin="0,1,6,0" Visibility="{Binding IsConnected, Converter={StaticResource IfTrue}}" />
+            <TextBlock x:Name="Text" Text="{Binding Text}" Style="{StaticResource Label}" Foreground="{StaticResource Accent}" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter TargetName="Text" Property="Foreground" Value="{StaticResource Mint}" /></DataTrigger>
+            <DataTrigger Binding="{Binding IsQuiet}" Value="True"><Setter TargetName="Text" Property="Foreground" Value="{StaticResource Faint}" /></DataTrigger>
+            <DataTrigger Binding="{Binding NeedsAttention}" Value="True"><Setter TargetName="Text" Property="Foreground" Value="{StaticResource Amber}" /></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SharedRow">
+        <CheckBox Style="{StaticResource ChoiceBase}" IsChecked="{Binding IsShared}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}">
+            <DockPanel>
+                <Path DockPanel.Dock="Left" Data="{StaticResource ScreenIcon}" Style="{StaticResource Icon}" Stroke="#BCB6FF" Margin="2,0,12,0" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Detail}" />
+                </StackPanel>
+            </DockPanel>
+        </CheckBox>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type panel:SignInPage}">
+        <StackPanel Margin="19,12,19,17">
+            <Button Style="{StaticResource Quietly}" Command="{Binding Back}" HorizontalAlignment="Left" Margin="-8,-4,0,4" Padding="8,6" AutomationProperties.Name="Zurück">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="{StaticResource BackIcon}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,1,8,0" />
+                    <TextBlock Text="Zurück" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="PC verbinden" Style="{StaticResource Title}" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" Margin="0,4,0,14" />
+            <TextBlock Text="E-Mail" Style="{StaticResource Label}" Margin="0,0,0,6" />
+            <TextBox Style="{StaticResource Field}" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" MaxLength="254" AutomationProperties.Name="E-Mail" AutomationProperties.AutomationId="email" panel:FirstFocus.IsOn="True">
+                <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SignIn}" /></TextBox.InputBindings>
+            </TextBox>
+            <TextBlock Text="Passwort" Style="{StaticResource Label}" Margin="0,12,0,6" />
+            <PasswordBox Style="{StaticResource SecretField}" panel:Password.Page="{Binding}" AutomationProperties.Name="Passwort" AutomationProperties.AutomationId="password">
+                <PasswordBox.InputBindings><KeyBinding Key="Return" Command="{Binding SignIn}" /></PasswordBox.InputBindings>
+            </PasswordBox>
+            <TextBlock Text="{Binding Problem}" Style="{StaticResource Paragraph}" Foreground="{StaticResource Amber}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive"
+                       Visibility="{Binding HasProblem, Converter={StaticResource IfTrue}}" />
+            <Button Style="{StaticResource Primary}" Command="{Binding SignIn}" Margin="0,16,0,0"><TextBlock Text="{Binding SignInText}" /></Button>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type panel:AllowPage}">
+        <StackPanel Margin="19,17,19,17">
+            <TextBlock Text="Steuerung erlauben?" Style="{StaticResource Title}" />
+            <TextBlock Text="Dein iPhone kann auf diesem PC Workspaces starten, wechseln und beenden." Style="{StaticResource Paragraph}" Margin="0,4,0,12" />
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-6,0">
+                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource SharedRow}" Focusable="False" Margin="6,0" />
+            </ScrollViewer>
+            <TextBlock Style="{StaticResource Label}" Foreground="{StaticResource Faint}" TextWrapping="Wrap" LineHeight="18" Margin="0,10,0,0"
+                       Text="Geteilt werden Name, Programme und Anordnung, auch von neuen Workspaces. Dateipfade und Browseradressen bleiben auf diesem PC." />
+            <Button Style="{StaticResource Primary}" Command="{Binding Allow}" Margin="0,16,0,0"><TextBlock Text="Verbinden und erlauben" /></Button>
+            <Button Style="{StaticResource Secondary}" Command="{Binding Cancel}" Content="Abbrechen" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type panel:LinkPage}">
+        <StackPanel Margin="19,17,19,17">
+            <TextBlock Text="Workspace zuordnen" Style="{StaticResource Label}" />
+            <TextBlock Text="{Binding Name}" Style="{StaticResource Title}" Margin="0,2,0,0" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" Margin="0,8,0,16" />
+            <Button Style="{StaticResource Primary}" Command="{Binding Link}"><TextBlock Text="{Binding LinkText}" TextTrimming="CharacterEllipsis" Margin="10,0" /></Button>
+            <TextBlock Text="{Binding LinkDetail}" Style="{StaticResource Label}" Foreground="{StaticResource Faint}" TextWrapping="Wrap" LineHeight="18" Margin="0,7,0,9" />
+            <Button Style="{StaticResource Secondary}" Command="{Binding Separate}" Content="Separat anlegen" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type panel:PcPage}">
+        <StackPanel Margin="19,17,19,17">
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" Margin="0,4,0,2" />
+            <TextBlock Text="{Binding Account}" Style="{StaticResource Detail}" Margin="0,0,0,12" />
+            <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-6,0">
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="6,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SharedRow}" Focusable="False" Visibility="{Binding IsChoice, Converter={StaticResource IfTrue}}" />
+                                <Button Style="{StaticResource Quietly}" Background="{StaticResource Raised}" Command="{Binding Ask}" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,2"
+                                        AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="Zuordnen" Visibility="{Binding IsQuestion, Converter={StaticResource IfTrue}}">
+                                    <DockPanel>
+                                        <Path DockPanel.Dock="Left" Data="{StaticResource ScreenIcon}" Style="{StaticResource Icon}" Stroke="{StaticResource Amber}" Margin="0,0,12,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="Zuordnen" Foreground="{StaticResource Amber}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Detail}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Button Style="{StaticResource Primary}" Command="{Binding Home}" Margin="0,16,0,0"><TextBlock Text="Zum Workspace" /></Button>
+            <Button Style="{StaticResource Secondary}" Command="{Binding Disconnect}" Content="PC trennen" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

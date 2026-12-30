@@ -394,6 +394,17 @@ public sealed class ConnectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ThePhoneOpensClosedPrograms()
+    {
+        var work = Save("Programmieren");
+        await Connect();
+        desktop.Close(code);
+        desktop.Programs["Code"] = () => desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500));
+        Assert.Equal(new(RemoteStatus.Done, null, 2, 2), (await Ask(RemoteAction.Start, work)).Result);
+        Assert.Equal(1, desktop.Log.Count(l => l == "open Code"));
+    }
+
+    [Fact]
     public async Task WhatNeedsALookAtTheDeskIsNotGuessed()
     {
         var work = Save("Programmieren");

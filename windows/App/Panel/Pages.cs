@@ -28,7 +28,7 @@ public sealed class HomePage : Page
 {
     private Notice? notice;
     private Picture picture;
-    private bool isArranging;
+    private bool isArranging, isOpening;
     private IReadOnlyList<WindowDrift> drifts;
 
     public HomePage(PanelModel panel, Notice? notice = null) : base(panel)
@@ -57,14 +57,14 @@ public sealed class HomePage : Page
     public bool CanStart => HasWorkspace && (!IsActive || IsChanged);
     public string Name => Chosen?.Name ?? "Dein Desktop";
     public string Tag => IsChanged ? "Anordnung geändert" : IsActive ? "Workspace aktiv" : IsEmpty ? "Gerade geöffnet" : "Workspace";
-    public string StartText => isArranging ? "Wird angeordnet …" : IsChanged ? "Erneut anwenden" : Panel.Service.Session is null ? "Workspace starten" : "Hierher wechseln";
+    public string StartText => isOpening ? "Programme werden geöffnet …" : isArranging ? "Wird angeordnet …" : IsChanged ? "Erneut anwenden" : Panel.Service.Session is null ? "Workspace starten" : "Hierher wechseln";
     public Notice? Notice { get => notice; private set { if (Set(ref notice, value)) Changed(nameof(HasNotice)); } }
     public bool HasNotice => Notice is not null;
     public Picture Picture { get => picture; private set => Set(ref picture, value); }
 
     public void Update(Notice? notice = null)
     {
-        isArranging = false;
+        isArranging = isOpening = false;
         Notice = notice;
         drifts = Panel.Service.ReviewSession();
         Picture = Resting();
@@ -77,6 +77,7 @@ public sealed class HomePage : Page
         var ids = check.Windows.Where(w => w.Window is not null).ToDictionary(w => w.Window!.Key, w => w.Saved.Id);
         var now = Arrangement.Capture(check.Desktop).Select(w => ids.TryGetValue(w.LastSeen!, out var id) ? w with { Id = id } : w);
         isArranging = true;
+        isOpening = check.OpensPrograms;
         Changed(nameof(StartText));
         Notice = null;
         Picture = Picture.Of(check.Desktop.Monitors, now);
@@ -260,10 +261,10 @@ public sealed class StartPage : Page
     public ObservableCollection<Question> Questions { get; } = [];
     public string? MonitorText { get; private set; }
     public bool HasMonitorText => MonitorText is not null;
-    private bool CanStart => Questions.Count < workspace.Windows.Count || Questions.Any(q => q.Selected is not null);
+    private bool CanStart => Questions.Count < workspace.Windows.Count || Questions.Any(q => q.Selected is not null || q.WillOpen);
 
     public string StartText => !CanStart ? "Kein Fenster geöffnet"
-        : Questions.Any(q => q.Selected is null) ? "Ohne fehlende Fenster starten"
+        : Questions.Any(q => q.Selected is null && !q.WillOpen) ? "Ohne fehlende Fenster starten"
         : "Workspace starten";
 
     public void CheckAgain()
@@ -287,7 +288,7 @@ public sealed class StartPage : Page
         var settled = check.Windows.Where(w => w.Kind == MatchKind.Found && !chosen.ContainsKey(w.Saved.Id)).Select(w => w.Window!.Key).ToHashSet();
         var free = check.Desktop.Windows.Where(w => !settled.Contains(w.Key)).ToList();
         foreach (var match in check.Windows.Where(w => w.Kind != MatchKind.Found || chosen.ContainsKey(w.Saved.Id)))
-            Questions.Add(new(this, match, free));
+            Questions.Add(new(this, match, free, check.Openable.Contains(match.Saved.Id)));
         Refresh();
     }
 
@@ -312,11 +313,13 @@ public sealed class StartPage : Page
     public sealed class Question : Observable
     {
         private readonly StartPage page;
+        private readonly bool canOpen;
         private DesktopWindow? selected;
         private bool showsOthers;
 
-        public Question(StartPage page, WindowMatch match, IReadOnlyList<DesktopWindow> free)
+        public Question(StartPage page, WindowMatch match, IReadOnlyList<DesktopWindow> free, bool canOpen)
         {
+            this.canOpen = canOpen;
             this.page = page;
             Saved = match.Saved;
             selected = match.Window;
@@ -330,7 +333,9 @@ public sealed class StartPage : Page
         public SavedWindow Saved { get; }
         public string AppName => Saved.AppName;
         public string AppPath => Saved.AppPath;
-        public string Detail => Options.Count > 1 ? "Welches Fenster soll es sein?" : Options.Count == 1 ? "Dieses Fenster verwenden?" : "Ist gerade nicht geöffnet";
+        public string Detail => Options.Count > 1 ? "Welches Fenster soll es sein?" : Options.Count == 1 ? "Dieses Fenster verwenden?" : WillOpen ? "Wird beim Start geöffnet" : "Ist gerade nicht geöffnet";
+        /// <summary>Not open, but the start opens it.</summary>
+        public bool WillOpen => canOpen && Selected is null;
         public string? Remembered => Saved.Label == "" ? null : $"Gespeichert als „{Saved.Label}“";
         public IReadOnlyList<Option> Options { get; }
         public IReadOnlyList<Option> Others { get; }

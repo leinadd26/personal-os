@@ -34,6 +34,8 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **`IDesktop` kann nichts schließen.** Es gibt dort kein Schließen, kein Beenden und keine Wiedergabe.
 
+**Ein Start öffnet, was fehlt** (`Core/Opening.cs`, `App/Native/Programs.cs`). Geöffnet wird nur, was beim Speichern auf diesem Desktop stand, ohne Argumente und nie als Administrator. Von außen kommt weiterhin nur die ID des Workspace. Erst wenn alles andere geklärt ist, wird etwas geöffnet; gewartet wird höchstens 25 Sekunden. Fenster, die sich danach selbst verschieben oder einem anderen Platz machen (Ladefenster), werden verfolgt. Beim Wiederherstellen des Desktops bleiben sie offen und werden minimiert.
+
 **Autostart nur für den angemeldeten Benutzer.** Beim ersten Öffnen trägt sich die App unter `HKCU\…\Run` ein, danach entscheidet nur noch der Schalter im Tray-Menü oder Windows selbst. Aus einem temporären Ordner heraus (direkt aus dem ZIP) wird nichts eingetragen.
 
 **Neue Versionen übernehmen selbst.** Liegt am Platz der laufenden EXE eine andere, startet die App diese und beendet sich, aber nie bei offenem Fenster oder während einer Aktion. `ablegen.sh <zip> <Ordner>` legt einen Build so ab. Es wird nichts heruntergeladen.
@@ -54,7 +56,7 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 ## Einschränkungen
 
-- Fenster müssen bereits geöffnet sein. Tabs und Projekte werden nicht wiederhergestellt.
+- Tabs und Projekte werden nicht wiederhergestellt. Ein geöffnetes Programm zeigt, was es selbst zeigt.
 - Fenster mit Administratorrechten lassen sich nicht verschieben, das wird gemeldet.
 - Fenster auf anderen virtuellen Desktops gelten als nicht geöffnet.
 - Die EXE ist nicht signiert, deshalb warnt SmartScreen beim ersten Start.

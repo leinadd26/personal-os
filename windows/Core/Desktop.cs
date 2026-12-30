@@ -40,7 +40,7 @@ public enum MoveResult
 }
 
 /// <summary>
-/// The only way to touch windows. It cannot close anything, end a program or control playback.
+/// The only way to touch windows. It can open a program, but not close anything, end a program or control playback.
 /// </summary>
 public interface IDesktop
 {
@@ -59,4 +59,11 @@ public interface IDesktop
 
     /// <summary>Puts windows on top of each other, the first one in front.</summary>
     void Stack(IReadOnlyList<WindowKey> frontToBack);
+
+    /// <summary>Whether the program of a saved window is still installed.</summary>
+    bool CanOpen(SavedWindow window);
+
+    /// <summary>Opens the program of a saved window. Its window appears some time later, or never.</summary>
+    /// <returns>False if it could not be started.</returns>
+    bool Open(SavedWindow window);
 }

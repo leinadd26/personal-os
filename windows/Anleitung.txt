@@ -16,8 +16,9 @@ ANORDNUNG SPEICHERN
 3. Gib einen Namen ein, wähle einzelne Fenster ab und speichere.
 
 STARTEN UND BEENDEN
-- "Workspace starten" ordnet die Fenster an und minimiert alle anderen.
-  Die Programme müssen dafür schon geöffnet sein. Musik läuft weiter.
+- "Workspace starten" öffnet fehlende Programme, ordnet die Fenster an und
+  minimiert alle anderen. Musik läuft weiter. Ein neu geöffnetes Programm
+  zeigt, was es beim Öffnen selbst zeigt, nicht unbedingt dasselbe Projekt.
 - "Workspace beenden" bietet zwei Wege: den Desktop von vorher
   wiederherstellen oder alles so lassen.
 - "Anordnung geändert" erscheint, wenn die Fenster eines aktiven Workspace

@@ -303,6 +303,21 @@ public sealed partial class PanelTests
     });
 
     [Fact]
+    public void ClosedProgramsAreOpenedWithoutAQuestion() => Show(stage =>
+    {
+        stage.Relax();
+        stage.Desktop.Close(stage.Code);
+        stage.Desktop.Programs["Visual Studio Code"] = () => Task.Delay(900).ContinueWith(_ => stage.Open("Visual Studio Code", "Willkommen", new(10, 10, 700, 500)));
+        stage.Page<HomePage>().Start.Execute(null);
+        Assert.Equal("Programme werden geöffnet …", stage.Page<HomePage>().StartText);
+        Wait(700);
+        stage.Shoot("26-programme-oeffnen");
+        Until(() => !stage.Model.IsBusy && stage.Page<HomePage>().HasNotice);
+        Assert.Equal("2 Fenster angeordnet. 2 weitere minimiert.", stage.Page<HomePage>().Notice!.Text);
+        Assert.True(stage.Page<HomePage>().IsActive);
+    });
+
+    [Fact]
     public void APartialStartSaysWhatIsMissingAndLeadsBack() => Show(stage =>
     {
         stage.Relax();

@@ -28,12 +28,22 @@ public sealed class FakeDesktop(IReadOnlyList<MonitorInfo> monitors) : IDesktop
         var id = next++;
         var key = new WindowKey(id, id, 1);
         var monitor = Core.Monitors.Containing(frame, Monitors);
-        windows.Insert(0, new(key, app.ToLowerInvariant(), app, path ?? $@"C:\Apps\{app}.exe", "Window", title, state, state == WindowState.Maximized ? monitor.WorkArea : frame, frame));
+        lock (gate) windows.Insert(0, new(key, app.ToLowerInvariant(), app, path ?? $@"C:\Apps\{app}.exe", "Window", title, state, state == WindowState.Maximized ? monitor.WorkArea : frame, frame));
         return key;
     }
 
+    /// <summary>What happens when an installed program is started, by its name.</summary>
+    public Dictionary<string, Action> Programs { get; } = [];
+    public bool CanOpen(SavedWindow window) => Programs.ContainsKey(window.AppName);
+    public bool Open(SavedWindow window)
+    {
+        lock (gate) Log.Add($"open {window.AppName}");
+        Programs[window.AppName]();
+        return true;
+    }
+
     /// <summary>What a user does by hand.</summary>
-    public void Close(WindowKey key) => windows.RemoveAll(w => w.Key == key);
+    public void Close(WindowKey key) { lock (gate) windows = [.. windows.Where(w => w.Key != key)]; }
     public void Rename(WindowKey key, string title) => Change(key, w => w with { Title = title });
     public void Drag(WindowKey key, PixelRect frame, WindowState state = WindowState.Normal) => Change(key, w => w with { State = state, Frame = frame, NormalFrame = frame });
 

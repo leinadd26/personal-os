@@ -24,6 +24,9 @@ public sealed class CompanionService
         ReviewSession();
     }
 
+    /// <summary>How long opened programs may take.</summary>
+    public Patience Patience { get; init; } = new();
+
     /// <summary>After every change to a workspace or the session, on whatever thread it happened.</summary>
     public event Action? Changed;
 
@@ -129,7 +132,8 @@ public sealed class CompanionService
         var now = desktop.Read();
         var monitors = Monitors.Match(workspace.Monitors, now.Monitors);
         var missing = Monitors.InOrder(workspace.Monitors.Where(m => !monitors.ContainsKey(m.Id) && workspace.Windows.Any(w => w.MonitorId == m.Id)));
-        return new(workspace, now, Matching.Match(workspace.Windows, now.Windows, chosen), monitors, missing);
+        var windows = Matching.Match(workspace.Windows, now.Windows, chosen);
+        return new(workspace, now, windows, monitors, missing, windows.Where(w => w.Kind == MatchKind.Missing && desktop.CanOpen(w.Saved)).Select(w => w.Saved.Id).ToHashSet());
     }
 
     /// <summary>Carries out one command at a time.</summary>
@@ -163,10 +167,23 @@ public sealed class CompanionService
         if (Find(command.WorkspaceId) is not { } workspace || workspace.Revision != command.ExpectedRevision) return new(OutcomeKind.Outdated);
         var check = Check(workspace, command.Chosen);
         var matches = check.Windows.Where(w => w.Kind == MatchKind.Found).ToList();
-        if (matches.Count == 0 && check.Windows.All(w => w.Kind == MatchKind.Missing)) return new(OutcomeKind.WindowMissing, 0, workspace.Windows.Count);
+        if (check.Windows.All(check.IsMissing)) return new(OutcomeKind.WindowMissing, 0, workspace.Windows.Count);
         if (check.MissingMonitors.Count > 0 && !command.AllowOtherMonitor) return new(OutcomeKind.MonitorMissing, 0, workspace.Windows.Count);
         if (check.Windows.Any(w => w.Kind == MatchKind.Unsure)) return new(OutcomeKind.NeedsChoice, 0, workspace.Windows.Count);
-        if (matches.Count < check.Windows.Count && !command.AllowMissing) return new(OutcomeKind.WindowMissing, 0, workspace.Windows.Count);
+        if (check.Windows.Any(check.IsMissing) && !command.AllowMissing) return new(OutcomeKind.WindowMissing, 0, workspace.Windows.Count);
+
+        var results = new ConcurrentDictionary<WindowKey, MoveResult>();
+        // Only once everything else is settled. What was open before they came is the desktop to return to.
+        var opening = new Opening(desktop, Patience, check.Desktop.Windows.Select(w => w.Key));
+        var toOpen = check.Windows.Where(w => check.Openable.Contains(w.Saved.Id)).Select(w => w.Saved).ToList();
+        if (toOpen.Count > 0)
+        {
+            matches.AddRange(opening.Open(toOpen));
+            // In the order of the workspace, front to back.
+            matches = [.. workspace.Windows.Select(w => matches.FirstOrDefault(m => m.Saved.Id == w.Id)).OfType<WindowMatch>()];
+            if (!desktop.IsUsable) return new(OutcomeKind.Locked);
+            if (matches.Count == 0) return new(OutcomeKind.Failed, 0, workspace.Windows.Count, 0, Problems());
+        }
 
         // The way back is on disk before the first window moves.
         var before = Session;
@@ -175,12 +192,8 @@ public sealed class CompanionService
         SetSession(new(before?.Id ?? Guid.NewGuid(), workspace.Id, workspace.Revision, time.GetUtcNow(),
             before?.Original ?? now, now, before?.WorkspaceId, [.. matches.Select(m => m.Window!.Key)]));
 
-        var results = new ConcurrentDictionary<WindowKey, MoveResult>();
-        Parallel.ForEach(matches, match =>
-        {
-            var monitor = check.Monitors.GetValueOrDefault(match.Saved.MonitorId) ?? Monitors.Primary(now.Monitors);
-            results[match.Window!.Key] = desktop.Place(match.Window.Key, match.Saved.Frame.In(monitor.WorkArea), match.Saved.IsMaximized);
-        });
+        Place(matches);
+        if (toOpen.Count > 0) Settle();
         var arranged = results.Values.Count(r => r == MoveResult.Done);
         if (results.Values.All(r => r is not (MoveResult.Done or MoveResult.Elsewhere)))
         {
@@ -188,20 +201,59 @@ public sealed class CompanionService
             return new(OutcomeKind.Failed, 0, workspace.Windows.Count, 0, Problems());
         }
 
-        var others = now.Windows.Where(w => w.State != WindowState.Minimized && !results.ContainsKey(w.Key)).ToList();
+        // Programs that were just opened may have brought more windows than one.
+        var others = (toOpen.Count > 0 ? desktop.Read() : now).Windows.Where(w => w.State != WindowState.Minimized && !results.ContainsKey(w.Key)).ToList();
         var minimized = MinimizeAll(others, out var stubborn);
         desktop.Stack([.. matches.Select(m => m.Window!.Key).Where(k => results[k] is MoveResult.Done or MoveResult.Elsewhere)]);
 
         var after = desktop.Read();
-        SetSession(Session! with { Arranged = after with { Windows = [.. after.Windows.Where(w => results.ContainsKey(w.Key))] } });
+        SetSession(Session! with { Placed = [.. matches.Select(m => m.Window!.Key)], Arranged = after with { Windows = [.. after.Windows.Where(w => results.ContainsKey(w.Key))] } });
         isUnconfirmed = false;
 
         var problems = Problems().Concat(stubborn).ToList();
         return new(problems.Count == 0 ? OutcomeKind.Done : OutcomeKind.Partial, arranged, workspace.Windows.Count, minimized, problems);
 
+        PixelRect FrameOf(SavedWindow saved) =>
+            saved.Frame.In((check.Monitors.GetValueOrDefault(saved.MonitorId) ?? Monitors.Primary(check.Desktop.Monitors)).WorkArea);
+
+        void Place(IEnumerable<WindowMatch> windows) => Parallel.ForEach(windows, match =>
+            results[match.Window!.Key] = desktop.Place(match.Window.Key, FrameOf(match.Saved), match.Saved.IsMaximized));
+
+        // Some programs put their window back where it was last, or show a small one first that makes way for the real one.
+        void Settle()
+        {
+            for (var round = 0; round < 4; round++)
+            {
+                Thread.Sleep(Patience.Steady);
+                var seen = desktop.Read();
+                var opened = matches.Where(m => check.Openable.Contains(m.Saved.Id)).ToList();
+                var gone = opened.Where(m => seen.Find(m.Window!.Key) is null).ToList();
+                var moved = opened.Except(gone).Where(m => results[m.Window!.Key] == MoveResult.Done && !IsInPlace(m, seen.Find(m.Window.Key)!)).ToList();
+                if (gone.Count == 0 && moved.Count == 0) return;
+                Place(moved);
+                if (gone.Count == 0) continue;
+                var successors = opening.Await([.. gone.Select(m => m.Saved)]);
+                foreach (var next in successors)
+                {
+                    var index = matches.FindIndex(m => m.Saved.Id == next.Saved.Id);
+                    results.TryRemove(matches[index].Window!.Key, out _);
+                    matches[index] = next;
+                }
+                Place(successors);
+                foreach (var lost in gone.Where(m => successors.All(s => s.Saved.Id != m.Saved.Id))) results[lost.Window!.Key] = MoveResult.Gone;
+                if (successors.Count > 0) workspace = Remember(workspace, matches);
+                if (successors.Count < gone.Count) return;
+            }
+        }
+
+        bool IsInPlace(WindowMatch match, DesktopWindow window) => match.Saved.IsMaximized
+            ? window.State == WindowState.Maximized
+            : window.State == WindowState.Normal && window.Frame.Distance(FrameOf(match.Saved)) <= 40;
+
         List<WindowProblem> Problems() =>
         [
-            .. check.Windows.Where(w => w.Kind == MatchKind.Missing).Select(w => new WindowProblem(w.Saved.AppName, w.Saved.Label, Problem.Missing)),
+            .. check.Windows.Where(w => w.Kind == MatchKind.Missing && matches.All(m => m.Saved.Id != w.Saved.Id))
+                .Select(w => new WindowProblem(w.Saved.AppName, w.Saved.Label, check.IsMissing(w) ? Problem.Missing : Problem.NotOpened)),
             .. matches.Where(m => results[m.Window!.Key] != MoveResult.Done).Select(m => Describe(m.Window!, results[m.Window!.Key])),
         ];
     }

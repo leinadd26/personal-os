@@ -197,6 +197,139 @@ public sealed class SessionTests : IDisposable
         Assert.Null(service.Session);
     }
 
+    // MARK: Opening programs
+
+    private void Hurry() => service = new(desktop, folder.Store)
+    {
+        Patience = new() { Limit = TimeSpan.FromMilliseconds(1200), Steady = TimeSpan.FromMilliseconds(60), Pause = TimeSpan.FromMilliseconds(5) },
+    };
+
+    private static void Later(int milliseconds, Action action) => _ = Task.Delay(milliseconds).ContinueWith(_ => action());
+
+    [Fact]
+    public async Task ClosedProgramsAreOpenedAndArranged()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        Relax();
+        desktop.Close(code);
+        desktop.Close(chrome);
+        var before = desktop.Read();
+        desktop.Programs["Code"] = () => Later(150, () => desktop.Open("Code", "Willkommen", new(10, 10, 700, 500)));
+        desktop.Programs["Chrome"] = () => Later(50, () => desktop.Open("Chrome", "Neuer Tab", new(30, 10, 700, 500)));
+        Assert.Null(service.Check(work).Obstacle);
+        var outcome = await Start(work);
+        Assert.Equal((OutcomeKind.Done, 2, 2, 2), (outcome.Kind, outcome.Arranged, outcome.Total, outcome.Minimized));
+        var windows = desktop.Read().Windows;
+        Assert.Equal(new(-1920, 0, 1920, 1200), windows.Single(w => w.AppName == "Code").Frame);
+        Assert.Equal(new(0, 0, 1920, 1152), windows.Single(w => w.AppName == "Chrome").Frame);
+        Assert.Equal(1, desktop.Log.Count(l => l == "open Code"));
+
+        // Back to the desktop from before: what was opened stays open, minimized.
+        Assert.Equal(OutcomeKind.Done, (await End(restore: true)).Kind);
+        AssertSame(before);
+        Assert.All(desktop.Read().Windows.Where(w => w.AppName is "Code" or "Chrome"), w => Assert.Equal(WindowState.Minimized, w.State));
+    }
+
+    [Fact]
+    public async Task AProgramThatStaysAwayIsReportedAndTheRestIsArranged()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        desktop.Close(code);
+        desktop.Programs["Code"] = () => { };
+        var outcome = await Start(work);
+        Assert.Equal((OutcomeKind.Partial, 1, 2), (outcome.Kind, outcome.Arranged, outcome.Total));
+        Assert.Equal(("Code", Problem.NotOpened), (outcome.Problems!.Single().AppName, outcome.Problems!.Single().Problem));
+    }
+
+    [Fact]
+    public async Task IfNothingOpensTheDesktopStays()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        var before = Relax();
+        desktop.Close(code);
+        desktop.Close(chrome);
+        desktop.Programs["Code"] = desktop.Programs["Chrome"] = () => { };
+        Assert.Equal(OutcomeKind.Failed, (await Start(work)).Kind);
+        Assert.Null(service.Session);
+        AssertSame(before with { Windows = [.. before.Windows.Where(w => w.Key != code && w.Key != chrome)] });
+    }
+
+    /// <summary>As Discord does: a small window first, then the real one.</summary>
+    [Fact]
+    public async Task AWindowThatMakesWayIsFollowed()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        desktop.Close(code);
+        desktop.Programs["Code"] = () =>
+        {
+            var splash = desktop.Open("Code", "Wird geladen", new(500, 500, 300, 300));
+            Later(95, () => { desktop.Close(splash); Later(100, () => desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500))); });
+        };
+        var outcome = await Start(work);
+        Assert.Equal((OutcomeKind.Done, 2), (outcome.Kind, outcome.Arranged));
+        var window = desktop.Read().Windows.Single(w => w.AppName == "Code");
+        Assert.Equal(new(-1920, 0, 1920, 1200), window.Frame);
+        Assert.Contains(window.Key, service.Session!.Placed);
+    }
+
+    /// <summary>Some programs put their window back where it was last, a moment after it appeared.</summary>
+    [Fact]
+    public async Task AWindowThatMovesItselfIsPutBack()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        desktop.Close(code);
+        desktop.Programs["Code"] = () =>
+        {
+            var window = desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500));
+            Later(100, () => desktop.Drag(window, new(77, 77, 640, 480)));
+        };
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Equal(new(-1920, 0, 1920, 1200), desktop.Read().Windows.Single(w => w.AppName == "Code").Frame);
+    }
+
+    [Fact]
+    public async Task TwoWindowsOfOneProgramAreOpenedOneAfterTheOther()
+    {
+        Hurry();
+        var second = desktop.Open("Code", "Karo", new(0, 0, 900, 900));
+        var work = Save("Zwei Projekte");
+        desktop.Close(code);
+        desktop.Close(second);
+        var titles = new Queue<string>(["Karo", "PersonalOS"]);
+        desktop.Programs["Code"] = () => desktop.Open("Code", titles.Dequeue(), new(10, 10, 700, 500));
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        // By their titles, not by who came first.
+        Assert.Equal(new(0, 0, 900, 900), desktop.Read().Windows.Single(w => w.Title == "Karo").Frame);
+        Assert.Equal(new(-1920, 0, 1920, 1200), desktop.Read().Windows.Single(w => w.Title == "PersonalOS").Frame);
+    }
+
+    [Fact]
+    public async Task NothingIsOpenedWhileSomethingElseStandsInTheWay()
+    {
+        Hurry();
+        var work = Save("Programmieren");
+        desktop.Close(code);
+        desktop.Programs["Code"] = () => desktop.Open("Code", "PersonalOS", new(0, 0, 700, 500));
+        desktop.Monitors = [FakeDesktop.Main];
+        Assert.Equal(OutcomeKind.MonitorMissing, (await Start(work)).Kind);
+        desktop.Monitors = [FakeDesktop.Left, FakeDesktop.Main];
+        desktop.IsUsable = false;
+        Assert.Equal(OutcomeKind.Locked, (await Start(work)).Kind);
+        desktop.IsUsable = true;
+        await service.Execute(new StartCommand(work.Id, 7, null));
+        Assert.DoesNotContain("open Code", desktop.Log);
+
+        // Locked while the program was on its way.
+        desktop.Programs["Code"] = () => Later(20, () => desktop.IsUsable = false);
+        Assert.Equal(OutcomeKind.Locked, (await Start(work)).Kind);
+        Assert.Null(service.Session);
+    }
+
     [Fact]
     public async Task AnUnclearWindowIsAskedForOnceAndThenRemembered()
     {

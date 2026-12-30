@@ -133,6 +133,55 @@ public sealed class RealWindowsTests : IDisposable
         Assert.Equal(MoveResult.Gone, desktop.Minimize(key));
     }
 
+    /// <summary>The real program is started and its real window goes to its place, on the other monitor.</summary>
+    [Fact]
+    public async Task AClosedProgramIsOpenedAndArranged()
+    {
+        using var folder = new TemporaryFolder();
+        var program = Open("Editor", Part(side, 0.1, 0.1, 0.5, 0.6));
+        var place = Part(side, 0.5, 0, 0.5, 1);
+        desktop.Place(this["Editor"].Key, place, false);
+        var service = new CompanionService(desktop, folder.Store);
+        var work = service.Save("Programmieren", desktop.Read().Monitors, Arrangement.Capture(desktop.Read()))!;
+        program.StandardInput.Close();
+        Assert.True(program.WaitForExit(3000));
+        Assert.Empty(desktop.Read().Windows);
+
+        var elsewhere = Part(main, 0.3, 0.3, 0.3, 0.3);
+        Environment.SetEnvironmentVariable("PERSONAL_OS_TEST_WINDOW", $"{mark} Editor|{elsewhere.X}|{elsewhere.Y}|{elsewhere.Width}|{elsewhere.Height}|Normal|0");
+        try
+        {
+            var outcome = await service.Execute(new StartCommand(work.Id, 1, null));
+            Assert.True(outcome.Kind == OutcomeKind.Done, string.Join(", ", outcome.Problems ?? []));
+            Assert.InRange(this["Editor"].Frame.Distance(place), 0, 1);
+            Assert.Equal([this["Editor"].Key], service.Session!.Placed);
+            // Never closed again, only out of the way.
+            await service.Execute(new EndCommand(service.Session.Id, false));
+            Assert.Equal(WindowState.Normal, this["Editor"].State);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PERSONAL_OS_TEST_WINDOW", null);
+            foreach (var window in desktop.Read().Windows) Process.GetProcessById(window.Key.ProcessId).Kill();
+        }
+    }
+
+    [Fact]
+    public void OnlyWhatIsInstalledCanBeOpened()
+    {
+        SavedWindow Saved(string id, string path) => new(Guid.NewGuid(), id, "A", path, "", "A", "", RelativeRect.Full, false, null);
+        Assert.False(desktop.CanOpen(Saved("a.exe|", @"C:\Gibt es nicht\a.exe")));
+        Assert.False(desktop.Open(Saved("a.exe|", @"C:\Gibt es nicht\a.exe")));
+        Assert.False(desktop.CanOpen(Saved("chrome.exe|chrome._crx_gibtesnicht", Environment.ProcessPath!)));
+        Assert.True(desktop.CanOpen(Saved("a.exe|", Environment.ProcessPath!)));
+        // An update moved it to another folder.
+        using var folder = new TemporaryFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "app-1.0.10"));
+        File.WriteAllText(Path.Combine(folder.Path, "app-1.0.10", "Chat.exe"), "");
+        Assert.True(desktop.CanOpen(Saved("chat.exe|", Path.Combine(folder.Path, "app-1.0.9", "Chat.exe"))));
+        Assert.False(desktop.CanOpen(Saved("other.exe|", Path.Combine(folder.Path, "app-1.0.9", "Other.exe"))));
+    }
+
     [Fact]
     public async Task TwoWorkspacesAndBackWithRealWindows()
     {

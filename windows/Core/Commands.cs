@@ -8,7 +8,7 @@ public abstract record Command(Guid? ExpectedSession);
 
 /// <summary>Starts a workspace or switches to it.</summary>
 /// <param name="Chosen">Windows picked by hand, by the ID of the saved window.</param>
-/// <param name="AllowMissing">Arrange the windows that are there if others are not.</param>
+/// <param name="AllowMissing">Arrange the windows that are there if others are not and their programs can't be opened.</param>
 /// <param name="AllowOtherMonitor">Put windows of an unplugged monitor on the main one.</param>
 public sealed record StartCommand(
     Guid WorkspaceId, int ExpectedRevision, Guid? ExpectedSession,
@@ -41,7 +41,13 @@ public enum OutcomeKind
     Failed,
 }
 
-public enum Problem { Missing, Closed, NotResponding, Protected, Elsewhere }
+public enum Problem
+{
+    Missing,
+    /// <summary>Its program was started, but no window came.</summary>
+    NotOpened,
+    Closed, NotResponding, Protected, Elsewhere,
+}
 
 public sealed record WindowProblem(string AppName, string Label, Problem Problem);
 
@@ -56,12 +62,18 @@ public sealed record Outcome(OutcomeKind Kind, int Arranged = 0, int Total = 0, 
 /// <summary>What a start would meet right now.</summary>
 public sealed record StartCheck(
     Workspace Workspace, DesktopSnapshot Desktop, IReadOnlyList<WindowMatch> Windows,
-    IReadOnlyDictionary<string, MonitorInfo> Monitors, IReadOnlyList<MonitorInfo> MissingMonitors)
+    IReadOnlyDictionary<string, MonitorInfo> Monitors, IReadOnlyList<MonitorInfo> MissingMonitors, IReadOnlySet<Guid> Openable)
 {
+    /// <summary>Not open, and its program can't be opened either.</summary>
+    public bool IsMissing(WindowMatch match) => match.Kind == MatchKind.Missing && !Openable.Contains(match.Saved.Id);
+
+    /// <summary>Programs that a start opens first.</summary>
+    public bool OpensPrograms => Windows.Any(w => w.Kind == MatchKind.Missing && !IsMissing(w));
+
     public OutcomeKind? Obstacle =>
-        Windows.All(w => w.Kind == MatchKind.Missing) ? OutcomeKind.WindowMissing
+        Windows.All(IsMissing) ? OutcomeKind.WindowMissing
         : MissingMonitors.Count > 0 ? OutcomeKind.MonitorMissing
         : Windows.Any(w => w.Kind == MatchKind.Unsure) ? OutcomeKind.NeedsChoice
-        : Windows.Any(w => w.Kind == MatchKind.Missing) ? OutcomeKind.WindowMissing
+        : Windows.Any(IsMissing) ? OutcomeKind.WindowMissing
         : null;
 }

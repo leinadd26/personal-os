@@ -238,6 +238,10 @@ public sealed class WindowsDesktop(Func<DesktopWindow, bool>? only = null) : IDe
         }
     }
 
+    public bool CanOpen(SavedWindow window) => Programs.CanOpen(window);
+
+    public bool Open(SavedWindow window) => Programs.Open(window);
+
     /// <summary>Gives the keyboard to a window, for the moment after the panel has closed.</summary>
     public static void Focus(WindowKey key)
     {

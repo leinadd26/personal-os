@@ -260,6 +260,7 @@ public static class Texts
     public static IReadOnlyList<string> Describe(IReadOnlyList<WindowProblem>? problems) => [.. (problems ?? []).Select(p => p.AppName + (p.Problem switch
     {
         Problem.Missing => " ist nicht geöffnet.",
+        Problem.NotOpened => " hat sich nicht geöffnet.",
         Problem.Closed => " wurde inzwischen geschlossen.",
         Problem.NotResponding => " reagiert gerade nicht.",
         Problem.Protected => " läuft mit Administratorrechten und lässt sich nicht verschieben.",

@@ -19,8 +19,10 @@ public static class Matching
     /// Certain is only: chosen by hand, the very same window, the only one with that title, or the only one left
     /// of its program. Everything else is a question, never a guess.
     /// </summary>
+    /// <param name="shows">Whether a window shows the saved project or tabs. Null if nobody knows.</param>
     public static IReadOnlyList<WindowMatch> Match(
-        IReadOnlyList<SavedWindow> saved, IReadOnlyList<DesktopWindow> open, IReadOnlyDictionary<Guid, WindowKey>? chosen = null)
+        IReadOnlyList<SavedWindow> saved, IReadOnlyList<DesktopWindow> open, IReadOnlyDictionary<Guid, WindowKey>? chosen = null,
+        Func<SavedWindow, DesktopWindow, bool?>? shows = null)
     {
         var found = new Dictionary<Guid, DesktopWindow>();
         var taken = new HashSet<WindowKey>();
@@ -35,8 +37,11 @@ public static class Matching
                 Take(window, match);
 
         foreach (var window in saved.Where(w => !found.ContainsKey(w.Id)))
-            if (open.FirstOrDefault(w => w.Key == window.LastSeen && SameApp(window, w)) is { } match && !taken.Contains(match.Key))
+            if (open.FirstOrDefault(w => w.Key == window.LastSeen && SameApp(window, w) && shows?.Invoke(window, w) != false) is { } match && !taken.Contains(match.Key))
                 Take(window, match);
+
+        foreach (var window in saved.Where(w => !found.ContainsKey(w.Id)))
+            if (Free(window).FirstOrDefault(w => shows?.Invoke(window, w) == true) is { } match) Take(window, match);
 
         foreach (var app in saved.Where(w => !found.ContainsKey(w.Id)).GroupBy(w => w.AppId).ToList())
         {
@@ -63,7 +68,7 @@ public static class Matching
         })];
 
         List<DesktopWindow> Free(SavedWindow window) =>
-            [.. open.Where(w => SameApp(window, w) && !taken.Contains(w.Key)).OrderByDescending(w => WindowTitle.Similarity(w.Label, window.Label))];
+            [.. open.Where(w => SameApp(window, w) && !taken.Contains(w.Key) && shows?.Invoke(window, w) != false).OrderByDescending(w => WindowTitle.Similarity(w.Label, window.Label))];
     }
 
     private static bool SameApp(SavedWindow saved, DesktopWindow window) => string.Equals(saved.AppId, window.AppId, StringComparison.OrdinalIgnoreCase);

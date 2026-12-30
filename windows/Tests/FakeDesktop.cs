@@ -23,21 +23,30 @@ public sealed class FakeDesktop(IReadOnlyList<MonitorInfo> monitors) : IDesktop
     public static FakeDesktop WithTwoMonitors() => new([Left, Main]);
 
     /// <summary>Opens a window in front of all others.</summary>
-    public WindowKey Open(string app, string title, PixelRect frame, WindowState state = WindowState.Normal, string? path = null)
+    public WindowKey Open(string app, string title, PixelRect frame, WindowState state = WindowState.Normal, string? path = null, string? appId = null)
     {
         var id = next++;
         var key = new WindowKey(id, id, 1);
         var monitor = Core.Monitors.Containing(frame, Monitors);
-        lock (gate) windows.Insert(0, new(key, app.ToLowerInvariant(), app, path ?? $@"C:\Apps\{app}.exe", "Window", title, state, state == WindowState.Maximized ? monitor.WorkArea : frame, frame));
+        lock (gate) windows.Insert(0, new(key, appId ?? app.ToLowerInvariant(), app, path ?? $@"C:\Apps\{app}.exe", "Window", title, state, state == WindowState.Maximized ? monitor.WorkArea : frame, frame));
         return key;
     }
 
     /// <summary>What happens when an installed program is started, by its name.</summary>
+    /// <summary>Projects by the name in the title.</summary>
+    public Dictionary<string, string> Projects { get; } = [];
+    public string? ProjectOf(string appId, string title) => Projects.GetValueOrDefault(title);
+    /// <summary>Null as long as there is no extension.</summary>
+    public Dictionary<WindowKey, WindowContent>? Tabs { get; set; }
+    public IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows) => Tabs;
+    /// <summary>What was asked for, in this order.</summary>
+    public List<WindowContent?> Opened { get; } = [];
     public Dictionary<string, Action> Programs { get; } = [];
     public bool CanOpen(SavedWindow window) => Programs.ContainsKey(window.AppName);
     public bool Open(SavedWindow window)
     {
         lock (gate) Log.Add($"open {window.AppName}");
+        Opened.Add(window.Content);
         Programs[window.AppName]();
         return true;
     }

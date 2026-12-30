@@ -60,10 +60,17 @@ public interface IDesktop
     /// <summary>Puts windows on top of each other, the first one in front.</summary>
     void Stack(IReadOnlyList<WindowKey> frontToBack);
 
+    /// <summary>The project an editor window shows, as its URI. Null for all other windows.</summary>
+    string? ProjectOf(string appId, string title);
+
+    /// <summary>The tabs of browser windows.</summary>
+    /// <returns>Null if the browser doesn't tell: it is closed or has no extension.</returns>
+    IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows);
+
     /// <summary>Whether the program of a saved window is still installed.</summary>
     bool CanOpen(SavedWindow window);
 
-    /// <summary>Opens the program of a saved window. Its window appears some time later, or never.</summary>
+    /// <summary>Opens the program of a saved window, with the same project or tabs. Its window appears some time later, or never.</summary>
     /// <returns>False if it could not be started.</returns>
     bool Open(SavedWindow window);
 }

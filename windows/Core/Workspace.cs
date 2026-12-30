@@ -12,10 +12,12 @@ public sealed record Workspace(
 
 /// <summary>One window of an arrangement. Windows are ordered from front to back.</summary>
 /// <param name="Frame">Relative to the work area. The normal position if the window is maximized.</param>
+/// <param name="Content">Project or tabs. Null if the program has none, or they could not be read.</param>
 /// <param name="LastSeen">The window it stood for last. Only valid as long as that window is open.</param>
 public sealed record SavedWindow(
     Guid Id, string AppId, string AppName, string AppPath, string ClassName, string Title,
-    string MonitorId, RelativeRect Frame, bool IsMaximized, WindowKey? LastSeen)
+    string MonitorId, RelativeRect Frame, bool IsMaximized, WindowKey? LastSeen,
+    WindowContent? Content = null)
 {
     public string Label => WindowTitle.WithoutApp(Title, AppName);
 

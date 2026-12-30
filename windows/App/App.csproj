@@ -7,6 +7,7 @@
     <AssemblyTitle>Personal OS</AssemblyTitle>
     <Product>Personal OS</Product>
     <UseWPF>true</UseWPF>
+    <StartupObject>PersonalOS.Companion.Program</StartupObject>
     <!-- Only for the symbol in the notification area. -->
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

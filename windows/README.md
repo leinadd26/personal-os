@@ -32,9 +32,11 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Nach einem Neustart oder Update wird verglichen, nicht gehandelt.** Die Sitzung merkt sich, wie die Fenster nach dem Start wirklich standen (`Session.Arranged`). Weicht der Desktop davon ab (`Core/Review.cs`), zeigt die Oberfläche „Anordnung geändert“ und bietet „Erneut anwenden“ an, das denselben geprüften `StartCommand` nutzt. Es zählen nur Fenster des Workspace.
 
+**Projekt und Tabs** (`Core/Contents.cs`) werden beim Speichern gemerkt und bleiben auf diesem PC. Das Projekt steht im Titel von Visual Studio Code, die Adresse dazu in dessen eigener Projektliste (`App/Native/Projects.cs`, nur gelesen). Chrome sperrt seine Sitzungsdatei, deshalb fragt der Companion die kleine Erweiterung in `Chrome-Erweiterung/`: Chrome startet dafür `PersonalOS.exe` ein zweites Mal ohne Fenster (Native Messaging), beide sprechen über eine Pipe, die nur dieser Benutzer öffnen kann (`App/Native/ChromeLink.cs`). Gefragt wird nur beim Speichern und beim Starten. Ein Fenster mit einem anderen Projekt oder anderen Tabs wird nicht ersetzt, sondern bleibt offen und wird minimiert. `RealContentTests` prüfen beides mit den echten Programmen, wenn `CODE_EXE`, `CHROME_EXE` (Chromium) und `EXTENSION` gesetzt sind.
+
 **`IDesktop` kann nichts schließen.** Es gibt dort kein Schließen, kein Beenden und keine Wiedergabe.
 
-**Ein Start öffnet, was fehlt** (`Core/Opening.cs`, `App/Native/Programs.cs`). Geöffnet wird nur, was beim Speichern auf diesem Desktop stand, ohne Argumente und nie als Administrator. Von außen kommt weiterhin nur die ID des Workspace. Erst wenn alles andere geklärt ist, wird etwas geöffnet; gewartet wird höchstens 25 Sekunden. Fenster, die sich danach selbst verschieben oder einem anderen Platz machen (Ladefenster), werden verfolgt. Beim Wiederherstellen des Desktops bleiben sie offen und werden minimiert.
+**Ein Start öffnet, was fehlt** (`Core/Opening.cs`, `App/Native/Programs.cs`). Geöffnet wird nur, was beim Speichern auf diesem Desktop stand, mit dem damals gemerkten Projekt oder den Tabs und nie als Administrator. Von außen kommt weiterhin nur die ID des Workspace. Erst wenn alles andere geklärt ist, wird etwas geöffnet; gewartet wird höchstens 30 Sekunden. Fenster, die sich danach selbst verschieben oder einem anderen Platz machen (Ladefenster), werden verfolgt. Beim Wiederherstellen des Desktops bleiben sie offen und werden minimiert.
 
 **Autostart nur für den angemeldeten Benutzer.** Beim ersten Öffnen trägt sich die App unter `HKCU\…\Run` ein, danach entscheidet nur noch der Schalter im Tray-Menü oder Windows selbst. Aus einem temporären Ordner heraus (direkt aus dem ZIP) wird nichts eingetragen.
 
@@ -56,7 +58,7 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 ## Einschränkungen
 
-- Tabs und Projekte werden nicht wiederhergestellt. Ein geöffnetes Programm zeigt, was es selbst zeigt.
+- Projekte gibt es nur für Visual Studio Code, Tabs nur für Google Chrome mit der Erweiterung. Angeheftete Tabs, Tabgruppen und Chrome-eigene Seiten kommen nicht wieder. Andere Programme zeigen, was sie beim Öffnen selbst zeigen.
 - Fenster mit Administratorrechten lassen sich nicht verschieben, das wird gemeldet.
 - Fenster auf anderen virtuellen Desktops gelten als nicht geöffnet.
 - Die EXE ist nicht signiert, deshalb warnt SmartScreen beim ersten Start.

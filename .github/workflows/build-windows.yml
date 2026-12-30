@@ -40,7 +40,7 @@ jobs:
       - name: Publish
         run: |
           dotnet publish App/App.csproj -c Release -r win-x64 -p:FileVersion=0.13.3.${{ github.run_number }} -p:InformationalVersion=0.13.2-build.${{ github.run_number }} -o artifacts/PersonalOS
-          cp Anleitung.txt artifacts/PersonalOS/
+          cp -r Anleitung.txt Chrome-Erweiterung artifacts/PersonalOS/
           ls -la artifacts/PersonalOS
 
       - name: Check the finished program
@@ -48,7 +48,7 @@ jobs:
         run: |
           $exe = "artifacts/PersonalOS/PersonalOS.exe"
           $names = Get-ChildItem artifacts/PersonalOS -Name | Sort-Object
-          if (($names -join ",") -ne "Anleitung.txt,PersonalOS.exe") { throw "Unexpected files: $names" }
+          if (($names -join ",") -ne "Anleitung.txt,Chrome-Erweiterung,PersonalOS.exe") { throw "Unexpected files: $names" }
           $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
           $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3c) + 4)
           if ($machine -ne 0x8664) { throw "Not an x64 program: $machine" }

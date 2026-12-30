@@ -17,14 +17,27 @@ ANORDNUNG SPEICHERN
 
 STARTEN UND BEENDEN
 - "Workspace starten" öffnet fehlende Programme, ordnet die Fenster an und
-  minimiert alle anderen. Musik läuft weiter. Ein neu geöffnetes Programm
-  zeigt, was es beim Öffnen selbst zeigt, nicht unbedingt dasselbe Projekt.
+  minimiert alle anderen. Musik läuft weiter. Visual Studio Code öffnet
+  dasselbe Projekt, Chrome dieselben Tabs (siehe unten).
 - "Workspace beenden" bietet zwei Wege: den Desktop von vorher
   wiederherstellen oder alles so lassen.
 - "Anordnung geändert" erscheint, wenn die Fenster eines aktiven Workspace
   nach einem Neustart anders stehen. Verschoben wird nur, wenn du auf
   "Erneut anwenden" klickst.
 - Personal OS schließt nie ein Fenster und beendet nie ein Programm.
+
+DIESELBEN TABS IN CHROME
+Einmal einrichten, dauert eine Minute:
+1. Öffne in Chrome die Seite chrome://extensions
+2. Schalte oben rechts den "Entwicklermodus" ein.
+3. Klicke auf "Entpackte Erweiterung laden" und wähle den Ordner
+   "Chrome-Erweiterung", der neben PersonalOS.exe liegt.
+4. Öffne deine Tabs und speichere den Workspace noch einmal unter demselben
+   Namen ("ersetzen"). Danach steht dort, wie viele Tabs gemerkt wurden.
+- Gemerkt werden die Tabs vom Moment des Speicherns. Sie bleiben auf diesem
+  PC. Chrome meldet "Browserverlauf lesen": gelesen werden nur offene Tabs,
+  und nur beim Speichern und Starten.
+- Lass den Ordner, wo er ist. Chrome lädt die Erweiterung von dort.
 
 MIT IPHONE UND IPAD VERBINDEN
 Einmal vorher: die Datenbank-Erweiterung "20261230_personal_os_pc_v1.sql"

@@ -73,6 +73,7 @@ public partial class App : Application
         {
             autostart = new(Environment.ProcessPath!, folder);
             Try(autostart.Prepare);
+            if (autostart.IsPossible) Try(() => ChromeLink.Register(Environment.ProcessPath!, folder));
         }
         // Started by hand, something should be seen. Windows hides new symbols at first.
         if (!isAutomatic) panel.Open();

@@ -308,6 +308,99 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(new(-1920, 0, 1920, 1200), desktop.Read().Windows.Single(w => w.Title == "PersonalOS").Frame);
     }
 
+    // MARK: The same project and the same tabs
+
+    [Fact]
+    public async Task TheSavedProjectIsOpenedAndAnotherOneStaysAsItIs()
+    {
+        Hurry();
+        (desktop.Projects["PersonalOS"], desktop.Projects["Karo"]) = ("file:///c%3A/PersonalOS", "file:///c%3A/Karo");
+        var work = Save("Programmieren");
+        Assert.Equal("file:///c%3A/PersonalOS", work.Windows.Single(w => w.AppName == "Code").Content!.Project);
+        // Reread from the disk.
+        Hurry();
+        desktop.Close(code);
+        var other = desktop.Open("Code", "Karo", new(50, 50, 800, 600));
+        desktop.Programs["Code"] = () => desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500));
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Equal(["file:///c%3A/PersonalOS"], desktop.Opened.Select(c => c?.Project));
+        Assert.Equal(WindowState.Minimized, desktop[other].State);
+        Assert.Equal(new(-1920, 0, 1920, 1200), desktop.Read().Windows.Single(w => w.Title == "PersonalOS").Frame);
+
+        // Still open the next time: nothing is opened twice, whatever its title says now.
+        await End(restore: false);
+        desktop.Projects["main.ts"] = "file:///c%3A/PersonalOS";
+        desktop.Close(desktop.Read().Windows.Single(w => w.Title == "PersonalOS").Key);
+        desktop.Open("Code", "main.ts", new(10, 10, 700, 500));
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Single(desktop.Opened);
+    }
+
+    [Fact]
+    public void AWorkspaceFromBeforeLearnsItsProjectFromTheTitle()
+    {
+        var work = Save("Programmieren");
+        Assert.All(work.Windows, w => Assert.Null(w.Content));
+        desktop.Projects["PersonalOS"] = "file:///c%3A/PersonalOS";
+        desktop.Close(code);
+        desktop.Open("Code", "Karo", new(50, 50, 800, 600));
+        desktop.Programs["Code"] = () => { };
+        var match = service.Check(work).Windows.Single(w => w.Saved.AppName == "Code");
+        Assert.Equal((MatchKind.Missing, "file:///c%3A/PersonalOS"), (match.Kind, match.Saved.Content?.Project));
+    }
+
+    [Fact]
+    public async Task EveryProjectIsAskedForEvenIfTheProgramBringsWindowsOfItsOwn()
+    {
+        Hurry();
+        foreach (var name in new[] { "PersonalOS", "Karo", "Alt" }) desktop.Projects[name] = "file:///" + name;
+        var second = desktop.Open("Code", "Karo", new(0, 0, 900, 900));
+        var work = Save("Zwei Projekte");
+        desktop.Close(code);
+        desktop.Close(second);
+        desktop.Programs["Code"] = () =>
+        {
+            if (desktop.Opened.Count == 1) desktop.Open("Code", "Alt", new(10, 10, 700, 500));
+            desktop.Open("Code", desktop.Opened[^1]!.Project![8..], new(10, 10, 700, 500));
+        };
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Equal(["file:///Karo", "file:///PersonalOS"], desktop.Opened.Select(c => c!.Project).Order());
+        Assert.Equal(new(0, 0, 900, 900), desktop.Read().Windows.Single(w => w.Title == "Karo").Frame);
+        Assert.Equal(WindowState.Minimized, desktop.Read().Windows.Single(w => w.Title == "Alt").State);
+    }
+
+    [Fact]
+    public async Task TabsAreNotedAndOpenedAgain()
+    {
+        Hurry();
+        const string app = "chrome.exe|chrome";
+        desktop.Close(chrome);
+        var browser = desktop.Open("Chrome", "Kurs", new(0, 0, 1920, 1152), appId: app);
+        // Without the extension everything works as before.
+        Assert.Null(Save("Ohne").Windows.Single(w => w.AppName == "Chrome").Content);
+        desktop.Tabs = new() { [browser] = new(Tabs: ["https://kurs.example/4", "https://docs.example/"], ActiveTab: 1) };
+        var work = Save("Lernen");
+
+        // Browsed on in the same window: it stays the one.
+        desktop.Tabs[browser] = new(Tabs: ["https://kurs.example/5"]);
+        Assert.Equal(browser, service.Check(work).Windows.Single(w => w.Saved.AppName == "Chrome").Window?.Key);
+
+        desktop.Close(browser);
+        var mail = desktop.Open("Chrome", "Mail", new(40, 40, 900, 700), appId: app);
+        desktop.Tabs = new() { [mail] = new(Tabs: ["https://mail.example/"]) };
+        desktop.Programs["Chrome"] = () => desktop.Open("Chrome", "Kurs", new(10, 10, 700, 500), appId: app);
+        Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
+        Assert.Equal((2, 1), (desktop.Opened.Single()!.Tabs!.Count, desktop.Opened.Single()!.ActiveTab));
+        Assert.Equal(WindowState.Minimized, desktop[mail].State);
+
+        // After a restart of Chrome the window is another one, but shows the same.
+        await End(restore: false);
+        desktop.Close(desktop.Read().Windows.Single(w => w.Title == "Kurs").Key);
+        var again = desktop.Open("Chrome", "Irgendwas", new(0, 0, 500, 500), appId: app);
+        desktop.Tabs[again] = new(Tabs: ["https://docs.example/#ende"]);
+        Assert.Equal(again, service.Check(service.Find(work.Id)!).Windows.Single(w => w.Saved.AppName == "Chrome").Window?.Key);
+    }
+
     [Fact]
     public async Task NothingIsOpenedWhileSomethingElseStandsInTheWay()
     {

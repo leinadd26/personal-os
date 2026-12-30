@@ -221,10 +221,8 @@ public sealed class SavePage : Page
     {
         if (Panel.Service.Save(Name, desktop.Monitors, Included(), replaced?.Id) is not { } saved) return;
         Panel.Choose(saved);
-        ((HomePage)Panel.Page).Update(new($"Gespeichert mit {WindowsText(saved.Windows.Count)}."));
+        ((HomePage)Panel.Page).Update(Notice.AfterSave(saved));
     }
-
-    private static string WindowsText(int count) => Texts.WindowsDative(count);
 
     public sealed class Row(SavePage page, SavedWindow window, string monitor, bool isIncluded) : Observable
     {

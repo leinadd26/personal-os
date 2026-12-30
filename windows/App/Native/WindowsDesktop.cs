@@ -238,6 +238,10 @@ public sealed class WindowsDesktop(Func<DesktopWindow, bool>? only = null) : IDe
         }
     }
 
+    public string? ProjectOf(string appId, string title) => Projects.IsEditor(appId) ? Projects.OfCode.Find(title) : null;
+
+    public IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows) => ChromeLink.Read(windows);
+
     public bool CanOpen(SavedWindow window) => Programs.CanOpen(window);
 
     public bool Open(SavedWindow window) => Programs.Open(window);

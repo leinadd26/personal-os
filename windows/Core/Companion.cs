@@ -69,6 +69,7 @@ public sealed class CompanionService
     // MARK: Workspaces
 
     /// <summary>Saves an arrangement. An existing workspace is only replaced if it is named.</summary>
+    /// <remarks>Notes the project or the tabs of every window that is still open.</remarks>
     /// <returns>Null if the name is empty or taken, or no window is left.</returns>
     public Workspace? Save(string name, IReadOnlyList<MonitorInfo> monitors, IReadOnlyList<SavedWindow> windows, Guid? replacing = null)
     {
@@ -77,10 +78,22 @@ public sealed class CompanionService
         if (workspaces.Any(w => w.Id != replacing && Workspace.SameName(w.Name, name))) return null;
         var old = replacing is { } id ? Find(id) : null;
         if (replacing is not null && old is null) return null;
-        var saved = new Workspace(old?.Id ?? Guid.NewGuid(), (old?.Revision ?? 0) + 1, name, time.GetUtcNow(), monitors, windows);
+        var saved = new Workspace(old?.Id ?? Guid.NewGuid(), (old?.Revision ?? 0) + 1, name, time.GetUtcNow(), monitors, WithContents(windows));
         Put(saved);
         Changed?.Invoke();
         return saved;
+    }
+
+    private IReadOnlyList<SavedWindow> WithContents(IReadOnlyList<SavedWindow> windows)
+    {
+        var open = desktop.Read().Windows;
+        var tabs = windows.Any(w => Browser.HasTabs(w.AppId)) ? desktop.ReadTabs(open) : null;
+        return [.. windows.Select(saved => saved with
+        {
+            Content = tabs?.GetValueOrDefault(saved.LastSeen!) is { Tabs.Count: > 0 } content ? content
+                : desktop.ProjectOf(saved.AppId, open.FirstOrDefault(w => w.Key == saved.LastSeen)?.Title ?? saved.Title) is { } project ? new(project)
+                : null,
+        })];
     }
 
     /// <returns>False while it is active.</returns>
@@ -130,10 +143,27 @@ public sealed class CompanionService
     public StartCheck Check(Workspace workspace, IReadOnlyDictionary<Guid, WindowKey>? chosen = null)
     {
         var now = desktop.Read();
+        // Saved before projects were noted: the title still tells.
+        workspace = workspace with { Windows = [.. workspace.Windows.Select(w => w.Content is null && desktop.ProjectOf(w.AppId, w.Title) is { } project ? w with { Content = new(project) } : w)] };
+        var tabs = workspace.Windows.Any(w => w.Content?.Tabs is not null) && now.Windows.Any(w => Browser.HasTabs(w.AppId)) ? desktop.ReadTabs(now.Windows) : null;
+        var projects = new Dictionary<WindowKey, string?>();
         var monitors = Monitors.Match(workspace.Monitors, now.Monitors);
         var missing = Monitors.InOrder(workspace.Monitors.Where(m => !monitors.ContainsKey(m.Id) && workspace.Windows.Any(w => w.MonitorId == m.Id)));
-        var windows = Matching.Match(workspace.Windows, now.Windows, chosen);
+        var windows = Matching.Match(workspace.Windows, now.Windows, chosen, Shows);
         return new(workspace, now, windows, monitors, missing, windows.Where(w => w.Kind == MatchKind.Missing && desktop.CanOpen(w.Saved)).Select(w => w.Saved.Id).ToHashSet());
+
+        bool? Shows(SavedWindow saved, DesktopWindow window)
+        {
+            if (!string.Equals(saved.AppId, window.AppId, StringComparison.OrdinalIgnoreCase)) return null;
+            if (saved.Content?.Project is { } project)
+            {
+                if (!projects.TryGetValue(window.Key, out var there)) projects[window.Key] = there = desktop.ProjectOf(window.AppId, window.Title);
+                return string.Equals(project, there, StringComparison.OrdinalIgnoreCase);
+            }
+            // The very same window stays the one, however far somebody has browsed on in it.
+            if (saved.Content?.Tabs is null || window.Key == saved.LastSeen || tabs?.GetValueOrDefault(window.Key) is not { } content) return null;
+            return saved.Content.SharesTabs(content);
+        }
     }
 
     /// <summary>Carries out one command at a time.</summary>
@@ -270,7 +300,7 @@ public sealed class CompanionService
             if (matches.FirstOrDefault(m => m.Saved.Id == saved.Id)?.Window is not { } window) return saved;
             if (string.Equals(saved.AppId, window.AppId, StringComparison.OrdinalIgnoreCase)) return saved with { LastSeen = window.Key, AppPath = window.AppPath };
             isChanged = true;
-            return saved with { AppId = window.AppId, AppName = window.AppName, AppPath = window.AppPath, ClassName = window.ClassName, Title = window.Title, LastSeen = window.Key };
+            return saved with { AppId = window.AppId, AppName = window.AppName, AppPath = window.AppPath, ClassName = window.ClassName, Title = window.Title, LastSeen = window.Key, Content = null };
         }).ToList();
         lock (editing)
         {

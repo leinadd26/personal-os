@@ -235,6 +235,15 @@ public sealed record Notice(string Text, bool IsProblem = false, IReadOnlyList<s
         _ => Refused(outcome.Kind),
     };
 
+    /// <summary>Says how many tabs were noted, and what is missing for that if there are none.</summary>
+    public static Notice AfterSave(Workspace saved)
+    {
+        var tabs = saved.Windows.Sum(w => w.Content?.Tabs?.Count ?? 0);
+        var isWithout = saved.Windows.Any(w => Browser.HasTabs(w.AppId) && w.Content?.Tabs is null);
+        return new($"Gespeichert mit {Texts.WindowsDative(saved.Windows.Count)}{(tabs == 0 ? "" : tabs == 1 ? " und 1 Tab" : $" und {tabs} Tabs")}.",
+            Details: isWithout ? [tabs == 0 ? "Tabs aus Chrome sind nicht dabei. Dafür braucht Chrome die Erweiterung von Personal OS." : "Von einem Chrome-Fenster fehlen die Tabs."] : null);
+    }
+
     public static Notice AfterEnd(Outcome outcome, bool restored) => outcome.Kind switch
     {
         OutcomeKind.Done => new(restored ? "Desktop wiederhergestellt." : "Workspace beendet. Alle Fenster bleiben, wo sie sind."),

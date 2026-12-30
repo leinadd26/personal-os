@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -5,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Markup;
+using System.Windows.Threading;
 using PersonalOS.Companion.Native;
 using PersonalOS.Companion.Panel;
 using Forms = System.Windows.Forms;
@@ -25,9 +27,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var isAutomatic = e.Args is [Autostart.Argument];
+        var isAutomatic = e.Args is [.., Autostart.Argument];
         // Tests keep their data elsewhere.
-        var isElsewhere = e.Args is ["--data", _];
+        var isElsewhere = e.Args is ["--data", _, ..];
         folder = isElsewhere ? Path.GetFullPath(e.Args[1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Personal OS", "Companion");
         var name = "PersonalOS.Companion" + (isElsewhere ? "." + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(folder))[^24..] : "");
         single = new(true, $@"Local\{name}", out var isFirst);
@@ -66,6 +68,33 @@ public partial class App : Application
         }
         // Started by hand, something should be seen. Windows hides new symbols at first.
         if (!isAutomatic) panel.Open();
+        WatchForNewVersion(isElsewhere ? ["--data", folder, Autostart.Argument] : [Autostart.Argument], $@"Local\{name}");
+    }
+
+    /// <summary>A new version in the same place takes over by itself, but never while the panel is in use. An active session goes on.</summary>
+    private void WatchForNewVersion(string[] arguments, string mutex)
+    {
+        var program = Environment.ProcessPath!;
+        var version = new NewVersion(program);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            if (!version.IsReady() || panel!.IsVisible || model!.IsBusy) return;
+            timer.Stop();
+            // The new one only stays if it is the only one.
+            single!.Dispose();
+            try
+            {
+                Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false })!.Dispose();
+                Shutdown();
+            }
+            catch (System.ComponentModel.Win32Exception error)
+            {
+                Report(error);
+                single = new(true, mutex);
+            }
+        };
+        timer.Start();
     }
 
     private void Try(Action change)

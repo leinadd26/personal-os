@@ -30,5 +30,5 @@ GUT ZU WISSEN
 - Programme mit Administratorrechten lässt Windows nicht verschieben.
 - Fenster auf anderen virtuellen Desktops werden nicht berücksichtigt.
 - Deine Workspaces liegen nur auf diesem PC, unter
-  %LOCALAPPDATA%\Personal OS\Companion. Zum Aktualisieren beendest du
-  Personal OS und öffnest dann die neue EXE.
+  %LOCALAPPDATA%\Personal OS\Companion. Eine neue Version im selben Ordner
+  übernimmt Personal OS von selbst, sobald sein Fenster geschlossen ist.

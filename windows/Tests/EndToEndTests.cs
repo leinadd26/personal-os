@@ -140,6 +140,27 @@ public sealed class EndToEndTests : IDisposable
         Shoot("e2e-5-wiederhergestellt");
     }
 
+    /// <summary>A build is put into the folder while the old one runs. Nothing else on the desktop is touched.</summary>
+    [EndToEndFact]
+    public void ANewVersionTakesOver()
+    {
+        var place = Path.Combine(folder.Path, "Programm", "PersonalOS.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        File.Copy(exe, place);
+        app = Process.Start(new ProcessStartInfo(place) { ArgumentList = { "--data", Path.Combine(folder.Path, "Daten"), "--autostart" }, UseShellExecute = false })!;
+        var old = app;
+        Thread.Sleep(5000);
+        Assert.False(old.HasExited);
+
+        File.Move(place, Path.ChangeExtension(place, ".alt.exe"));
+        File.Copy(exe, place);
+        File.SetLastWriteTimeUtc(place, DateTime.UtcNow);
+        Assert.True(old.WaitForExit(30000), "The old version is still running");
+        Thread.Sleep(4000);
+        app = Assert.Single(Process.GetProcessesByName("PersonalOS"), p => p.MainModule?.FileName == place);
+        Assert.False(File.Exists(Path.Combine(folder.Path, "Daten", "fehler.log")));
+    }
+
     /// <summary>With the real entry in Windows, so only on a PC of its own.</summary>
     [EndToEndFact]
     public void StartsWithWindowsWithoutShowingItself()

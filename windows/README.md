@@ -32,6 +32,8 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Autostart nur für den angemeldeten Benutzer.** Beim ersten Öffnen trägt sich die App unter `HKCU\…\Run` ein, danach entscheidet nur noch der Schalter im Tray-Menü oder Windows selbst. Aus einem temporären Ordner heraus (direkt aus dem ZIP) wird nichts eingetragen.
 
+**Neue Versionen übernehmen selbst.** Liegt am Platz der laufenden EXE eine andere, startet die App diese und beendet sich, aber nie bei offenem Fenster oder während einer Aktion. `ablegen.sh <zip> <Ordner>` legt einen Build so ab. Es wird nichts heruntergeladen.
+
 **Hängende Programme halten nichts auf.** Jedes Fenster wird vorher kurz angesprochen und danach asynchron bewegt. Ob es dort steht, wird nachgemessen.
 
 ## Vorbereitet für später

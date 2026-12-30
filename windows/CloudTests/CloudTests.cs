@@ -151,6 +151,26 @@ public sealed class CloudTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARenameOnThePcArrivesInTheLibrary()
+    {
+        var work = Save("Alt " + Guid.NewGuid().ToString("N")[..6]);
+        await Connect(withLoop: false);
+        var row = $"workspaces?record_key=eq.{work.Id:D}&select=payload,revision,is_deleted";
+        var before = (await Rest(row)).Body!.AsArray().Single()!;
+        var next = "Neu " + Guid.NewGuid().ToString("N")[..6];
+        service.Edit(new(work.Id, next, null, [.. work.Windows.Select(w => new DraftWindow(w))]));
+        for (var i = 0; i < 3; i++) await connection.Step();
+        var after = (await Rest(row)).Body!.AsArray().Single()!;
+        // Only the name is different, and the devices see it as a newer entry.
+        var expected = before["payload"]!.DeepClone();
+        expected["workspace"]!["name"] = next;
+        Assert.True(JsonNode.DeepEquals(expected, after["payload"]), after.ToJsonString());
+        Assert.True((long)after["revision"]! > (long)before["revision"]!);
+        Assert.Equal((next, false), (service.Find(work.Id)!.Name, service.Find(work.Id)!.IsRenamed));
+        Assert.Equal(work.Id.ToString("D"), (string)Assert.Single((await Pc())!["previews"]!.AsArray())!["workspace"]!);
+    }
+
+    [Fact]
     public async Task ADoubleTapIsOneStart()
     {
         var work = Save("Doppelt " + Guid.NewGuid().ToString("N")[..6]);

@@ -76,6 +76,10 @@ public interface ICloud
     /// <returns>False if the ID exists already.</returns>
     Task<bool> AddToLibrary(LibraryEntry entry, CancellationToken stop = default);
 
+    /// <summary>Changes only the name of an entry, and only if nobody else changes it at the same moment.</summary>
+    /// <returns>False if it is gone or can't be read.</returns>
+    Task<bool> RenameInLibrary(string id, string name, CancellationToken stop = default);
+
     /// <summary>Listens until the connection breaks or it is stopped. Events are only a reason to ask.</summary>
     Task Listen(Guid device, Action<CloudEvent> onEvent, CancellationToken stop);
 }

@@ -50,7 +50,7 @@ public sealed partial class PanelTests
             Window = new(Model);
         }
 
-        public WindowKey Open(string app, string title, PixelRect frame, WindowState state = WindowState.Normal) => Desktop.Open(app, title, frame, state, PathOf(app));
+        public WindowKey Open(string app, string title, PixelRect frame, WindowState state = WindowState.Normal) => Desktop.Open(app, title, frame, state, PathOf(app), app == "Google Chrome" ? "chrome.exe|chrome" : null);
 
         /// <summary>Ends and starts again, as for an update.</summary>
         public void Restart()
@@ -301,18 +301,6 @@ public sealed partial class PanelTests
         Assert.True(stage.Page<HomePage>().IsActive);
         stage.Shoot("12-ersatzmonitor");
     });
-
-    [Fact]
-    public void SavingSaysWhetherTheTabsAreThere()
-    {
-        var browser = new SavedWindow(Guid.NewGuid(), "chrome.exe|chrome", "Google Chrome", "", "", "", "", RelativeRect.Full, false, null);
-        Workspace With(params SavedWindow[] windows) => new(Guid.NewGuid(), 1, "A", default, [], windows);
-        var full = browser with { Content = new(Tabs: ["https://a.example/", "https://b.example/"]) };
-        Assert.Equal(("Gespeichert mit 1 Fenster und 2 Tabs.", null), (Notice.AfterSave(With(full)).Text, Notice.AfterSave(With(full)).Details));
-        Assert.Equal(["Tabs aus Chrome sind nicht dabei. Dafür braucht Chrome die Erweiterung von Personal OS."], Notice.AfterSave(With(browser)).Details!);
-        Assert.Equal(["Von einem Chrome-Fenster fehlen die Tabs."], Notice.AfterSave(With(browser, full)).Details!);
-        Assert.Null(Notice.AfterSave(With(browser with { AppId = "code.exe|" })).Details);
-    }
 
     [Fact]
     public void ClosedProgramsAreOpenedWithoutAQuestion() => Show(stage =>

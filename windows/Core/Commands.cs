@@ -47,6 +47,10 @@ public enum Problem
     /// <summary>Its program was started, but no window came.</summary>
     NotOpened,
     Closed, NotResponding, Protected, Elsewhere,
+    /// <summary>The window is in its place, but its page could not be shown, for one of these reasons.</summary>
+    PageWithoutExtension, PageWithOldExtension, PageUnclear, PageFailed,
+    /// <summary>The page is there, only its bookmark isn't.</summary>
+    PageUnlinked,
 }
 
 public sealed record WindowProblem(string AppName, string Label, Problem Problem);

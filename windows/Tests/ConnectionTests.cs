@@ -257,6 +257,30 @@ public sealed class ConnectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARenameOnThePcReachesTheLibrary()
+    {
+        var work = Save("Programmieren");
+        await Connect();
+        cloud.Change(cloud.Library.Single() with { IsArchived = true, Symbol = "books.vertical" });
+        await connection.Step();
+        cloud.Failure = CloudFailure.Offline;
+        service.Edit(new(work.Id, "Abends", null, [.. work.Windows.Select(w => new DraftWindow(w))]));
+        // Without a connection the old name in the library doesn't come back, not even after a restart.
+        await connection.Step();
+        await Restart();
+        Assert.Equal("Abends", service.Workspaces.Single().Name);
+        cloud.Failure = null;
+        await connection.Step();
+        await connection.Step();
+        Assert.Equal(new LibraryEntry(Id(work), "Abends", "books.vertical", true), Assert.Single(cloud.Library));
+        Assert.Equal((work.Id, "Abends", false), (service.Workspaces.Single().Id, service.Workspaces.Single().Name, service.Workspaces.Single().IsRenamed));
+        // From then on the library has the say again.
+        cloud.Change(cloud.Library.Single() with { Name = "Nachts" });
+        await connection.Step();
+        Assert.Equal("Nachts", service.Workspaces.Single().Name);
+    }
+
+    [Fact]
     public async Task AnArchivedEntryStaysArchived()
     {
         cloud.Library.Add(new("alt", "Programmieren", IsArchived: true));

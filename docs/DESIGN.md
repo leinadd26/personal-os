@@ -100,7 +100,7 @@
 - **Speicherung auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, kommen nur abgeglichene Pläne zurück. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
 - **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
 - **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
-- **Workspaces zeigen nur, was der PC gespeichert hat.** Ohne gespeicherte Anordnung steht dort genau das. Das iPad startet nichts. Programme öffnen, Chrome-Tabs und Projekte kommen frühestens mit 13.3.
+- **Workspaces zeigen nur, was der PC gespeichert hat.** Ohne gespeicherte Anordnung steht dort genau das. Das iPad startet nichts. Seiten, Projekte und Lesestellen bleiben am PC.
 - **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
 - **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht. Die bestätigten Pläne kommen über den Abgleich.
 - **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.

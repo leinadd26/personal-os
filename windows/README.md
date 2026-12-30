@@ -1,6 +1,6 @@
 # Personal OS · Windows Companion
 
-Phase 13.2: eine portable Tray-App, die Fenster auf den Monitoren dieses PCs speichert, anordnet und den Desktop davor wiederherstellt. Auf Wunsch mit dem Personal-OS-Konto verbunden: Dann zeigt das iPad die Anordnungen und das iPhone kann sie starten, wechseln und beenden. Ohne Konto geht alles andere genauso, auch ohne Netzwerk.
+Phase 13.3: eine portable Tray-App, die Fenster auf den Monitoren dieses PCs speichert, anordnet und den Desktop davor wiederherstellt. Auf Wunsch mit dem Personal-OS-Konto verbunden: Dann zeigt das iPad die Anordnungen und das iPhone kann sie starten, wechseln und beenden. Ohne Konto geht alles andere genauso, auch ohne Netzwerk.
 
 | Ordner | Inhalt |
 |---|---|
@@ -32,11 +32,21 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Nach einem Neustart oder Update wird verglichen, nicht gehandelt.** Die Sitzung merkt sich, wie die Fenster nach dem Start wirklich standen (`Session.Arranged`). Weicht der Desktop davon ab (`Core/Review.cs`), zeigt die Oberfläche „Anordnung geändert“ und bietet „Erneut anwenden“ an, das denselben geprüften `StartCommand` nutzt. Es zählen nur Fenster des Workspace.
 
-**Projekt und Tabs** (`Core/Contents.cs`) werden beim Speichern gemerkt und bleiben auf diesem PC. Das Projekt steht im Titel von Visual Studio Code, die Adresse dazu in dessen eigener Projektliste (`App/Native/Projects.cs`, nur gelesen). Chrome sperrt seine Sitzungsdatei, deshalb fragt der Companion die kleine Erweiterung in `Chrome-Erweiterung/`: Chrome startet dafür `PersonalOS.exe` ein zweites Mal ohne Fenster (Native Messaging), beide sprechen über eine Pipe, die nur dieser Benutzer öffnen kann (`App/Native/ChromeLink.cs`). Gefragt wird nur beim Speichern und beim Starten. Ein Fenster mit einem anderen Projekt oder anderen Tabs wird nicht ersetzt, sondern bleibt offen und wird minimiert. `RealContentTests` prüfen beides mit den echten Programmen, wenn `CODE_EXE`, `CHROME_EXE` (Chromium) und `EXTENSION` gesetzt sind.
+**Bearbeiten ändert nur, was angefasst wurde** (`App/Panel/EditorPages.cs`, `CompanionService.Edit`). Der Editor schickt je Fenster mit, ob Platz oder Seite neu sind. Alles andere bleibt, wie es beim Speichern ist, nicht wie es beim Öffnen des Editors war. Eine andere Seite erhöht die Revision nicht, denn die Anordnung ist dieselbe. Ein am PC geänderter Name geht zuerst in die Bibliothek (`Workspace.IsRenamed`), danach hat sie wieder das Sagen.
+
+**Projekt und Seite** (`Core/Contents.cs`) bleiben auf diesem PC. Das Projekt steht im Titel von Visual Studio Code, die Adresse dazu in dessen eigener Projektliste (`App/Native/Projects.cs`, nur gelesen). Eine Seite gibt es nur, wenn sie gewählt wurde. Tablisten aus älteren Versionen werden weiter geöffnet, aber nicht mehr angelegt.
+
+**Der Weg zu Chrome** (`App/Native/ChromeLink.cs`, `Chrome-Erweiterung/`): Chrome startet `PersonalOS.exe` ein zweites Mal ohne Fenster (Native Messaging), beide sprechen über Pipes, die nur dieser Benutzer öffnen kann. Der Companion fragt nach Tabs oder zeigt eine Seite, die Erweiterung meldet Lernfortschritt. Was sie nicht loswird, behält sie und schickt es später.
+
+**Chrome-Fenster werden nicht geraten** (`Browser.Assign`). Chrome kennt keine Fensterkennungen von Windows. Es zählt derselbe Platz zusammen mit dem Titel, oder ein Platz, an dem nur ein Fenster steht. Nie der Titel allein, die Zahl der Tabs oder die Reihenfolge. Beim Start wird die Seite erst gezeigt, wenn alle Fenster stehen. Bleibt es unklar, wird das gemeldet.
+
+**Das Lesezeichen kennt keinen Kursanbieter.** Verknüpft ist ein Tab, keine Website. Gezählt wird nur, solange er vorn ist, Chrome den Fokus hat und jemand am PC sitzt (`settle` in `hintergrund.js`). Die Stelle ist ein Absatz mit seinem Abstand zum oberen Rand, die Scrollhöhe nur der Ersatz. Andere Herkunft, Anmeldeseiten und Fehlerseiten werden nie übernommen; der Companion prüft das noch einmal (`Record`).
+
+`RealContentTests` prüfen alles mit den echten Programmen, wenn `CODE_EXE`, `CHROME_EXE` (Chromium) und `EXTENSION` gesetzt sind. Dort sind die zwei Minuten Sekunden, und der Zugriff auf die Testseite ist schon erteilt.
 
 **`IDesktop` kann nichts schließen.** Es gibt dort kein Schließen, kein Beenden und keine Wiedergabe.
 
-**Ein Start öffnet, was fehlt** (`Core/Opening.cs`, `App/Native/Programs.cs`). Geöffnet wird nur, was beim Speichern auf diesem Desktop stand, mit dem damals gemerkten Projekt oder den Tabs und nie als Administrator. Von außen kommt weiterhin nur die ID des Workspace. Erst wenn alles andere geklärt ist, wird etwas geöffnet; gewartet wird höchstens 30 Sekunden. Fenster, die sich danach selbst verschieben oder einem anderen Platz machen (Ladefenster), werden verfolgt. Beim Wiederherstellen des Desktops bleiben sie offen und werden minimiert.
+**Ein Start öffnet, was fehlt** (`Core/Opening.cs`, `App/Native/Programs.cs`). Geöffnet wird nur, was beim Speichern auf diesem Desktop stand, mit dem gespeicherten Projekt oder der gewählten Seite und nie als Administrator. Von außen kommt weiterhin nur die ID des Workspace. Erst wenn alles andere geklärt ist, wird etwas geöffnet; gewartet wird höchstens 30 Sekunden. Fenster, die sich danach selbst verschieben oder einem anderen Platz machen (Ladefenster), werden verfolgt. Beim Wiederherstellen des Desktops bleiben sie offen und werden minimiert.
 
 **Autostart nur für den angemeldeten Benutzer.** Beim ersten Öffnen trägt sich die App unter `HKCU\…\Run` ein, danach entscheidet nur noch der Schalter im Tray-Menü oder Windows selbst. Aus einem temporären Ordner heraus (direkt aus dem ZIP) wird nichts eingetragen.
 
@@ -52,13 +62,11 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Die Anmeldung liegt verschlüsselt vor** (DPAPI, nur für diesen Windows-Benutzer). Das Passwort wird nicht gespeichert.
 
-## Vorbereitet für später
-
-- **13.3 Chrome und Startziele:** `SavedWindow` ist der Ort für Adresse oder Projekt. Die Datei ist versioniert.
-
 ## Einschränkungen
 
-- Projekte gibt es nur für Visual Studio Code, Tabs nur für Google Chrome mit der Erweiterung. Angeheftete Tabs, Tabgruppen und Chrome-eigene Seiten kommen nicht wieder. Andere Programme zeigen, was sie beim Öffnen selbst zeigen.
+- Projekte gibt es nur für Visual Studio Code, Seiten und Lesezeichen nur für Google Chrome mit der Erweiterung. Andere Programme zeigen, was sie beim Öffnen selbst zeigen.
+- Wechselt ein Kurs die Domain, muss der Tab neu gewählt werden.
+- Wer länger als eine Minute weder Maus noch Tastatur berührt, etwa bei einem Video, gilt als nicht am PC. Diese Zeit zählt nicht.
 - Fenster mit Administratorrechten lassen sich nicht verschieben, das wird gemeldet.
 - Fenster auf anderen virtuellen Desktops gelten als nicht geöffnet.
 - Die EXE ist nicht signiert, deshalb warnt SmartScreen beim ersten Start.

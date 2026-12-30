@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Personal OS</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 30px 28px; background: linear-gradient(150deg, #2b2c39, #1a1b24) fixed; color: #f6f7ff; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  svg { width: 30px; height: 44px; filter: drop-shadow(0 4px 9px #0006); }
+  h1 { font: 600 21px/1.25 "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 14px 0 8px; }
+  p { margin: 0 0 8px; color: #c3c4d4; }
+  b { color: #f6f7ff; font-weight: 600; }
+  button { font: 600 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; border: 0; border-radius: 7px; height: 40px; width: 100%; margin-top: 14px; background: #b6afff; color: #14132d; cursor: pointer; }
+  button:hover { background: #c9c4ff; }
+  button:focus-visible { outline: 2px solid #c9c4ff; outline-offset: 2px; }
+</style>
+<svg viewBox="0 0 30 44" aria-hidden="true"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#6951e2"/><stop offset="1" stop-color="#8873ff"/></linearGradient></defs><path d="M0 0h30v44L15 34 0 44z" fill="url(#g)"/></svg>
+<h1>Lesezeichen erlauben</h1>
+<p>Damit das Band auf deiner Kursseite erscheint, braucht Personal OS Zugriff auf <b id="site"></b>.</p>
+<p id="note">Es gilt nur für diese Website. Alles bleibt auf diesem PC.</p>
+<button id="allow">Zugriff erlauben</button>
+<script src="zugriff.js"></script>
+</html>

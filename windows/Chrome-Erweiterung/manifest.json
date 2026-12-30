@@ -1,17 +1,28 @@
 {
   "manifest_version": 3,
   "name": "Personal OS",
-  "version": "1.0",
-  "description": "Merkt sich beim Speichern eines Workspace die offenen Tabs und öffnet sie beim Start wieder. Alles bleibt auf diesem PC.",
-  "minimum_chrome_version": "116",
+  "version": "2.0",
+  "description": "Öffnet beim Start eines Workspace die gewählte Seite und merkt sich auf einer Kursseite, wo es weitergeht. Alles bleibt auf diesem PC.",
+  "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArrbfdbOsFN9naHIF+s/yRY15drHlfZtxb+wDXvj3i4ZJK93tjkNfpSpEJfOn/bq01O812HOnxK6wYz52y5SaDZf6xGQKH6AODdKVpOIrQU7KR5QdmSlKTc22W8w5q3mmdH8MHyZ2mB4Vp5qNPqjwUKg1Q8W8YCUhZvLujxpav+m2P2QSsOZfbbOhrX/NDS8mm+PlxmoY6cHo7c8HTsYh42YHfPyeDTMVVHAqaOZwPFqr3fJ58aVDWs0jrAj/mNN7cMWJT7NCzSEjbRuI+BpNn9cvkuN45Q2q+6HZMDfybPjWfjx9q58Vlt2i9HOXYBVdo4Er7JI9h86YlOuN7HRnHQIDAQAB",
   "permissions": [
     "nativeMessaging",
     "tabs",
-    "alarms"
+    "alarms",
+    "storage",
+    "scripting",
+    "idle"
   ],
   "incognito": "not_allowed",
   "background": {
-    "service_worker": "hintergrund.js"
+    "service_worker": "hintergrund.js",
+    "type": "module"
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_title": "Personal OS"
   }
 }

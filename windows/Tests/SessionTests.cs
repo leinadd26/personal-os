@@ -370,24 +370,24 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public async Task TabsAreNotedAndOpenedAgain()
+    public async Task TabsOfAnOldWorkspaceAreOpenedAgain()
     {
         Hurry();
         const string app = "chrome.exe|chrome";
         desktop.Close(chrome);
         var browser = desktop.Open("Chrome", "Kurs", new(0, 0, 1920, 1152), appId: app);
-        // Without the extension everything works as before.
-        Assert.Null(Save("Ohne").Windows.Single(w => w.AppName == "Chrome").Content);
-        desktop.Tabs = new() { [browser] = new(Tabs: ["https://kurs.example/4", "https://docs.example/"], ActiveTab: 1) };
         var work = Save("Lernen");
+        // As version 13.2 noted them.
+        work = service.Edit(new(work.Id, null, null, [.. work.Windows.Select(w => w.AppName == "Chrome"
+            ? new DraftWindow(w with { Content = new(Tabs: ["https://kurs.example/4", "https://docs.example/"], ActiveTab: 1) }, HasNewContent: true) : new(w))]))!;
 
         // Browsed on in the same window: it stays the one.
-        desktop.Tabs[browser] = new(Tabs: ["https://kurs.example/5"]);
+        desktop.Tabs = new() { [browser] = [desktop.Tab("https://kurs.example/5")] };
         Assert.Equal(browser, service.Check(work).Windows.Single(w => w.Saved.AppName == "Chrome").Window?.Key);
 
         desktop.Close(browser);
         var mail = desktop.Open("Chrome", "Mail", new(40, 40, 900, 700), appId: app);
-        desktop.Tabs = new() { [mail] = new(Tabs: ["https://mail.example/"]) };
+        desktop.Tabs = new() { [mail] = [desktop.Tab("https://mail.example/")] };
         desktop.Programs["Chrome"] = () => desktop.Open("Chrome", "Kurs", new(10, 10, 700, 500), appId: app);
         Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
         Assert.Equal((2, 1), (desktop.Opened.Single()!.Tabs!.Count, desktop.Opened.Single()!.ActiveTab));
@@ -397,7 +397,7 @@ public sealed class SessionTests : IDisposable
         await End(restore: false);
         desktop.Close(desktop.Read().Windows.Single(w => w.Title == "Kurs").Key);
         var again = desktop.Open("Chrome", "Irgendwas", new(0, 0, 500, 500), appId: app);
-        desktop.Tabs[again] = new(Tabs: ["https://docs.example/#ende"]);
+        desktop.Tabs[again] = [desktop.Tab("https://docs.example/#ende")];
         Assert.Equal(again, service.Check(service.Find(work.Id)!).Windows.Single(w => w.Saved.AppName == "Chrome").Window?.Key);
     }
 

@@ -1,4 +1,4 @@
-PERSONAL OS FÜR WINDOWS · PHASE 13.2
+PERSONAL OS FÜR WINDOWS · PHASE 13.3
 ====================================
 
 ERSTER START
@@ -18,7 +18,7 @@ ANORDNUNG SPEICHERN
 STARTEN UND BEENDEN
 - "Workspace starten" öffnet fehlende Programme, ordnet die Fenster an und
   minimiert alle anderen. Musik läuft weiter. Visual Studio Code öffnet
-  dasselbe Projekt, Chrome dieselben Tabs (siehe unten).
+  dasselbe Projekt, Chrome auf Wunsch eine bestimmte Seite (siehe unten).
 - "Workspace beenden" bietet zwei Wege: den Desktop von vorher
   wiederherstellen oder alles so lassen.
 - "Anordnung geändert" erscheint, wenn die Fenster eines aktiven Workspace
@@ -26,18 +26,48 @@ STARTEN UND BEENDEN
   "Erneut anwenden" klickst.
 - Personal OS schließt nie ein Fenster und beendet nie ein Programm.
 
-DIESELBEN TABS IN CHROME
-Einmal einrichten, dauert eine Minute:
+WORKSPACE BEARBEITEN
+- "Workspace bearbeiten" öffnet, was gespeichert ist. Name, Fenster und das
+  Chrome-Ziel lassen sich ändern, auch wenn die Fenster gerade zu sind.
+- "Aktuelle Anordnung übernehmen" zeigt die neuen Plätze zuerst als Vorschau.
+- Erst "Änderungen speichern" gilt. In einem laufenden Workspace bewegt sich
+  dabei nichts, die Änderung greift beim nächsten Anwenden.
+
+CHROME: FENSTER, FESTE SEITE ODER LERNFORTSCHRITT
+Am Chrome-Fenster wählst du beim Speichern oder Bearbeiten:
+- Nur Fenster: Chrome wird nur angeordnet. Tabs bleiben unberührt.
+- Feste Seite: Beim Start liegt immer diese Seite vorn.
+- Lernfortschritt: Beim Start geht es dort weiter, wo du warst.
+Workspaces mit den bisherigen Tabs öffnen sie weiter, bis du etwas anderes
+wählst und speicherst.
+
+DAS LESEZEICHEN AUF DER KURSSEITE
+- Das Band sitzt oben rechts, nur in dem Tab, den du gewählt hast.
+- Eine neue Kursseite zählt, wenn du zwei Minuten darauf warst. Kurz
+  vorblättern ändert nichts.
+- Maus aufs Band: "Stelle speichern" merkt sich Seite und Stelle sofort.
+- Klick aufs Band: Sprung zur gespeicherten Stelle. Von selbst scrollt nichts.
+
+ERWEITERUNG AKTUALISIEREN (wenn sie schon in Chrome geladen ist)
+1. Öffne in Chrome die Seite chrome://extensions
+2. Klicke bei "Personal OS" auf den runden Pfeil. Dort steht dann Version 2.0.
+3. Verlangt Chrome neue Rechte, bestätige sie.
+
+ERWEITERUNG ZUM ERSTEN MAL LADEN
 1. Öffne in Chrome die Seite chrome://extensions
 2. Schalte oben rechts den "Entwicklermodus" ein.
 3. Klicke auf "Entpackte Erweiterung laden" und wähle den Ordner
    "Chrome-Erweiterung", der neben PersonalOS.exe liegt.
-4. Öffne deine Tabs und speichere den Workspace noch einmal unter demselben
-   Namen ("ersetzen"). Danach steht dort, wie viele Tabs gemerkt wurden.
-- Gemerkt werden die Tabs vom Moment des Speicherns. Sie bleiben auf diesem
-  PC. Chrome meldet "Browserverlauf lesen": gelesen werden nur offene Tabs,
-  und nur beim Speichern und Starten.
 - Lass den Ordner, wo er ist. Chrome lädt die Erweiterung von dort.
+
+WAS DIE ERWEITERUNG DARF
+- Offene Tabs lesen (Chrome nennt das "Browserverlauf lesen"): für die
+  Auswahl im Fenster von Personal OS und um den richtigen Tab zu finden.
+- Neu: speichern, was noch nicht übertragen ist, und erkennen, ob jemand am PC
+  ist, damit nur echte Lesezeit zählt.
+- Neu, nur für Lernfortschritt: Zugriff auf die eine Kurswebsite. Chrome fragt
+  beim ersten Mal in einem kleinen Fenster. Sonst liest sie keine Seite.
+- Adressen und Lesestellen bleiben auf diesem PC. Inkognito ist ausgeschlossen.
 
 MIT IPHONE UND IPAD VERBINDEN
 Einmal vorher: die Datenbank-Erweiterung "20261230_personal_os_pc_v1.sql"

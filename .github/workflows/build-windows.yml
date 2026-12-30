@@ -39,7 +39,7 @@ jobs:
 
       - name: Publish
         run: |
-          dotnet publish App/App.csproj -c Release -r win-x64 -p:FileVersion=0.13.3.${{ github.run_number }} -p:InformationalVersion=0.13.2-build.${{ github.run_number }} -o artifacts/PersonalOS
+          dotnet publish App/App.csproj -c Release -r win-x64 -p:FileVersion=0.13.3.${{ github.run_number }} -p:InformationalVersion=0.13.3-build.${{ github.run_number }} -o artifacts/PersonalOS
           cp -r Anleitung.txt Chrome-Erweiterung artifacts/PersonalOS/
           ls -la artifacts/PersonalOS
 

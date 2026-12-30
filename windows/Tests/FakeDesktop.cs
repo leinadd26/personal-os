@@ -37,8 +37,40 @@ public sealed class FakeDesktop(IReadOnlyList<MonitorInfo> monitors) : IDesktop
     public Dictionary<string, string> Projects { get; } = [];
     public string? ProjectOf(string appId, string title) => Projects.GetValueOrDefault(title);
     /// <summary>Null as long as there is no extension.</summary>
-    public Dictionary<WindowKey, WindowContent>? Tabs { get; set; }
-    public IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows) => Tabs;
+    public Dictionary<WindowKey, List<BrowserTab>>? Tabs { get; set; }
+    /// <summary>Browser windows that can't be told apart.</summary>
+    public HashSet<WindowKey> Unclear { get; } = [];
+    public bool HasOldExtension { get; set; }
+    public List<(string What, WindowKey? Window, PageTarget Page, TabChoice? Tab)> Pages { get; } = [];
+    public LinkResult LinkAnswer { get; set; }
+    private int nextTab = 1;
+    public BrowserTab Tab(string url, string title = "", bool isActive = false) => new(nextTab++, url, title, isActive);
+
+    public BrowserSnapshot? ReadBrowser(DesktopSnapshot desktop) => HasOldExtension ? new([], true) : Tabs is null ? null
+        : new([.. Tabs.Where(t => desktop.Find(t.Key) is not null).Select(t => new BrowserWindow("Profil", (int)t.Key.Handle, default, WindowState.Normal, [.. t.Value], Unclear.Contains(t.Key) ? null : t.Key))]);
+
+    /// <summary>Behaves like the extension.</summary>
+    public PageResult ShowPage(WindowKey window, PageTarget page, bool isFresh)
+    {
+        if (ReadBrowser(Read()) is not { } browser) return PageResult.NoExtension;
+        if (browser.IsOutdated) return PageResult.Outdated;
+        if (browser.Find(window) is null) return PageResult.Unclear;
+        Pages.Add(("show", window, page, null));
+        var tabs = Tabs![window];
+        if (!tabs.Any(t => PageAddress.IsSame(t.Url, page.Url))) tabs.Add(Tab(page.Url, page.Title));
+        var shown = tabs.First(t => PageAddress.IsSame(t.Url, page.Url)).Id;
+        Tabs[window] = [.. tabs.Select(t => t with { IsActive = t.Id == shown })];
+        return PageResult.Done;
+    }
+
+    public LinkResult LinkPage(PageTarget page, TabChoice? tab)
+    {
+        Pages.Add(("link", null, page, tab));
+        return LinkAnswer;
+    }
+
+    public IReadOnlyList<PageTarget> KeptPages { get; private set; } = [];
+    public void KeepPages(IReadOnlyList<PageTarget> pages) => KeptPages = pages;
     /// <summary>What was asked for, in this order.</summary>
     public List<WindowContent?> Opened { get; } = [];
     public Dictionary<string, Action> Programs { get; } = [];

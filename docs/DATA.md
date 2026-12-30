@@ -64,7 +64,7 @@ Drei eigene Tabellen neben den vorhandenen: `pc_devices` (verbundene PCs und ihr
 - **Frische.** Der PC meldet sich regelmäßig, das Alter rechnet der Server. Nach 40 Sekunden Stille gilt er als offline. Kann das iPhone selbst 30 Sekunden nicht lesen, ist der Status unbekannt. Gesteuert wird nur bei frischem „Bereit“.
 - **Eine Anfrage** nennt PC, Aktion, Workspace, Revision und die Sitzung, die beim Tippen galt. Sie gilt 10 Sekunden ab dem Tippen und hat eine ID, die der Server nur einmal annimmt. Geht die Antwort verloren, fragt das iPhone nach dieser ID und sendet nie ein zweites Mal. Danach zählt nur, was der PC wirklich meldet.
 - **Auf dem Gerät** liegt je Konto nur die letzte Übersicht (`Sync/<Konto>/pcs.json`), damit Anordnungen auch ohne Verbindung sichtbar sind.
-- **IDs.** Die Anordnung hängt an der ID des Workspace in der Bibliothek. Umbenennen ändert daran nichts. `WorkspaceSetup` mit den Beispielfenstern bleibt in gespeicherten Bibliotheken lesbar, wird aber nicht mehr gezeigt.
+- **IDs.** Die Anordnung hängt an der ID des Workspace in der Bibliothek. Umbenennen ändert daran nichts, auch am PC: Er ändert dann nur den Namen im Eintrag, mit derselben Revisionsprüfung wie die Geräte. `WorkspaceSetup` mit den Beispielfenstern bleibt in gespeicherten Bibliotheken lesbar, wird aber nicht mehr gezeigt.
 
 ## Zugang
 

@@ -27,6 +27,7 @@ public partial class App : Application
     private Connection? connection;
     private Autostart? autostart;
     private string folder = "";
+    private readonly CancellationTokenSource ending = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -75,6 +76,8 @@ public partial class App : Application
             Try(autostart.Prepare);
             if (autostart.IsPossible) Try(() => ChromeLink.Register(Environment.ProcessPath!, folder));
         }
+        // Only the one that Chrome knows. Tests have a connection of their own.
+        if (!isElsewhere || Environment.GetEnvironmentVariable("PERSONAL_OS_CHROME") is { Length: > 0 }) _ = Task.Run(() => ChromeLink.Listen(service, Report, ending.Token));
         // Started by hand, something should be seen. Windows hides new symbols at first.
         if (!isAutomatic) panel.Open();
         connection.Start();
@@ -181,6 +184,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        ending.Cancel();
         tray?.Dispose();
         single?.Dispose();
         base.OnExit(e);

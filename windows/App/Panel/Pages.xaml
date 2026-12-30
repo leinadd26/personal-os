@@ -61,6 +61,7 @@
                     </StackPanel>
                 </Button>
                 <Button x:Name="End" Style="{StaticResource Secondary}" Command="{Binding End}" Visibility="{Binding IsActive, Converter={StaticResource IfTrue}}" Content="Workspace beenden" Height="40" Margin="0" />
+                <Button Style="{StaticResource Secondary}" Command="{Binding Edit}" Visibility="{Binding HasWorkspace, Converter={StaticResource IfTrue}}" Content="Workspace bearbeiten" />
                 <ContentControl Content="{Binding Notice}" Focusable="False" Visibility="{Binding HasNotice, Converter={StaticResource IfTrue}}" />
             </StackPanel>
             <Border Background="#52101118" CornerRadius="0,0,13,13" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="11,6" Visibility="{Binding HasWorkspace, Converter={StaticResource IfTrue}}">
@@ -128,39 +129,147 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- One of three, side by side. -->
+    <DataTemplate x:Key="TargetOption">
+        <Button x:Name="Option" Style="{StaticResource Quietly}" Command="{Binding Choose}" Content="{Binding Text}" ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True"
+                Foreground="{StaticResource Quiet}" FontSize="12" Height="28" Padding="4,0" AutomationProperties.Name="{Binding SpokenName}" />
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="Option" Property="Background" Value="#33B6AFFF" />
+                <Setter TargetName="Option" Property="Foreground" Value="{StaticResource Text}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="EditorRow">
+        <StackPanel Margin="0,2">
+            <CheckBox Style="{StaticResource ChoiceBase}" Margin="0" IsChecked="{Binding IsIncluded}" AutomationProperties.Name="{Binding AppName}" AutomationProperties.HelpText="{Binding Detail}">
+                <DockPanel>
+                    <Image Source="{Binding AppPath, Converter={StaticResource AppIcon}}" Width="22" Height="22" Margin="1,0,11,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding AppName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Detail}" />
+                    </StackPanel>
+                </DockPanel>
+            </CheckBox>
+            <StackPanel DataContext="{Binding Target}" Margin="0,3,0,5" Visibility="{Binding IsVisible, Converter={StaticResource IfTrue}}">
+                <Border Background="{StaticResource Raised}" CornerRadius="8" Padding="2">
+                    <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource TargetOption}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Border>
+                <DockPanel Margin="9,5,0,0" Visibility="{Binding HasText, Converter={StaticResource IfTrue}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Quietly}" Command="{Binding TakeBack}" Content="Zurücknehmen" FontSize="12" Padding="7,3" Margin="6,-3,0,-3" VerticalAlignment="Top"
+                            Visibility="{Binding CanTakeBack, Converter={StaticResource IfTrue}}" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding Text}" Style="{StaticResource Label}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Warning}" Style="{StaticResource Label}" Foreground="{StaticResource Amber}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding HasWarning, Converter={StaticResource IfTrue}}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type panel:SavePage}">
         <StackPanel Margin="19,12,19,17">
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BackButton}" Focusable="False" />
-            <TextBlock Text="Anordnung speichern" Style="{StaticResource Title}" />
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" />
             <panel:PreviewView Picture="{Binding Picture}" Margin="0,16,0,10" />
+            <Button Style="{StaticResource Quietly}" Command="{Binding Rearrange}" Content="Aktuelle Anordnung übernehmen" HorizontalAlignment="Center" FontSize="12" Padding="10,5" Margin="0,-5,0,7"
+                    Visibility="{Binding CanRearrange, Converter={StaticResource IfTrue}}" />
+            <DockPanel Margin="0,-3,0,9" Visibility="{Binding IsRearranged, Converter={StaticResource IfTrue}}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Quietly}" Command="{Binding KeepArrangement}" Content="Zurücknehmen" FontSize="12" Padding="8,4" Margin="8,0,-4,0" VerticalAlignment="Center" />
+                <TextBlock Text="Vorschau der neuen Anordnung. Sie gilt erst nach dem Speichern." Style="{StaticResource Label}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
             <TextBlock Text="Name des Workspace" Style="{StaticResource Label}" Margin="0,0,0,6" />
             <TextBox x:Name="Name" Style="{StaticResource Field}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="{Binding MaxNameLength, Mode=OneWay}"
-                     Tag="z. B. Programmieren" AutomationProperties.Name="Name des Workspace" panel:FirstFocus.IsOn="True">
+                     Tag="z. B. Programmieren" AutomationProperties.Name="Name des Workspace" panel:FirstFocus.IsOn="{Binding IsNew, Mode=OneTime}">
                 <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding Save}" /></TextBox.InputBindings>
             </TextBox>
             <TextBlock Text="Diese Fenster gehören dazu" Style="{StaticResource Label}" Margin="0,16,0,6" />
-            <ScrollViewer MaxHeight="216" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-6,0">
-                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="6,0">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <CheckBox Style="{StaticResource ChoiceBase}" IsChecked="{Binding IsIncluded}" AutomationProperties.Name="{Binding AppName}" AutomationProperties.HelpText="{Binding Detail}">
-                                <DockPanel>
-                                    <Image Source="{Binding AppPath, Converter={StaticResource AppIcon}}" Width="22" Height="22" Margin="1,0,11,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding AppName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Detail}" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </CheckBox>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+            <ScrollViewer MaxHeight="205" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-6,0">
+                <StackPanel Margin="6,0">
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource EditorRow}" Focusable="False" />
+                    <Button Style="{StaticResource Quietly}" Command="{Binding Add}" HorizontalContentAlignment="Left" Padding="10,8" Margin="0,2" Visibility="{Binding CanAdd, Converter={StaticResource IfTrue}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource PlusIcon}" Style="{StaticResource Icon}" Stroke="{StaticResource Accent}" Width="12" Height="12" Margin="5,1,16,0" />
+                            <TextBlock Text="Geöffnetes Fenster ergänzen" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Visibility="{Binding IsAdding, Converter={StaticResource IfTrue}}">
+                        <TextBlock Text="Gerade geöffnet" Style="{StaticResource Label}" Margin="0,8,0,4" />
+                        <ItemsControl ItemsSource="{Binding Addable}" ItemTemplate="{StaticResource EditorRow}" Focusable="False" />
+                    </StackPanel>
+                </StackPanel>
             </ScrollViewer>
-            <TextBlock Text="Minimierte Fenster gehören nicht dazu." Style="{StaticResource Detail}" Margin="0,7,0,0" />
+            <TextBlock Text="Minimierte Fenster gehören nicht dazu." Style="{StaticResource Detail}" Margin="0,7,0,0" Visibility="{Binding IsNew, Converter={StaticResource IfTrue}}" />
             <Button Style="{StaticResource Primary}" Command="{Binding Save}" Margin="0,13,0,0">
                 <TextBlock Text="{Binding SaveText}" />
             </Button>
+            <Button Style="{StaticResource Secondary}" Command="{Binding Back}" Content="Abbrechen" Visibility="{Binding IsEditing, Converter={StaticResource IfTrue}}" />
             <Button Style="{StaticResource Secondary}" Command="{Binding Replace}" Content="{Binding ReplaceText}" Visibility="{Binding CanReplace, Converter={StaticResource IfTrue}}" />
+            <TextBlock Text="{Binding ReplaceNote}" Style="{StaticResource Label}" Foreground="{StaticResource Amber}" TextWrapping="Wrap" Margin="0,7,0,0" Visibility="{Binding HasReplaceNote, Converter={StaticResource IfTrue}}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type panel:TabPage}">
+        <StackPanel Margin="19,12,19,17">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BackButton}" Focusable="False" />
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Paragraph}" Margin="0,5,0,12" />
+            <TextBlock Text="Tabs werden gelesen …" Style="{StaticResource Label}" Margin="0,4,0,8" Visibility="{Binding IsLoading, Converter={StaticResource IfTrue}}" />
+            <StackPanel Visibility="{Binding HasProblem, Converter={StaticResource IfTrue}}">
+                <Border Background="#1AFFC98A" CornerRadius="8" Padding="12,10">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Problem}" Style="{StaticResource Paragraph}" Foreground="{StaticResource Amber}" />
+                        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Paragraph}" Margin="0,4,0,0" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Button Style="{StaticResource Secondary}" Command="{Binding ShowFolder}" Content="Ordner der Erweiterung zeigen" Visibility="{Binding CanShowFolder, Converter={StaticResource IfTrue}}" />
+                <Button Style="{StaticResource Secondary}" Command="{Binding Again}" Content="Erneut prüfen" />
+            </StackPanel>
+            <TextBox Style="{StaticResource Field}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="Tab suchen" AutomationProperties.Name="Tab suchen" Margin="0,0,0,8"
+                     Visibility="{Binding CanSearch, Converter={StaticResource IfTrue}}" />
+            <TextBlock Text="Welches Chrome-Fenster?" Style="{StaticResource Label}" Margin="0,0,0,6" Visibility="{Binding IsChoosingWindow, Converter={StaticResource IfTrue}}" />
+            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-6,0">
+                <StackPanel Margin="6,0">
+                    <ItemsControl ItemsSource="{Binding Windows}" Focusable="False" Visibility="{Binding IsChoosingWindow, Converter={StaticResource IfTrue}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Quietly}" Background="{StaticResource Raised}" Command="{Binding Choose}" HorizontalContentAlignment="Stretch" Padding="12,9" Margin="0,2" AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Detail}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False" Visibility="{Binding IsChoosingTab, Converter={StaticResource IfTrue}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button x:Name="Row" Style="{StaticResource Quietly}" Background="{StaticResource Raised}" Command="{Binding Choose}" HorizontalContentAlignment="Stretch" Padding="12,9" Margin="0,2" AutomationProperties.Name="{Binding SpokenName}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="Gerade sichtbar" Style="{StaticResource Label}" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                   Visibility="{Binding IsInFront, Converter={StaticResource IfTrue}}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Domain}" Style="{StaticResource Detail}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsInFront}" Value="True"><Setter TargetName="Row" Property="Background" Value="#26B6AFFF" /></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Empty}" Style="{StaticResource Paragraph}" Margin="0,4,0,6" Visibility="{Binding IsEmpty, Converter={StaticResource IfTrue}}" />
+                </StackPanel>
+            </ScrollViewer>
+            <Button Style="{StaticResource Secondary}" Command="{Binding OtherWindow}" Content="Anderes Chrome-Fenster" Visibility="{Binding HasOtherWindows, Converter={StaticResource IfTrue}}" />
         </StackPanel>
     </DataTemplate>
 

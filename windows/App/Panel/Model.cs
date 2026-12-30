@@ -90,6 +90,7 @@ public sealed class PanelModel : Observable
         // A half-written name or choice survives closing the panel by accident.
         if (Page is HomePage or EndPage) ShowHome(direction: 0);
         else if (Page is SavePage save) save.UpdateWindows();
+        else if (Page is TabPage tabs) _ = tabs.Load();
         else if (Page is StartPage start) start.CheckAgain();
         else if (Page is PcPage) ShowHome(direction: 0);
         FollowConnection();
@@ -164,7 +165,9 @@ public sealed class PanelModel : Observable
     public bool GoBack()
     {
         if (Page is HomePage) return false;
-        if (!IsBusy) ShowHome();
+        if (IsBusy) return true;
+        if (Page.Parent is { } parent) Show(parent, -1);
+        else ShowHome();
         return true;
     }
 
@@ -221,6 +224,8 @@ public sealed class PanelModel : Observable
 public abstract class Page(PanelModel panel) : Observable
 {
     protected PanelModel Panel { get; } = panel;
+    /// <summary>Where the way back leads, if not to the first page.</summary>
+    public virtual Page? Parent => null;
     public ICommand Back { get; } = new Do(() => panel.GoBack(), () => !panel.IsBusy);
 }
 
@@ -230,19 +235,23 @@ public sealed record Notice(string Text, bool IsProblem = false, IReadOnlyList<s
     public static Notice AfterStart(Outcome outcome, Action undo) => outcome.Kind switch
     {
         OutcomeKind.Done => new($"{Texts.Windows(outcome.Arranged)} angeordnet.{(outcome.Minimized > 0 ? $" {Texts.Others(outcome.Minimized)} minimiert." : "")}"),
-        OutcomeKind.Partial => new($"{outcome.Arranged} von {Texts.WindowsDative(outcome.Total)} angeordnet.", true, Texts.Describe(outcome.Problems), "Zurück zur vorherigen Anordnung", new Do(undo)),
+        OutcomeKind.Partial => new(outcome.Arranged == outcome.Total ? $"{Texts.Windows(outcome.Arranged)} angeordnet." : $"{outcome.Arranged} von {Texts.WindowsDative(outcome.Total)} angeordnet.", true, Texts.Describe(outcome.Problems), "Zurück zur vorherigen Anordnung", new Do(undo)),
         OutcomeKind.Failed => new("Kein Fenster ließ sich anordnen. Dein Desktop ist wie vorher.", true, Texts.Describe(outcome.Problems)),
         _ => Refused(outcome.Kind),
     };
 
-    /// <summary>Says how many tabs were noted, and what is missing for that if there are none.</summary>
-    public static Notice AfterSave(Workspace saved)
+    public static Notice AfterSave(Workspace saved) => new($"Gespeichert mit {Texts.WindowsDative(saved.Windows.Count)}.");
+
+    /// <summary>What came of connecting the bookmark with the chosen tab.</summary>
+    public static Notice AfterLink(Notice saved, PageTarget page, LinkResult result) => saved with
     {
-        var tabs = saved.Windows.Sum(w => w.Content?.Tabs?.Count ?? 0);
-        var isWithout = saved.Windows.Any(w => Browser.HasTabs(w.AppId) && w.Content?.Tabs is null);
-        return new($"Gespeichert mit {Texts.WindowsDative(saved.Windows.Count)}{(tabs == 0 ? "" : tabs == 1 ? " und 1 Tab" : $" und {tabs} Tabs")}.",
-            Details: isWithout ? [tabs == 0 ? "Tabs aus Chrome sind nicht dabei. Dafür braucht Chrome die Erweiterung von Personal OS." : "Von einem Chrome-Fenster fehlen die Tabs."] : null);
-    }
+        Details = [result switch
+        {
+            LinkResult.Done => "Dein Lesezeichen sitzt jetzt oben rechts auf der Kursseite.",
+            LinkResult.NeedsAccess => $"Chrome fragt noch, ob das Lesezeichen auf {PageAddress.Domain(page.Url)} erscheinen darf.",
+            _ => "Chrome hat nicht geantwortet. Das Lesezeichen erscheint, sobald du den Workspace startest.",
+        }],
+    };
 
     public static Notice AfterEnd(Outcome outcome, bool restored) => outcome.Kind switch
     {
@@ -272,6 +281,11 @@ public static class Texts
         Problem.NotOpened => " hat sich nicht geöffnet.",
         Problem.Closed => " wurde inzwischen geschlossen.",
         Problem.NotResponding => " reagiert gerade nicht.",
+        Problem.PageWithoutExtension => " steht bereit, aber ohne die gespeicherte Seite. Dafür braucht Chrome die Erweiterung von Personal OS.",
+        Problem.PageWithOldExtension => " steht bereit, aber ohne die gespeicherte Seite. Lade dafür die Erweiterung in Chrome neu.",
+        Problem.PageUnclear => " steht bereit, aber ohne die gespeicherte Seite. Zwei Fenster waren nicht zu unterscheiden.",
+        Problem.PageFailed => " hat die gespeicherte Seite nicht geöffnet.",
+        Problem.PageUnlinked => " zeigt deine Kursseite. Für das Lesezeichen braucht Chrome die Erweiterung von Personal OS.",
         Problem.Protected => " läuft mit Administratorrechten und lässt sich nicht verschieben.",
         _ => " ließ sich nicht genau anordnen.",
     }))];

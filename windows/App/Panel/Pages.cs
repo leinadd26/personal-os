@@ -40,12 +40,14 @@ public sealed class HomePage : Page
         ShowList = new Do(() => panel.Show(new ListPage(panel)), () => !panel.IsBusy);
         Start = new Do(() => _ = panel.Start(), () => !panel.IsBusy);
         End = new Do(() => panel.Show(new EndPage(panel)), () => !panel.IsBusy);
+        Edit = new Do(() => panel.Show(new SavePage(panel, Chosen)), () => !panel.IsBusy && HasWorkspace);
     }
 
     public ICommand Save { get; }
     public ICommand ShowList { get; }
     public ICommand Start { get; }
     public ICommand End { get; }
+    public ICommand Edit { get; }
 
     private Workspace? Chosen => Panel.Chosen;
     public bool IsEmpty => Chosen is null;
@@ -139,100 +141,6 @@ public sealed class ListPage : Page
         public ICommand Delete { get; }
         public string ChooseName => $"{Name} auswählen";
         public string DeleteName => $"{Name} löschen";
-    }
-}
-
-public sealed class SavePage : Page
-{
-    private DesktopSnapshot desktop;
-    private Picture picture;
-    private string name = "";
-
-    public SavePage(PanelModel panel) : base(panel)
-    {
-        desktop = panel.Service.ReadDesktop();
-        picture = null!;
-        Fill([]);
-        Save = new Do(() => Store(null), () => CanSave);
-        Replace = new Do(() => Store(Existing), () => Existing is not null && HasWindows);
-    }
-
-    public ObservableCollection<Row> Rows { get; } = [];
-    public Picture Picture { get => picture; private set => Set(ref picture, value); }
-    public ICommand Save { get; }
-    public ICommand Replace { get; }
-
-    public string Name
-    {
-        get => name;
-        set
-        {
-            if (!Set(ref name, value)) return;
-            Changed(nameof(SaveText), nameof(CanReplace), nameof(ReplaceText));
-            // Dictation and assistive tools set the text without a key being pressed.
-            CommandManager.InvalidateRequerySuggested();
-        }
-    }
-
-    public int MaxNameLength => Workspace.MaxNameLength;
-    private Workspace? Existing => Panel.Service.Workspaces.FirstOrDefault(w => Workspace.SameName(w.Name, Name));
-    private bool HasWindows => Rows.Any(r => r.IsIncluded);
-    private bool CanSave => HasWindows && Name.Trim() != "" && Existing is null;
-    public bool IsEmpty => Rows.Count == 0;
-    public bool CanReplace => Existing is not null && HasWindows;
-    public string ReplaceText => $"„{Existing?.Name}“ ersetzen";
-    public string SaveText => IsEmpty ? "Keine Fenster sichtbar" : !HasWindows ? "Mindestens ein Fenster auswählen" : Existing is not null ? "Name bereits vergeben" : "Workspace speichern";
-
-    /// <summary>Windows may have been moved while the panel was closed. What was excluded stays excluded.</summary>
-    public void UpdateWindows()
-    {
-        desktop = Panel.Service.ReadDesktop();
-        Fill([.. Rows.Where(r => !r.IsIncluded).Select(r => r.Window.LastSeen)]);
-    }
-
-    private void Fill(HashSet<WindowKey?> excluded)
-    {
-        var known = Rows.ToDictionary(r => r.Window.LastSeen!, r => r.Window.Id);
-        Rows.Clear();
-        var order = desktop.Monitors.Select(m => m.Id).ToList();
-        foreach (var window in Arrangement.Capture(desktop).OrderBy(w => order.IndexOf(w.MonitorId)))
-        {
-            var same = known.TryGetValue(window.LastSeen!, out var id) ? window with { Id = id } : window;
-            Rows.Add(new(this, same, Monitors.Name(desktop.Monitors.First(m => m.Id == window.MonitorId), desktop.Monitors), !excluded.Contains(window.LastSeen)));
-        }
-        Draw();
-    }
-
-    private void Draw()
-    {
-        Picture = Picture.Of(desktop.Monitors, Included());
-        Changed(nameof(SaveText), nameof(IsEmpty), nameof(CanReplace));
-        CommandManager.InvalidateRequerySuggested();
-    }
-
-    /// <summary>In the order of the desktop, front to back, not in that of the list.</summary>
-    private IReadOnlyList<SavedWindow> Included()
-    {
-        var order = desktop.Windows.Select(w => w.Key).ToList();
-        return [.. Rows.Where(r => r.IsIncluded).Select(r => r.Window).OrderBy(w => order.IndexOf(w.LastSeen!))];
-    }
-
-    private void Store(Workspace? replaced)
-    {
-        if (Panel.Service.Save(Name, desktop.Monitors, Included(), replaced?.Id) is not { } saved) return;
-        Panel.Choose(saved);
-        ((HomePage)Panel.Page).Update(Notice.AfterSave(saved));
-    }
-
-    public sealed class Row(SavePage page, SavedWindow window, string monitor, bool isIncluded) : Observable
-    {
-        private bool isIncluded = isIncluded;
-
-        public SavedWindow Window => window;
-        public string AppName => window.AppName;
-        public string AppPath => window.AppPath;
-        public string Detail => window.Label == "" ? monitor : $"{monitor} · {window.Label}";
-        public bool IsIncluded { get => isIncluded; set { if (Set(ref isIncluded, value)) page.Draw(); } }
     }
 }
 

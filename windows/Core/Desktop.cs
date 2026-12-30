@@ -63,9 +63,23 @@ public interface IDesktop
     /// <summary>The project an editor window shows, as its URI. Null for all other windows.</summary>
     string? ProjectOf(string appId, string title);
 
-    /// <summary>The tabs of browser windows.</summary>
+    /// <summary>The windows and tabs of the browser.</summary>
     /// <returns>Null if the browser doesn't tell: it is closed or has no extension.</returns>
-    IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows);
+    BrowserSnapshot? ReadBrowser(DesktopSnapshot desktop);
+
+    /// <summary>
+    /// Brings a page to the front in a certain browser window: the tab that shows it already, or a new one. Other
+    /// tabs stay as they are.
+    /// </summary>
+    /// <param name="isFresh">The browser was just started and may need a moment.</param>
+    PageResult ShowPage(WindowKey window, PageTarget page, bool isFresh);
+
+    /// <summary>Lets the chosen tab follow the reading.</summary>
+    /// <param name="tab">Null if none was chosen. Then only the access to the site is settled.</param>
+    LinkResult LinkPage(PageTarget page, TabChoice? tab);
+
+    /// <summary>Tells the browser which courses there are. Tabs of all others are let go.</summary>
+    void KeepPages(IReadOnlyList<PageTarget> pages);
 
     /// <summary>Whether the program of a saved window is still installed.</summary>
     bool CanOpen(SavedWindow window);

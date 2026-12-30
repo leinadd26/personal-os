@@ -33,6 +33,18 @@ internal static class Programs
         catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException) { return false; }
     }
 
+    /// <summary>Asks a running browser for a page, as a click on a link would.</summary>
+    public static bool OpenPage(DesktopWindow browser, string url)
+    {
+        if (!Browser.HasTabs(browser.AppId) || !PageAddress.IsWebsite(url) || !File.Exists(browser.AppPath)) return false;
+        try
+        {
+            Process.Start(new ProcessStartInfo(browser.AppPath, [url]) { UseShellExecute = false })?.Dispose();
+            return true;
+        }
+        catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException) { return false; }
+    }
+
     /// <summary>How the program is called, or null if it is gone.</summary>
     internal static ProcessStartInfo? Call(SavedWindow window)
     {

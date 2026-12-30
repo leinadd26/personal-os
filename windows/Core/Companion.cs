@@ -69,7 +69,7 @@ public sealed class CompanionService
     // MARK: Workspaces
 
     /// <summary>Saves an arrangement. An existing workspace is only replaced if it is named.</summary>
-    /// <remarks>Notes the project or the tabs of every window that is still open.</remarks>
+    /// <remarks>Notes the project of every editor window. Pages are noted only if they were chosen.</remarks>
     /// <returns>Null if the name is empty or taken, or no window is left.</returns>
     public Workspace? Save(string name, IReadOnlyList<MonitorInfo> monitors, IReadOnlyList<SavedWindow> windows, Guid? replacing = null)
     {
@@ -78,8 +78,10 @@ public sealed class CompanionService
         if (workspaces.Any(w => w.Id != replacing && Workspace.SameName(w.Name, name))) return null;
         var old = replacing is { } id ? Find(id) : null;
         if (replacing is not null && old is null) return null;
-        var saved = new Workspace(old?.Id ?? Guid.NewGuid(), (old?.Revision ?? 0) + 1, name, time.GetUtcNow(), monitors, WithContents(windows));
+        if (windows.Count(w => w.Content?.Page?.Kind == PageKind.Course) > 1) return null;
+        var saved = new Workspace(old?.Id ?? Guid.NewGuid(), (old?.Revision ?? 0) + 1, name, time.GetUtcNow(), monitors, WithContents(windows), old?.IsRenamed ?? false);
         Put(saved);
+        KeepPages();
         Changed?.Invoke();
         return saved;
     }
@@ -87,13 +89,96 @@ public sealed class CompanionService
     private IReadOnlyList<SavedWindow> WithContents(IReadOnlyList<SavedWindow> windows)
     {
         var open = desktop.Read().Windows;
-        var tabs = windows.Any(w => Browser.HasTabs(w.AppId)) ? desktop.ReadTabs(open) : null;
-        return [.. windows.Select(saved => saved with
+        return [.. windows.Select(saved =>
+            desktop.ProjectOf(saved.AppId, open.FirstOrDefault(w => w.Key == saved.LastSeen)?.Title ?? saved.Title) is { } project ? saved with { Content = new(project) } : saved)];
+    }
+
+    /// <summary>
+    /// Changes a workspace that is there. It stays the same one, and whatever wasn't touched stays as it is now, not
+    /// as it was when somebody began to edit. Neither the desktop nor the running session changes.
+    /// </summary>
+    /// <returns>Null if the name is empty or taken, no window is left or the workspace is gone.</returns>
+    public Workspace? Edit(WorkspaceDraft draft)
+    {
+        Workspace saved;
+        lock (editing)
         {
-            Content = tabs?.GetValueOrDefault(saved.LastSeen!) is { Tabs.Count: > 0 } content ? content
-                : desktop.ProjectOf(saved.AppId, open.FirstOrDefault(w => w.Key == saved.LastSeen)?.Title ?? saved.Title) is { } project ? new(project)
-                : null,
-        })];
+            if (Find(draft.Id) is not { } old) return null;
+            var name = draft.Name?.Trim() ?? old.Name;
+            if (name.Length is 0 or > Workspace.MaxNameLength || draft.Windows.Count == 0) return null;
+            if (workspaces.Any(w => w.Id != old.Id && Workspace.SameName(w.Name, name))) return null;
+            var added = WithContents([.. draft.Windows.Select(d => d.Window).Where(w => old.Windows.All(o => o.Id != w.Id))]).ToDictionary(w => w.Id);
+            List<SavedWindow> windows = [.. draft.Windows.Select(change =>
+            {
+                if (old.Windows.FirstOrDefault(w => w.Id == change.Window.Id) is not { } window) return added[change.Window.Id];
+                if (change.HasNewPlace) window = window with { MonitorId = change.Window.MonitorId, Frame = change.Window.Frame, IsMaximized = change.Window.IsMaximized, LastSeen = change.Window.LastSeen };
+                return change.HasNewContent ? window with { Content = change.Window.Content } : window;
+            })];
+            if (windows.Count(w => w.Content?.Page?.Kind == PageKind.Course) > 1) return null;
+            // Which page is shown changes nothing about the arrangement, for the session as little as for the iPhone.
+            var isRearranged = draft.Monitors is not null || !windows.Select(w => w with { Content = null }).SequenceEqual(old.Windows.Select(w => w with { Content = null }));
+            var isChanged = isRearranged || !windows.SequenceEqual(old.Windows);
+            if (!isChanged && name == old.Name) return old;
+            saved = old with
+            {
+                Name = name, IsRenamed = old.IsRenamed || name != old.Name, Monitors = draft.Monitors ?? old.Monitors, Windows = windows,
+                Revision = old.Revision + (isRearranged ? 1 : 0), SavedAt = isChanged ? time.GetUtcNow() : old.SavedAt,
+            };
+            Put(saved);
+        }
+        KeepPages();
+        Changed?.Invoke();
+        return saved;
+    }
+
+    /// <summary>The library has the new name.</summary>
+    public void ConfirmName(Guid id, string name)
+    {
+        lock (editing)
+            if (Find(id) is { IsRenamed: true } workspace && workspace.Name == name) Put(workspace with { IsRenamed = false });
+    }
+
+    // MARK: Reading
+
+    /// <summary>All courses. There is one in a workspace at most.</summary>
+    public IReadOnlyList<PageTarget> Courses => [.. workspaces.SelectMany(w => w.Windows).Select(w => w.Content?.Page).OfType<PageTarget>().Where(p => p.Kind == PageKind.Course)];
+
+    /// <summary>
+    /// Takes over where somebody is in a course. No new revision: the arrangement stays, and nobody else needs to
+    /// know.
+    /// </summary>
+    /// <returns>What is saved now, or null if this course is no longer the one that belongs to a workspace.</returns>
+    public PageTarget? Record(Guid target, ReadingChange change, string url, string title, ReadingSpot? spot)
+    {
+        lock (editing)
+        {
+            foreach (var workspace in workspaces)
+            {
+                if (workspace.Windows.FirstOrDefault(w => w.Content?.Page is { Kind: PageKind.Course } p && p.Id == target) is not { } window) continue;
+                var page = window.Content!.Page!;
+                // Another site is never the same course.
+                if (!PageAddress.IsSameSite(url, page.Url) || spot is { IsValid: false }) return page;
+                var next = change == ReadingChange.Learned
+                    ? PageAddress.IsSame(url, page.Url) ? page : page with { Url = url, Title = Shorten(title), Spot = null }
+                    : page with { Url = url, Title = Shorten(title), Spot = spot };
+                if (next != page) Put(workspace with { Windows = [.. workspace.Windows.Select(w => w.Id == window.Id ? w with { Content = w.Content! with { Page = next } } : w)] });
+                return next;
+            }
+            return null;
+        }
+
+        static string Shorten(string text) => text.Length <= 300 ? text : text[..300];
+    }
+
+    public BrowserSnapshot? ReadBrowser() => desktop.ReadBrowser(desktop.Read());
+
+    /// <summary>Lets the tab that was chosen in the panel follow the reading from now on.</summary>
+    public LinkResult Link(PageTarget page, TabChoice? tab) => desktop.LinkPage(page, tab);
+
+    private void KeepPages()
+    {
+        var courses = Courses;
+        _ = Task.Run(() => desktop.KeepPages(courses));
     }
 
     /// <returns>False while it is active.</returns>
@@ -106,16 +191,18 @@ public sealed class CompanionService
             store.SaveWorkspaces(left);
             workspaces = left;
         }
+        KeepPages();
         Changed?.Invoke();
         return true;
     }
 
-    /// <summary>Takes over the name from the library. The arrangement and its revision stay.</summary>
-    public void Rename(Guid id, string name)
+    /// <summary>Takes over the name from the library, unless this PC has a newer one. The arrangement and its revision stay.</summary>
+    /// <param name="isOwn">Decided on this PC, so it goes ahead of everything else.</param>
+    public void Rename(Guid id, string name, bool isOwn = false)
     {
         lock (editing)
         {
-            if (Find(id) is not { } workspace || workspace.Name == name || name.Trim() == "") return;
+            if (Find(id) is not { } workspace || workspace.Name == name || workspace.IsRenamed && !isOwn || name.Trim() == "") return;
             Put(workspace with { Name = name });
         }
         Changed?.Invoke();
@@ -145,7 +232,7 @@ public sealed class CompanionService
         var now = desktop.Read();
         // Saved before projects were noted: the title still tells.
         workspace = workspace with { Windows = [.. workspace.Windows.Select(w => w.Content is null && desktop.ProjectOf(w.AppId, w.Title) is { } project ? w with { Content = new(project) } : w)] };
-        var tabs = workspace.Windows.Any(w => w.Content?.Tabs is not null) && now.Windows.Any(w => Browser.HasTabs(w.AppId)) ? desktop.ReadTabs(now.Windows) : null;
+        var browser = workspace.Windows.Any(w => w.Content is { Tabs: not null } or { Page: not null }) && now.Windows.Any(w => Browser.HasTabs(w.AppId)) ? desktop.ReadBrowser(now) : null;
         var projects = new Dictionary<WindowKey, string?>();
         var monitors = Monitors.Match(workspace.Monitors, now.Monitors);
         var missing = Monitors.InOrder(workspace.Monitors.Where(m => !monitors.ContainsKey(m.Id) && workspace.Windows.Any(w => w.MonitorId == m.Id)));
@@ -160,10 +247,20 @@ public sealed class CompanionService
                 if (!projects.TryGetValue(window.Key, out var there)) projects[window.Key] = there = desktop.ProjectOf(window.AppId, window.Title);
                 return string.Equals(project, there, StringComparison.OrdinalIgnoreCase);
             }
+            if (saved.Content is null || browser is null) return null;
+            if (saved.Content.Page is { } page)
+            {
+                if (window.Key != saved.LastSeen) return browser.Find(window.Key) is { } other ? Has(other, page) : null;
+                // The window from last time, unless the tab was moved to another one since.
+                return browser.Find(window.Key) is { } last && !Has(last, page)
+                    && browser.Windows.Any(w => w.Key is { } key && Has(w, page) && workspace.Windows.All(s => s.LastSeen != key)) ? false : null;
+            }
             // The very same window stays the one, however far somebody has browsed on in it.
-            if (saved.Content?.Tabs is null || window.Key == saved.LastSeen || tabs?.GetValueOrDefault(window.Key) is not { } content) return null;
-            return saved.Content.SharesTabs(content);
+            if (saved.Content.Tabs is null || window.Key == saved.LastSeen || browser.Find(window.Key) is not { } content) return null;
+            return saved.Content.SharesTabs(content.Tabs.Select(t => t.Url));
         }
+
+        static bool Has(BrowserWindow window, PageTarget page) => window.Tabs.Any(t => PageAddress.IsSame(t.Url, page.Url));
     }
 
     /// <summary>Carries out one command at a time.</summary>
@@ -236,11 +333,20 @@ public sealed class CompanionService
         var minimized = MinimizeAll(others, out var stubborn);
         desktop.Stack([.. matches.Select(m => m.Window!.Key).Where(k => results[k] is MoveResult.Done or MoveResult.Elsewhere)]);
 
+        // Only now that every window stands in its own place, it is certain which one the browser means.
+        List<WindowProblem> unshown = [];
+        foreach (var match in matches.Where(m => results[m.Window!.Key] is MoveResult.Done or MoveResult.Elsewhere))
+        {
+            // Read again: somebody may have read on while programs were opening.
+            if (Find(workspace.Id)?.Windows.FirstOrDefault(w => w.Id == match.Saved.Id)?.Content?.Page is not { } page) continue;
+            if (Describe(desktop.ShowPage(match.Window!.Key, page, isFresh: check.Openable.Contains(match.Saved.Id))) is { } problem) unshown.Add(new(match.Saved.AppName, page.Title, problem));
+        }
+
         var after = desktop.Read();
         SetSession(Session! with { Placed = [.. matches.Select(m => m.Window!.Key)], Arranged = after with { Windows = [.. after.Windows.Where(w => results.ContainsKey(w.Key))] } });
         isUnconfirmed = false;
 
-        var problems = Problems().Concat(stubborn).ToList();
+        var problems = Problems().Concat(stubborn).Concat(unshown).ToList();
         return new(problems.Count == 0 ? OutcomeKind.Done : OutcomeKind.Partial, arranged, workspace.Windows.Count, minimized, problems);
 
         PixelRect FrameOf(SavedWindow saved) =>
@@ -295,17 +401,19 @@ public sealed class CompanionService
     private Workspace Remember(Workspace workspace, IReadOnlyList<WindowMatch> matches)
     {
         var isChanged = false;
-        var windows = workspace.Windows.Select(saved =>
+        SavedWindow Update(SavedWindow saved)
         {
             if (matches.FirstOrDefault(m => m.Saved.Id == saved.Id)?.Window is not { } window) return saved;
             if (string.Equals(saved.AppId, window.AppId, StringComparison.OrdinalIgnoreCase)) return saved with { LastSeen = window.Key, AppPath = window.AppPath };
             isChanged = true;
             return saved with { AppId = window.AppId, AppName = window.AppName, AppPath = window.AppPath, ClassName = window.ClassName, Title = window.Title, LastSeen = window.Key, Content = null };
-        }).ToList();
+        }
         lock (editing)
         {
-            // Only the name can have changed in the meantime.
-            var updated = workspace with { Name = Find(workspace.Id)?.Name ?? workspace.Name, Windows = windows, Revision = workspace.Revision + (isChanged ? 1 : 0) };
+            // Opening programs takes a while. Name and reading may have changed since.
+            var now = Find(workspace.Id) ?? workspace;
+            var windows = now.Windows.Select(Update).ToList();
+            var updated = now with { Windows = windows, Revision = now.Revision + (isChanged ? 1 : 0) };
             Put(updated);
             return updated;
         }
@@ -380,6 +488,16 @@ public sealed class CompanionService
         stubborn = [.. results.Where(r => r.Result is not (MoveResult.Done or MoveResult.Gone)).Select(r => Describe(r.Window, r.Result))];
         return results.Count(r => r.Result == MoveResult.Done);
     }
+
+    private static Problem? Describe(PageResult result) => result switch
+    {
+        PageResult.Done => null,
+        PageResult.Unlinked => Problem.PageUnlinked,
+        PageResult.NoExtension => Problem.PageWithoutExtension,
+        PageResult.Outdated => Problem.PageWithOldExtension,
+        PageResult.Unclear => Problem.PageUnclear,
+        _ => Problem.PageFailed,
+    };
 
     private static WindowProblem Describe(DesktopWindow window, MoveResult result) => new(window.AppName, window.Label, result switch
     {

@@ -240,7 +240,34 @@ public sealed class WindowsDesktop(Func<DesktopWindow, bool>? only = null) : IDe
 
     public string? ProjectOf(string appId, string title) => Projects.IsEditor(appId) ? Projects.OfCode.Find(title) : null;
 
-    public IReadOnlyDictionary<WindowKey, WindowContent>? ReadTabs(IReadOnlyList<DesktopWindow> windows) => ChromeLink.Read(windows);
+    public BrowserSnapshot? ReadBrowser(DesktopSnapshot desktop) => ChromeLink.Read(desktop);
+
+    public PageResult ShowPage(WindowKey window, PageTarget page, bool isFresh)
+    {
+        if (!PageAddress.IsWebsite(page.Url)) return PageResult.Failed;
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            var now = Read();
+            if (now.Find(window) is not { } there) return PageResult.Failed;
+            var browser = ChromeLink.Read(now);
+            if (browser?.Find(window) is { } found) return ChromeLink.Show(found, page, isFresh) ? PageResult.Done : PageResult.Failed;
+            // The browser learns a little later than Windows that its window has moved.
+            if (clock.ElapsedMilliseconds < (browser is null ? 600 : 2500))
+            {
+                Thread.Sleep(150);
+                continue;
+            }
+            if (browser is not null) return browser.IsOutdated ? PageResult.Outdated : PageResult.Unclear;
+            // Without the extension only the first moment is certain: the one window of a browser that was just started.
+            if (!isFresh || now.Windows.Count(w => Browser.HasTabs(w.AppId)) != 1 || !Programs.OpenPage(there, page.Url)) return PageResult.NoExtension;
+            return page.Kind == PageKind.Course ? PageResult.Unlinked : PageResult.Done;
+        }
+    }
+
+    public LinkResult LinkPage(PageTarget page, TabChoice? tab) => ChromeLink.Link(page, tab);
+
+    public void KeepPages(IReadOnlyList<PageTarget> pages) => ChromeLink.Keep(pages);
 
     public bool CanOpen(SavedWindow window) => Programs.CanOpen(window);
 

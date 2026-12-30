@@ -8,6 +8,8 @@ public sealed record Patience
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>How long a new window has to stay before it counts.</summary>
     public TimeSpan Steady { get; init; } = TimeSpan.FromMilliseconds(700);
+    /// <summary>How long a browser may take until it says what is open in it.</summary>
+    public TimeSpan Browser { get; init; } = TimeSpan.FromSeconds(6);
     public TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(120);
 }
 
@@ -34,6 +36,8 @@ internal sealed class Opening(IDesktop desktop, Patience patience, IEnumerable<W
             var missing = program.Where(w => w.Content?.Project is not null && !windows.Any(o => ShowsProjectOf(w, o))).ToList();
             var isAnswered = windows.Count >= needed[program] || program[asked[program] - 1].Content?.Project is not null && !missing.Contains(program[asked[program] - 1]);
             if (!isAnswered) return false;
+            // With several windows, only the browser itself can say which one has the page. It needs a moment to get there.
+            if (program.Any(w => w.Content?.Page is not null) && !IsBrowserReady()) return false;
             // A project or tabs have to be asked for, even if the program brought enough windows of its own.
             for (; asked[program] < program.Count; asked[program]++)
             {
@@ -50,6 +54,20 @@ internal sealed class Opening(IDesktop desktop, Patience patience, IEnumerable<W
 
     private bool ShowsProjectOf(SavedWindow saved, DesktopWindow window) =>
         saved.Content?.Project is { } project && string.Equals(project, desktop.ProjectOf(window.AppId, window.Title), StringComparison.OrdinalIgnoreCase);
+
+    private BrowserSnapshot? browser;
+    private long? browserDue;
+
+    /// <summary>Or doesn't answer in time, because it has no extension.</summary>
+    private bool IsBrowserReady()
+    {
+        browserDue ??= clock.ElapsedMilliseconds + (long)patience.Browser.TotalMilliseconds;
+        browser = desktop.ReadBrowser(desktop.Read());
+        return browser is { IsOutdated: true } or { Windows.Count: > 0 } || clock.ElapsedMilliseconds >= browserDue;
+    }
+
+    private bool ShowsPageOf(SavedWindow saved, DesktopWindow window) =>
+        saved.Content?.Page is { } page && browser?.Find(window.Key) is { } there && there.Tabs.Any(t => PageAddress.IsSame(t.Url, page.Url));
 
     /// <summary>For windows that made way for others.</summary>
     public IReadOnlyList<WindowMatch> Await(IReadOnlyList<SavedWindow> wanted) =>
@@ -72,12 +90,11 @@ internal sealed class Opening(IDesktop desktop, Patience patience, IEnumerable<W
         }
     }
 
-    /// <summary>Which of the new windows takes which place. The same project first, then the best fitting title.</summary>
+    /// <summary>Which of the new windows takes which place. The same project or page first, then the best fitting title.</summary>
     private IEnumerable<WindowMatch> Assign(List<SavedWindow> wanted, List<DesktopWindow> windows)
     {
         var pairs = wanted.SelectMany(s => windows.Select(w => (Saved: s, Window: w)))
-            
-            .OrderByDescending(p => ShowsProjectOf(p.Saved, p.Window))
+            .OrderByDescending(p => ShowsProjectOf(p.Saved, p.Window) || ShowsPageOf(p.Saved, p.Window))
             .ThenByDescending(p => WindowTitle.Similarity(p.Window.Label, p.Saved.Label)).ToList();
         var settled = new HashSet<Guid>();
         foreach (var (saved, window) in pairs)

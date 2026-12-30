@@ -189,6 +189,24 @@ public sealed class SupabaseCloud : ICloud, IDisposable
         catch (CloudException error) when (error.Message.Contains("23505")) { return false; }
     }
 
+    public async Task<bool> RenameInLibrary(string id, string name, CancellationToken stop = default)
+    {
+        var row = $"workspaces?record_key=eq.{Uri.EscapeDataString(id)}&is_deleted=eq.false";
+        // The answer to a change doesn't say whether a row was hit, so it is read again.
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            if ((await Rest(HttpMethod.Get, row + "&select=payload,revision", null, stop))!.AsArray() is not [{ } entry]) return false;
+            var payload = entry["payload"]!.DeepClone().AsObject();
+            if (payload["workspace"] is not JsonObject workspace || workspace["name"] is not { } current) return false;
+            if ((string?)current == name) return true;
+            if (attempt == 3) break;
+            workspace["name"] = name;
+            var revision = (long)entry["revision"]!;
+            await Rest(HttpMethod.Patch, $"{row}&revision=eq.{revision}", new() { ["payload"] = payload, ["revision"] = revision + 1 }, stop);
+        }
+        return false;
+    }
+
     private Task<JsonNode?> Call(string function, JsonObject body, CancellationToken stop) => Rest(HttpMethod.Post, $"rpc/{function}", body, stop);
 
     private async Task<JsonNode?> Rest(HttpMethod method, string path, JsonObject? body, CancellationToken stop)

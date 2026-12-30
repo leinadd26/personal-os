@@ -1,7 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Text;
-using Microsoft.Win32;
 using PersonalOS.Companion.Native;
 
 namespace PersonalOS.Companion.Tests;
@@ -49,23 +46,42 @@ public sealed class ContentTests
 
     internal static string UriOf(string path) => "file:///" + path.Replace('\\', '/').Replace(":", "%3A").Replace(" ", "%20");
 
+    private static BrowserWindow Reported(int id, PixelRect bounds, string title, WindowState? state = WindowState.Normal) =>
+        new("Profil", id, bounds, state, [new(id * 10, "https://a.example/hinten", "Hinten", false), new(id * 10 + 1, $"https://a.example/{id}", title, true)]);
+
     [Fact]
-    public void TabsBelongToTheWindowWithTheTitleInFront()
+    public void ABrowserWindowIsOnlyTakenIfItIsCertain()
     {
         var desktop = FakeDesktop.WithTwoMonitors();
-        WindowKey Window(string title) => desktop.Open("Google Chrome", title + " - Google Chrome", new(0, 0, 900, 900), appId: "chrome.exe|chrome");
-        var (a, b, c) = (Window("Kurs – Audio wird wiedergegeben"), Window("Mail"), Window("Neuer Tab"));
-        desktop.Open("Google Chrome", "Notizen", new(0, 0, 900, 900), appId: "chrome.exe|chrome._crx_abc");
-        (string, string, bool)[] course = [("chrome://settings/", "Einstellungen", false), ("https://a.example/1", "Eins", false), ("https://a.example/2", "Kurs", true)];
-        var found = Browser.Assign(desktop.Read().Windows, [[("https://m.example/", "Mail", true)], course, [("chrome://newtab/", "Neuer Tab", true)]]);
-        Assert.Equal(["https://a.example/1", "https://a.example/2"], found[a].Tabs!);
-        Assert.Equal(1, found[a].ActiveTab);
-        Assert.Equal(["https://m.example/"], found[b].Tabs);
-        Assert.Empty(found[c].Tabs!);
-        // Two that look the same are not guessed.
-        Window("Mail");
-        Assert.Empty(Browser.Assign(desktop.Read().Windows, [[("https://m.example/", "Mail", true)], [("https://n.example/", "Mail", true)]]));
+        WindowKey Window(string title, PixelRect frame, WindowState state = WindowState.Normal) => desktop.Open("Google Chrome", title + " - Google Chrome", frame, state, appId: "chrome.exe|chrome");
+        PixelRect left = new(-1500, 100, 900, 700), right = new(300, 100, 900, 700);
+        IReadOnlyList<WindowKey?> Keys(params BrowserWindow[] windows) => [.. Browser.Assign(desktop.Read(), windows).Select(w => w.Key)];
+        // The same size and the same number of tabs. The browser counts the invisible border.
+        var (a, b) = (Window("Kurs – Audio wird wiedergegeben", left), Window("Mail", right));
+        desktop.Open("Google Chrome", "Notizen", right, appId: "chrome.exe|chrome._crx_abc");
+        var (first, second) = (Reported(1, new(-1508, 100, 916, 708), "Kurs"), Reported(2, new(292, 100, 916, 708), "Mail"));
+        Assert.Equal([a, b], Keys(first, second));
+        Assert.Equal([b, a], Keys(second, first));
+        // The same title too: the place tells.
+        desktop.Rename(a, "Mail - Google Chrome");
+        Assert.Equal([a, b], Keys(Reported(1, left, "Mail"), Reported(2, right, "Mail")));
+        // The title alone is not enough.
+        Assert.Equal([null, b], Keys(Reported(1, new(-400, 500, 300, 300), "Mail"), second));
+        // Nothing tells them apart, so nothing is guessed.
+        desktop.Drag(a, right);
+        Assert.Equal([null, null], Keys(Reported(1, right, "Mail"), Reported(2, right, "Mail")));
+        desktop.Minimize(a);
+        Assert.Equal([a, b], Keys(Reported(1, left, "Mail", WindowState.Minimized), Reported(2, right, "Mail")));
+        Assert.Equal([null, b], Keys(Reported(1, left, "Anderes", WindowState.Minimized), Reported(2, right, "Mail")));
     }
+
+    [Theory]
+    [InlineData("https://a.example/kurs/3#absatz", "https://a.example/kurs/3/", true)]
+    [InlineData("https://a.example/kurs?x=1&utm_source=b", "https://A.example/kurs?x=1", true)]
+    [InlineData("https://a.example/kurs?x=1", "https://a.example/kurs?x=2", false)]
+    [InlineData("https://a.example/#/kapitel/3", "https://a.example/#/kapitel/4", false)]
+    [InlineData("chrome://settings/", "chrome://settings/", false)]
+    public void AddressesMeanTheSamePage(string a, string b, bool isSame) => Assert.Equal(isSame, PageAddress.IsSame(a, b));
 
     [Fact]
     public void OnlyWebsitesBecomeArguments()
@@ -87,12 +103,14 @@ public sealed class ProgramFactAttribute : FactAttribute
 
 /// <summary>The real programs, with empty profiles of their own.</summary>
 [Collection("Real windows")]
-public sealed class RealContentTests : IDisposable
+public sealed partial class RealContentTests : IDisposable
 {
     private readonly TemporaryFolder folder = new();
     private readonly List<int> others = [.. Process.GetProcesses().Select(p => p.Id)];
     private readonly WindowsDesktop desktop;
     private readonly List<string> programs = [];
+    /// <summary>More to say when something doesn't come.</summary>
+    private Func<string>? Look { get; set; }
 
     public RealContentTests() => desktop = new(w => !others.Contains(w.Key.ProcessId) && programs.Contains(w.AppPath, StringComparer.OrdinalIgnoreCase));
 
@@ -114,7 +132,7 @@ public sealed class RealContentTests : IDisposable
             if (find() is { } found) return found;
             Thread.Sleep(150);
         }
-        throw new TimeoutException(string.Join(" / ", others is null ? [] : desktop.Read().Windows.Select(w => $"{w.AppId}: {w.Title}")));
+        throw new TimeoutException(string.Join(" / ", others is null ? [] : desktop.Read().Windows.Select(w => $"{w.AppId}: {w.Title}")) + Look?.Invoke());
     }
 
     [ProgramFact("CODE_EXE")]
@@ -135,62 +153,5 @@ public sealed class RealContentTests : IDisposable
             Until(() => desktop.Read().Windows.FirstOrDefault(w => Projects.IsEditor(w.AppId) && string.Equals(known.Find(w.Title), uri, StringComparison.OrdinalIgnoreCase)));
         }
         Assert.Equal(2, desktop.Read().Windows.Count);
-    }
-
-    [ProgramFact("CHROME_EXE")]
-    public void ChromeOpensTheSameTabs()
-    {
-        var exe = Environment.GetEnvironmentVariable("CHROME_EXE")!;
-        programs.Add(exe);
-        var name = "Test" + Guid.NewGuid().ToString("N")[..8];
-        Environment.SetEnvironmentVariable("PERSONAL_OS_CHROME", name);
-        string[] registries = [@"Software\Chromium", @"Software\Google\Chrome for Testing"];
-        using var server = new HttpListener();
-        var address = $"http://localhost:{Random.Shared.Next(20000, 60000)}/";
-        server.Prefixes.Add(address);
-        server.Start();
-        _ = Task.Run(async () =>
-        {
-            while (server.IsListening)
-            {
-                var call = await server.GetContextAsync();
-                call.Response.ContentType = "text/html; charset=utf-8";
-                call.Response.Close(Encoding.UTF8.GetBytes($"<title>Seite {call.Request.Url!.AbsolutePath[1..]}</title>"), false);
-            }
-        });
-        try
-        {
-            foreach (var registry in registries) ChromeLink.Register(Environment.GetEnvironmentVariable("E2E_EXE") ?? Path.Combine(AppContext.BaseDirectory, "PersonalOS.exe"), folder.Path, registry);
-            Assert.Null(ChromeLink.Read([]));
-            var content = new WindowContent(Tabs: [address + "Eins", address + "Zwei?a=1&b=%22x%22", address + "Drei"], ActiveTab: 1);
-            var saved = new SavedWindow(Guid.NewGuid(), "chrome.exe|x", "Chrome", exe, "", "", "", RelativeRect.Full, false, null, content);
-
-            // Chrome is closed.
-            var call = Programs.Call(saved)!;
-            var extension = Path.GetFullPath(Environment.GetEnvironmentVariable("EXTENSION")!);
-            foreach (var extra in new[] { $"--user-data-dir={Path.Combine(folder.Path, "profil")}", $"--load-extension={extension}", "--no-first-run", "--no-default-browser-check" }) call.ArgumentList.Insert(0, extra);
-            Process.Start(call)!.Dispose();
-            _ = ChromeLink.ActivateLater(content);
-            Until(() => Shows(1, content));
-
-            // Chrome is running.
-            var second = new WindowContent(Tabs: [address + "Vier", address + "Fuenf"], ActiveTab: 1);
-            Assert.True(ChromeLink.Open(second));
-            Until(() => Shows(2, second));
-            Until(() => Shows(2, content));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("PERSONAL_OS_CHROME", null);
-            foreach (var registry in registries) Registry.CurrentUser.DeleteSubKeyTree(registry + @"\NativeMessagingHosts\com.personalos.companion", false);
-            server.Stop();
-        }
-
-        WindowContent? Shows(int count, WindowContent wanted)
-        {
-            var windows = desktop.Read().Windows;
-            return windows.Count == count && ChromeLink.Read(windows) is { } tabs && tabs.Count == count
-                ? tabs.Values.FirstOrDefault(t => t.Tabs!.SequenceEqual(wanted.Tabs!) && t.ActiveTab == wanted.ActiveTab) : null;
-        }
     }
 }

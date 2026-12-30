@@ -187,7 +187,7 @@ public sealed class Connection : IAsyncDisposable
     {
         if (cloud.Account is not { } account || service.Find(workspace) is not { } local) return;
         // Two of the same name could not be told apart on the iPhone.
-        if (!isSame) service.Rename(workspace, FreeName(local.Name));
+        if (!isSame) service.Rename(workspace, FreeName(local.Name), isOwn: true);
         lock (gate) Keep(With(account.Id, Link(workspace, isSame ? target.Id : local.Id.ToString("D"))));
         Changed?.Invoke();
         Wake();
@@ -411,8 +411,19 @@ public sealed class Connection : IAsyncDisposable
                 if (!isNew) await ReadLibrary(stop);
                 linked = library?.FirstOrDefault(e => e.Id == missing.Id);
             }
-            // The library has the say about names.
-            if (linked is not null) service.Rename(workspace.Id, linked.Name);
+            if (linked is null) continue;
+            if (service.Find(workspace.Id) is not { IsRenamed: true } renamed)
+            {
+                // Otherwise the library has the say about names.
+                service.Rename(workspace.Id, linked.Name);
+                continue;
+            }
+            if (linked.Name != renamed.Name)
+            {
+                if (!await cloud.RenameInLibrary(linked.Id, renamed.Name, stop)) continue;
+                lock (gate) library = [.. (library ?? []).Select(e => e.Id == linked.Id ? e with { Name = renamed.Name } : e)];
+            }
+            service.ConfirmName(workspace.Id, renamed.Name);
         }
     }
 

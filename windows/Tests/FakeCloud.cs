@@ -135,6 +135,13 @@ public sealed class FakeCloud : ICloud
         return true;
     });
 
+    public Task<bool> RenameInLibrary(string id, string name, CancellationToken stop) => Do("rename", () =>
+    {
+        var index = Library.FindIndex(e => e.Id == id);
+        if (index >= 0) Library[index] = Library[index] with { Name = name };
+        return index >= 0;
+    });
+
     public async Task Listen(Guid device, Action<CloudEvent> onEvent, CancellationToken stop)
     {
         if (!CanListen || Failure is not null) throw new CloudException(CloudFailure.Offline);

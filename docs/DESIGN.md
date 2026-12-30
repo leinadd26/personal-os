@@ -84,6 +84,8 @@
 
 **Überfälliges bleibt an seinem Tag.** Heute steht es einmal in der gemeinsamen Liste, mit „Offen seit“ und dem ursprünglichen Datum. Der Kalender zeigt es weiter dort, wo es hingehörte.
 
+**Die PC-Karte kommt vom rechten Rand.** Sie folgt dem Finger, liegt über jeder Ansicht des iPhones und schließt per Wischen, Tippen daneben oder ×. Die Pille am Block öffnet dieselbe Karte mit seinem Workspace. Auf Heute steht kein dauerhafter PC-Status. Der Name ist ein natives Menü und wechselt nur das Bild; erst Starten oder Wechseln sendet etwas. „Aktiv“ erscheint erst nach der Bestätigung. Ein Block und sein Workspace enden unabhängig voneinander, deshalb bleibt die Pille in der Pause stehen, solange der Workspace läuft.
+
 ## Einschränkungen
 
 - **Erinnerungen vom iPad** kommen auf dem iPhone erst an, wenn die App dort läuft oder wieder geöffnet wird. Eigene Push-Nachrichten gibt es nicht.
@@ -98,7 +100,7 @@
 - **Speicherung auf dem Gerät**, eine JSON-Datei pro Tag unter `Application Support/Plans`. Wird die App gelöscht, kommen nur abgeglichene Pläne zurück. Eine unlesbare Datei wird beiseitegelegt und betrifft nur ihren Tag.
 - **Vorlage übernehmen** lässt sich nicht rückgängig machen; darauf weist die Rückfrage hin.
 - **Bibliothek** in einer Datei unter `Application Support/Library`. Die Beispiele entstehen nur, wenn es sie noch nicht gibt. Eine unlesbare Datei wird beiseitegelegt.
-- **Workspaces sind Beispiele.** Fenster und Startinhalte lassen sich auf dem iPad nur ansehen. Der PC-Status ist ohne Verbindung immer unbekannt; Online und Offline gibt es nur in Previews und Debug-Builds (`-computerStatus online`).
+- **Workspaces zeigen nur, was der PC gespeichert hat.** Ohne gespeicherte Anordnung steht dort genau das. Das iPad startet nichts. Programme öffnen, Chrome-Tabs und Projekte kommen frühestens mit 13.3.
 - **Endgültig löschen** kann man in der Bibliothek nicht, nur archivieren.
 - **iPhone** zeigt nur die Tagesausführung. Planer und Bibliothek gibt es dort nicht. Die bestätigten Pläne kommen über den Abgleich.
 - **Einstellungen:** ein Zahnrad rechts in der Kopfzeile, auf dem iPad mit schwebendem Fenster, auf dem iPhone mit Sheet. Ein orangefarbener Punkt zeigt, dass etwas offen ist.

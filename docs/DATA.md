@@ -56,6 +56,16 @@ Die Tabellen kommen mit `supabase/migrations/20261229_personal_os_todos_v1.sql` 
 - Alles, was noch nicht begonnen hat, folgt dem neuen Plan.
 - Haben beide Pläne nichts gemeinsam, bleibt der Tag, wie er ist, bis die Frage in den Einstellungen beantwortet ist.
 
+## PC und Fernsteuerung (`PCStore`, `supabase/migrations/20261230_personal_os_pc_v1.sql`)
+
+Drei eigene Tabellen neben den vorhandenen: `pc_devices` (verbundene PCs und ihr Zustand), `pc_previews` (freigegebene Anordnungen) und `pc_commands` (Anfragen). Lesen darf nur das eigene Konto, geschrieben wird nur über Funktionen.
+
+- **Eigener Weg.** Der PC läuft nicht durch den Abgleich oben, und sein Kanal ist getrennt. Fehlt die Erweiterung in der Datenbank, sagen Karte und Bibliothek das, alles andere arbeitet weiter. Ältere Apps merken von den Tabellen nichts.
+- **Frische.** Der PC meldet sich regelmäßig, das Alter rechnet der Server. Nach 40 Sekunden Stille gilt er als offline. Kann das iPhone selbst 30 Sekunden nicht lesen, ist der Status unbekannt. Gesteuert wird nur bei frischem „Bereit“.
+- **Eine Anfrage** nennt PC, Aktion, Workspace, Revision und die Sitzung, die beim Tippen galt. Sie gilt 10 Sekunden ab dem Tippen und hat eine ID, die der Server nur einmal annimmt. Geht die Antwort verloren, fragt das iPhone nach dieser ID und sendet nie ein zweites Mal. Danach zählt nur, was der PC wirklich meldet.
+- **Auf dem Gerät** liegt je Konto nur die letzte Übersicht (`Sync/<Konto>/pcs.json`), damit Anordnungen auch ohne Verbindung sichtbar sind.
+- **IDs.** Die Anordnung hängt an der ID des Workspace in der Bibliothek. Umbenennen ändert daran nichts. `WorkspaceSetup` mit den Beispielfenstern bleibt in gespeicherten Bibliotheken lesbar, wird aber nicht mehr gezeigt.
+
 ## Zugang
 
 Anmeldung mit einem Konto über Supabase Auth, die Sitzung liegt im Schlüsselbund. Im Code steht nur der öffentliche Publishable Key; ohne Anmeldung gibt er nichts frei.

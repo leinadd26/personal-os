@@ -1,13 +1,15 @@
 # Personal OS · Windows Companion
 
-Phase 13.1: eine portable Tray-App, die Fenster auf den Monitoren dieses PCs speichert, anordnet und den Desktop davor wiederherstellt. Ohne Konto und ohne Netzwerk.
+Phase 13.2: eine portable Tray-App, die Fenster auf den Monitoren dieses PCs speichert, anordnet und den Desktop davor wiederherstellt. Auf Wunsch mit dem Personal-OS-Konto verbunden: Dann zeigt das iPad die Anordnungen und das iPhone kann sie starten, wechseln und beenden. Ohne Konto geht alles andere genauso, auch ohne Netzwerk.
 
 | Ordner | Inhalt |
 |---|---|
 | `Core` | Regeln ohne Windows: Layoutberechnung, Monitore, Zuordnung, Sitzung, Speicherung |
+| `Core/Cloud` | Anmeldung, Freigabe, Vorschauen, Status und Anfragen über Supabase |
 | `App` | WPF-Oberfläche (`Panel`) und Win32-Anbindung (`Native`) |
 | `Tests` | Regeln mit gedachtem Schreibtisch, echte Testfenster, Oberfläche, fertige EXE |
 | `TestWindows` | Harmlose Fenster für die Tests |
+| `CloudTests` | Derselbe Cloud-Client gegen ein lokales Supabase, siehe Workflow „Cloud Tests“ |
 
 ## Bauen und testen
 
@@ -38,11 +40,16 @@ Mit `SHOTS=<Ordner>` speichern die Tests Bilder jedes Zustands. `E2E_EXE=<Pfad>`
 
 **Hängende Programme halten nichts auf.** Jedes Fenster wird vorher kurz angesprochen und danach asynchron bewegt. Ob es dort steht, wird nachgemessen.
 
+**Verbinden ist eine Entscheidung am PC.** Nach der Anmeldung wird die Freigabe eigens erklärt und erteilt. Gleiche Namen werden gefragt („Mit vorhandenem Workspace verknüpfen“ oder „Separat anlegen“), nie von selbst verbunden. Trennen nimmt Freigabe, Status und geteilte Vorschauen zurück; Workspaces bleiben auf beiden Seiten.
+
+**Es geht nur hinaus, was die Vorschau braucht:** Monitore, Rechtecke als Anteile und Programmnamen. Titel, Pfade, Adressen, Fensterkennungen und die Desktop-Sicherung bleiben hier. Der Server lehnt alles andere ab.
+
+**Eine Anfrage wird höchstens einmal ausgeführt.** Der PC holt sie mit seiner eigenen Anmeldung ab, prüft Frist, Revision und Sitzung und führt sie über denselben `CompanionService.Execute` aus wie ein Klick. Was abgelaufen ist oder während einer Unterbrechung kam, wird nie nachgeholt. Gesperrt bewegt sich nichts.
+
+**Die Anmeldung liegt verschlüsselt vor** (DPAPI, nur für diesen Windows-Benutzer). Das Passwort wird nicht gespeichert.
+
 ## Vorbereitet für später
 
-- **13.2 Fernsteuerung:** Alle Aktionen sind Befehle (`Core/Commands.cs`) mit Workspace-ID, erwarteter Revision und erwarteter Sitzung und laufen durch `CompanionService.Execute`. Dort werden veraltete Befehle, gesperrter PC und parallele Aktionen abgewiesen. Es fehlen noch: Anfrage-ID mit dauerhafter Doppelprüfung, Annahmefrist und Freigabe des PCs.
-- **Vorschau auf anderen Geräten:** `LayoutPreview` enthält nur Monitore, relative Rechtecke und Programmnamen. Die Oberfläche zeichnet bereits daraus. Titel, Pfade, Fensterkennungen und Desktop-Sicherung bleiben am PC.
-- **Supabase:** Workspaces haben eine feste ID und eine Revision. Die Verknüpfung mit vorhandenen Workspaces muss bewusst geschehen, nie über den Namen.
 - **13.3 Chrome und Startziele:** `SavedWindow` ist der Ort für Adresse oder Projekt. Die Datei ist versioniert.
 
 ## Einschränkungen

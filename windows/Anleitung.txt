@@ -1,4 +1,4 @@
-PERSONAL OS FÜR WINDOWS · PHASE 13.1
+PERSONAL OS FÜR WINDOWS · PHASE 13.2
 ====================================
 
 ERSTER START
@@ -25,6 +25,19 @@ STARTEN UND BEENDEN
   "Erneut anwenden" klickst.
 - Personal OS schließt nie ein Fenster und beendet nie ein Programm.
 
+MIT IPHONE UND IPAD VERBINDEN
+Einmal vorher: die Datenbank-Erweiterung "20261230_personal_os_pc_v1.sql"
+im SQL Editor von Supabase ausführen.
+1. Klicke oben auf "PC verbinden" und melde dich mit demselben Konto an wie
+   auf iPhone und iPad.
+2. Wähle, welche Workspaces geteilt werden, und "Verbinden und erlauben".
+3. Gibt es einen Namen schon in deiner Bibliothek, fragt Personal OS, ob es
+   derselbe Workspace ist. Von selbst wird nichts verknüpft.
+- Übertragen werden Namen, Programme und Anordnung. Fenstertitel, Dateipfade
+  und Internetadressen bleiben auf diesem PC.
+- Das iPhone kann starten, wechseln und beenden, solange der PC entsperrt ist.
+- "PC trennen" nimmt alles zurück. Deine Workspaces bleiben erhalten.
+
 GUT ZU WISSEN
 - Rechtsklick auf das Symbol und "Beenden" schließt Personal OS ganz.
 - Personal OS startet mit Windows und wartet still neben der Uhr.
@@ -32,6 +45,6 @@ GUT ZU WISSEN
   Verschiebst du den Ordner, öffne PersonalOS.exe dort einmal selbst.
 - Programme mit Administratorrechten lässt Windows nicht verschieben.
 - Fenster auf anderen virtuellen Desktops werden nicht berücksichtigt.
-- Deine Workspaces liegen nur auf diesem PC, unter
+- Deine Workspaces liegen auf diesem PC, unter
   %LOCALAPPDATA%\Personal OS\Companion. Eine neue Version im selben Ordner
   übernimmt Personal OS von selbst, sobald sein Fenster geschlossen ist.

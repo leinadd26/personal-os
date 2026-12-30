@@ -94,11 +94,13 @@ struct PCCardHost: ViewModifier {
                             .accessibilityAction(.escape) { card.close() }
                     }
                 }
-                .gesture(EdgePull(isEnabled: !card.isShown && !isCovered) { distance in
-                    card.pull(distance / width)
-                } onEnd: { speed in
-                    card.release(speed: speed / width)
-                })
+                .background {
+                    EdgePull(isEnabled: !card.isShown && !isCovered) { distance in
+                        card.pull(distance / width)
+                    } onEnd: { speed in
+                        card.release(speed: speed / width)
+                    }
+                }
         }
     }
 
@@ -117,35 +119,63 @@ struct PCCardHost: ViewModifier {
 }
 
 /// The system's own edge recogniser. It knows an edge swipe from scrolling and from a swipe on a row.
-private struct EdgePull: UIGestureRecognizerRepresentable {
+/// It sits on the window: in landscape the edge lies outside the page, and empty places take no touches.
+private struct EdgePull: UIViewRepresentable {
     let isEnabled: Bool
     let onPull: (CGFloat) -> Void
     let onEnd: (CGFloat) -> Void
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> Host { Host() }
 
-    func makeUIGestureRecognizer(context: Context) -> UIScreenEdgePanGestureRecognizer {
-        let recognizer = UIScreenEdgePanGestureRecognizer()
-        recognizer.edges = .right
-        recognizer.delegate = context.coordinator
-        return recognizer
+    func updateUIView(_ host: Host, context: Context) {
+        (host.onPull, host.onEnd) = (onPull, onEnd)
+        host.isWanted = isEnabled
     }
 
-    func updateUIGestureRecognizer(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
-        // Not while the finger is still moving the card.
-        if recognizer.state == .possible || isEnabled { recognizer.isEnabled = isEnabled }
-    }
+    static func dismantleUIView(_ host: Host, coordinator: Void) { host.detach() }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
-        switch recognizer.state {
-        case .began, .changed: onPull(-recognizer.translation(in: recognizer.view).x)
-        case .ended: onEnd(-recognizer.velocity(in: recognizer.view).x)
-        case .cancelled, .failed: onEnd(-1000)
-        default: break
+    final class Host: UIView, UIGestureRecognizerDelegate {
+        var onPull: (CGFloat) -> Void = { _ in }
+        var onEnd: (CGFloat) -> Void = { _ in }
+        /// Only decides whether a new pull may begin. The running one goes on.
+        var isWanted = false
+        private var recognizer: UIScreenEdgePanGestureRecognizer?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
         }
-    }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("Only made in code") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            detach()
+            guard let window else { return }
+            let new = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pulled))
+            new.edges = .right
+            new.delegate = self
+            window.addGestureRecognizer(new)
+            recognizer = new
+        }
+
+        func detach() {
+            if let recognizer { recognizer.view?.removeGestureRecognizer(recognizer) }
+            recognizer = nil
+        }
+
+        @objc private func pulled(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+            switch recognizer.state {
+            case .began, .changed: onPull(-recognizer.translation(in: recognizer.view).x)
+            case .ended: onEnd(-recognizer.velocity(in: recognizer.view).x)
+            case .cancelled, .failed: onEnd(-1000)
+            default: break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { isWanted }
+
         /// From the edge, everything else waits for it.
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             other is UIPanGestureRecognizer

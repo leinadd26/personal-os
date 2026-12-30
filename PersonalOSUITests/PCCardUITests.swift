@@ -5,8 +5,8 @@ final class PCCardUITests: XCTestCase {
     @MainActor
     private func swipeIn(_ app: XCUIApplication) {
         let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.998, dy: 0.45))
-            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)))
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.999, dy: 0.45))
+            .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)))
         XCTAssertTrue(card(app).waitForExistence(timeout: 5))
     }
 

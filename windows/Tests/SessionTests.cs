@@ -267,7 +267,7 @@ public sealed class SessionTests : IDisposable
         desktop.Programs["Code"] = () =>
         {
             var splash = desktop.Open("Code", "Wird geladen", new(500, 500, 300, 300));
-            Later(95, () => { desktop.Close(splash); Later(100, () => desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500))); });
+            desktop.AfterPlacing[splash] = () => { desktop.Close(splash); Later(100, () => desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500))); };
         };
         var outcome = await Start(work);
         Assert.Equal((OutcomeKind.Done, 2), (outcome.Kind, outcome.Arranged));
@@ -286,7 +286,7 @@ public sealed class SessionTests : IDisposable
         desktop.Programs["Code"] = () =>
         {
             var window = desktop.Open("Code", "PersonalOS", new(10, 10, 700, 500));
-            Later(100, () => desktop.Drag(window, new(77, 77, 640, 480)));
+            desktop.AfterPlacing[window] = () => desktop.Drag(window, new(77, 77, 640, 480));
         };
         Assert.Equal(OutcomeKind.Done, (await Start(work)).Kind);
         Assert.Equal(new(-1920, 0, 1920, 1200), desktop.Read().Windows.Single(w => w.AppName == "Code").Frame);

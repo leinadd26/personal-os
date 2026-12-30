@@ -19,6 +19,8 @@ public sealed class FakeDesktop(IReadOnlyList<MonitorInfo> monitors) : IDesktop
     public Dictionary<WindowKey, MoveResult> Stubborn { get; } = [];
     public List<string> Log { get; } = [];
     public Action? BeforeChange { get; set; }
+    /// <summary>What a window does once it was put somewhere, a single time.</summary>
+    public Dictionary<WindowKey, Action> AfterPlacing { get; } = [];
 
     public static FakeDesktop WithTwoMonitors() => new([Left, Main]);
 
@@ -113,14 +115,17 @@ public sealed class FakeDesktop(IReadOnlyList<MonitorInfo> monitors) : IDesktop
     private MoveResult Move(WindowKey key, string what, Func<DesktopWindow, DesktopWindow> change)
     {
         BeforeChange?.Invoke();
+        Action? act;
         lock (gate)
         {
             if (windows.All(w => w.Key != key)) return MoveResult.Gone;
             if (Stubborn.TryGetValue(key, out var result)) return result;
             Log.Add($"{what} {windows.First(w => w.Key == key).AppName}");
             Change(key, change);
-            return MoveResult.Done;
+            AfterPlacing.Remove(key, out act);
         }
+        act?.Invoke();
+        return MoveResult.Done;
     }
 
     private void Change(WindowKey key, Func<DesktopWindow, DesktopWindow> change) => windows = [.. windows.Select(w => w.Key == key ? change(w) : w)];

@@ -74,9 +74,10 @@ struct PCCardHost: ViewModifier {
                 .overlay {
                     if card.isShown {
                         Color.black.opacity(0.42 * card.progress)
-                            .ignoresSafeArea()
                             .contentShape(.rect)
                             .onTapGesture { card.close() }
+                            // Last, so that the strip beside the camera also closes the card in landscape.
+                            .ignoresSafeArea()
                             .accessibilityHidden(true)
                     }
                 }

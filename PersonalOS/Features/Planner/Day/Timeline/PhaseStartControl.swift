@@ -72,7 +72,7 @@ struct PhaseStartControl: View {
     }
 
     private var style: AnyShapeStyle {
-        if shown == nil { return AnyShapeStyle(.tertiary) }
+        // Also the empty field: on the tinted capsule anything weaker is hard to read in the dark.
         if phase.wish == nil { return AnyShapeStyle(.secondary) }
         return isEditing ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.chosenValue)
     }

@@ -42,10 +42,27 @@ final class DayActivityUITests: XCTestCase {
 
     // Every approved state in every place where the system shows it.
 
-    @MainActor func testFocusStates() { look(at: ["01-focus-ready", "02-focus", "03-focus-over", "10-last-ready", "11-last"]) }
-    @MainActor func testPauseStates() { look(at: ["04-pause", "05-pause-over", "09-pause-after-sport", "33-short-pause"]) }
-    @MainActor func testSportStates() { look(at: ["06-sport-ready", "07-sport", "08-sport-stopped"]) }
-    @MainActor func testLongStates() { look(at: ["21-long-focus", "22-long-over", "23-long-pause", "24-long-sport", "25-long-stopped"]) }
+    @MainActor func testFocusStates() {
+        look(at: ["01-focus-ready", "10-last-ready"], offering: "Zum Block")
+        look(at: ["02-focus", "03-focus-over", "11-last"], offering: "Block beenden")
+    }
+
+    @MainActor func testPauseStates() {
+        look(at: ["04-pause", "05-pause-over", "09-pause-after-sport", "33-short-pause"], offering: "Pause beenden")
+    }
+
+    @MainActor func testSportStates() {
+        look(at: ["06-sport-ready"], offering: "Zum Block")
+        look(at: ["07-sport"], offering: "Zeit stoppen")
+        look(at: ["08-sport-stopped"], offering: "Sport beenden")
+    }
+
+    @MainActor func testLongStates() {
+        look(at: ["21-long-focus", "22-long-over"], offering: "Block beenden")
+        look(at: ["23-long-pause"], offering: "Pause beenden")
+        look(at: ["24-long-sport"], offering: "Zeit stoppen")
+        look(at: ["25-long-stopped"], offering: "Sport beenden")
+    }
 
     /// The time changes its format by itself, without the app.
     @MainActor
@@ -103,18 +120,21 @@ final class DayActivityUITests: XCTestCase {
         expand("30-last-minutes")
     }
 
+    /// A picture without the activity proves nothing, so island and lock screen have to offer its button.
     @MainActor
-    private func look(at names: [String]) {
+    private func look(at names: [String], offering title: String, line: UInt = #line) {
         for name in names {
             let app = launchPhone("empty", extra: ["-activity", name])
             Thread.sleep(forTimeInterval: 1)
             XCUIDevice.shared.press(.home)
             Thread.sleep(forTimeInterval: 2.5)
-            capture(app, "island-\(name)-compact")
-            expand(name)
+            XCTAssertTrue(expand(name, showing: title), "\(name) is not in the island", line: line)
             XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            capture(app, "island-\(name)-compact")
             lock()
             allowActivities()
+            XCTAssertTrue(comes(title), "\(name) is not on the lock screen", line: line)
             capture(app, "lock-\(name)")
         }
     }
@@ -141,11 +161,24 @@ final class DayActivityUITests: XCTestCase {
 
     /// Right after the first start the system may take a while to draw the island.
     @MainActor
-    private func expand(_ name: String, showing title: String) {
+    @discardableResult
+    private func expand(_ name: String, showing title: String) -> Bool {
         for _ in 1...6 {
             expand(name)
-            if outside(title).waitForExistence(timeout: 4) { return }
+            if outside(title).waitForExistence(timeout: 4) { return true }
         }
+        return false
+    }
+
+    /// Looking for elements keeps a slow simulator from drawing the activity, so it is left alone in between.
+    @MainActor
+    private func comes(_ title: String) -> Bool {
+        let start = Date.now
+        while Date.now.timeIntervalSince(start) < 90 {
+            if outside(title).exists { return true }
+            Thread.sleep(forTimeInterval: 6)
+        }
+        return false
     }
 
     @MainActor
@@ -155,12 +188,8 @@ final class DayActivityUITests: XCTestCase {
         }
         outside(title).tap()
         let start = Date.now
-        // Looking for elements keeps a slow simulator from drawing the island, so it is left alone in between.
-        var isShown = false
-        while !isShown, Date.now.timeIntervalSince(start) < 90 {
-            Thread.sleep(forTimeInterval: 6)
-            isShown = outside(next).exists
-        }
+        Thread.sleep(forTimeInterval: 6)
+        let isShown = comes(next)
         print("TAP \(title) -> \(next): \(isShown) after \(Date.now.timeIntervalSince(start)) s")
         XCTAssertTrue(isShown, "\(next) after \(title)", line: line)
         Thread.sleep(forTimeInterval: 0.8)

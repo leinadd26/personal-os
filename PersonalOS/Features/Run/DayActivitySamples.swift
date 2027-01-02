@@ -46,6 +46,8 @@ extension DayActivityAttributes.ContentState {
             "28-six-minutes": focus("Programmieren", -18.6, 6.35),
             "29-last-minute": pause("Lesen", -8.75, 1.25),
             "30-last-minutes": focus("Programmieren", -22.2, 2.8),
+            "40-lab": Self(phase: .focus, title: "Labor", isSport: false, start: now - 23 * 60, end: now + 67 * 60 + 20, token: "lab"),
+            "41-now": Self(phase: .focus, title: "Programmieren", isSport: false, start: now - 23 * 60, end: now + 67 * 60 + 20, token: "x"),
             "27-plan-ends": focus("Programmieren", -24.8, 0.2),
         ]
     }

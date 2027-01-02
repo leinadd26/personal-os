@@ -63,6 +63,26 @@ final class DayActivityUITests: XCTestCase {
         }
     }
 
+    @MainActor func testLab() {
+        for name in ["40-lab", "41-now"] {
+            let app = launchPhone("empty", extra: ["-activity", name])
+            Thread.sleep(forTimeInterval: 1)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            capture(app, "\(name)-compact-10")
+            lock()
+            let allow = system.buttons["Allow"].firstMatch
+            if allow.exists { allow.tap(); Thread.sleep(forTimeInterval: 1) }
+            for shot in 0..<9 {
+                capture(app, "\(name)-lock-\(shot + 10)")
+                Thread.sleep(forTimeInterval: 28)
+            }
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            capture(app, "\(name)-compact-11")
+        }
+    }
+
     /// Drawn while the last minutes were still far.
     @MainActor
     func testTheLastMinutesComeByThemselves() {

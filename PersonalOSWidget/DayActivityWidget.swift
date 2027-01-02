@@ -14,7 +14,7 @@ struct PersonalOSWidgets: WidgetBundle {
 struct DayActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DayActivityAttributes.self) { context in
-            LockScreenView(state: context.state, isStale: context.isStale)
+            Group { if context.state.token == "lab" { Lab(state: context.state) } else { LockScreenView(state: context.state, isStale: context.isStale) } }
                 .widgetURL(DayActivityLink.current)
                 // The system limits the height. Up to here everything has room.
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -541,5 +541,54 @@ private extension DayActivityAttributes.ContentState {
 
     private static var clock: Date.FormatStyle {
         Date.FormatStyle(locale: Locale(identifier: "de_DE")).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+    }
+}
+
+
+/// Temporary: several ways to show the same time.
+private struct Lab: View {
+    let state: DayActivityAttributes.ContentState
+    @Environment(\.isLuminanceReduced) private var dim
+    var body: some View {
+        let start = state.start!, end = state.end!
+        let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: Locale(identifier: "en_US"), fields: [.minute])
+        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+            GridRow {
+                cell("A") { TimeText(state: state, isStale: false) }
+                cell("B") { Text(.dateRange(endingAt: end + 59), format: minutes) }
+                cell("C") { Text(.currentDate, format: .offset(to: end + 59, allowedFields: [.minute], maxFieldCount: 1, sign: .never)) }
+            }
+            GridRow {
+                cell("D") { Text(timerInterval: start...end, countsDown: true, showsHours: false) }
+                cell("E") { Text(timerInterval: start...end, countsDown: true, showsHours: false).shown(until: end - 359) }
+                cell("F") { Text(.dateRange(endingAt: end + 59), format: minutes).shown(until: end - 359) }
+            }
+            GridRow {
+                cell("G") { clipped(start...(end + 59)) }
+                cell("H") { clipped(start...(end + 59)).shown(until: end - 359) }
+                cell("I") { Text(.currentDate, format: .timer(countingDownIn: start..<end, showsHours: false, maxPrecision: .seconds(60))) }
+            }
+            GridRow {
+                cell("J") { Text(.durationOffset(to: end), format: Duration.TimeFormatStyle(pattern: .minuteSecond)) }
+                cell("K") { Text(end, style: .relative) }
+                cell("L") { Text("\(Date.now.formatted(date: .omitted, time: .standard)) \(dim ? "dim" : "")") }
+            }
+        }
+        .font(.footnote).monospacedDigit().lineLimit(1).padding(8)
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.colorScheme, .dark)
+    }
+    private func cell(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 4) { Text(name).foregroundStyle(.orange); content().frame(width: 76, alignment: .leading) }
+    }
+    private func clipped(_ range: ClosedRange<Date>) -> some View {
+        HStack(spacing: 0) {
+            Text("00").hidden().overlay(alignment: .leading) {
+                Text("00:00").fixedSize().hidden().overlay(alignment: .trailing) {
+                    Text(timerInterval: range, countsDown: true, showsHours: false).multilineTextAlignment(.trailing).frame(width: 120, alignment: .trailing)
+                }
+            }.clipped()
+            Text(" min")
+        }
     }
 }

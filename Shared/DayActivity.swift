@@ -41,8 +41,10 @@ extension DayActivityAttributes.ContentState {
         switch phase {
         case .focus, .pause:
             guard let end, end > now else { return nil }
-            // By then the seconds are shown already. Drawn anew, this no longer depends on a mask alone.
-            return [Self.secondsPart, Self.nearEnd, 0].map { end - $0 }.first { $0 > now }
+            let left = end.timeIntervalSince(now)
+            // Early enough for the last minute, however late the system draws. For a short pause that
+            // means right after the quick first drawing.
+            return left > Self.secondsPart ? end - Self.secondsPart : isNearEnd(at: now) ? end : now + 10
         case .sport:
             guard let start else { return nil }
             return [1, 10].map { start.addingTimeInterval($0 * 3600) }.first { $0 > now }

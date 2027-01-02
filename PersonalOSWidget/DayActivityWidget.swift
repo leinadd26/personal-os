@@ -308,7 +308,8 @@ private struct TimeText: View {
                 .clipped()
             Text(" min")
         }
-        .minimumScaleFactor(1)
+        // Two texts can be a hair wider than the one that reserves the room. Never "7…" for that.
+        .fixedSize()
     }
 
     private func minuteDigits(to end: Date) -> Int {
@@ -343,7 +344,7 @@ private struct TimeText: View {
                 .clipped()
             Text(" s")
         }
-        .minimumScaleFactor(1)
+        .fixedSize()
     }
 
     private func extra(since end: Date) -> some View {

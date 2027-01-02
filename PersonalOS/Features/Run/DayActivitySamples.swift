@@ -48,6 +48,7 @@ extension DayActivityAttributes.ContentState {
             "30-last-minutes": focus("Programmieren", -22.2, 2.8),
             "31-locked": focus("Programmieren", -22.67, 67.33),
             "32-locked-pause": pause("Lesen", -4, 10.6),
+            "33-short-pause": pause("Lesen", -1, 8),
             "27-plan-ends": focus("Programmieren", -24.8, 0.2),
         ]
     }

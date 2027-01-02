@@ -43,7 +43,7 @@ final class DayActivityUITests: XCTestCase {
     // Every approved state in every place where the system shows it.
 
     @MainActor func testFocusStates() { look(at: ["01-focus-ready", "02-focus", "03-focus-over", "10-last-ready", "11-last"]) }
-    @MainActor func testPauseStates() { look(at: ["04-pause", "05-pause-over", "09-pause-after-sport"]) }
+    @MainActor func testPauseStates() { look(at: ["04-pause", "05-pause-over", "09-pause-after-sport", "33-short-pause"]) }
     @MainActor func testSportStates() { look(at: ["06-sport-ready", "07-sport", "08-sport-stopped"]) }
     @MainActor func testLongStates() { look(at: ["21-long-focus", "22-long-over", "23-long-pause", "24-long-sport", "25-long-stopped"]) }
 

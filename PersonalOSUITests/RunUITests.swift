@@ -266,7 +266,8 @@ final class RunUITests: XCTestCase {
                 tap(app.buttons["run-workspace"])
                 XCTAssertTrue(elements(app, "pc-card").firstMatch.waitForExistence(timeout: 5))
                 capture(app, "iphone-workspace-landscape-\(look)")
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5)).tap()
+                // The empty strip beside the page, but below the island, where touches belong to the system.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.84)).tap()
                 XCTAssertTrue(elements(app, "pc-card").firstMatch.waitForNonExistence(timeout: 5))
             }
             turn(.portrait)

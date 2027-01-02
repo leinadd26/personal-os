@@ -74,12 +74,16 @@ final class DayActivityUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 2)
             capture(app, "island-\(name)-compact-10")
             lock()
-            let allow = system.buttons["Allow"].firstMatch
-            if allow.exists { allow.tap(); Thread.sleep(forTimeInterval: 1) }
+            allowActivities()
             for shot in 0..<5 {
                 capture(app, "lock-\(name)-\(shot + 10)")
                 Thread.sleep(forTimeInterval: 25)
             }
+            // Dimmed, as it lies on the table.
+            pressLockButton()
+            Thread.sleep(forTimeInterval: 3)
+            capture(app, "lock-\(name)-dimmed")
+            pressLockButton()
             XCUIDevice.shared.press(.home)
             Thread.sleep(forTimeInterval: 2)
             capture(app, "island-\(name)-compact-11")
@@ -110,11 +114,7 @@ final class DayActivityUITests: XCTestCase {
             expand(name)
             XCUIDevice.shared.press(.home)
             lock()
-            let allow = system.buttons["Allow"].firstMatch
-            if allow.exists {
-                allow.tap()
-                Thread.sleep(forTimeInterval: 1)
-            }
+            allowActivities()
             capture(app, "lock-\(name)")
         }
     }
@@ -171,14 +171,30 @@ final class DayActivityUITests: XCTestCase {
         system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
     }
 
-    /// Locks and wakes the screen. There is no public way to do that in a test.
+    /// The system asks once, and the question may still be on its way in.
+    @MainActor
+    private func allowActivities() {
+        let allow = system.buttons["Allow"].firstMatch
+        guard allow.waitForExistence(timeout: 3) else { return }
+        Thread.sleep(forTimeInterval: 1)
+        if allow.isHittable { allow.tap() }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Locks and wakes the screen.
     @MainActor
     private func lock() {
+        pressLockButton()
+        Thread.sleep(forTimeInterval: 2)
+        pressLockButton()
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// There is no public way to do that in a test.
+    @MainActor
+    private func pressLockButton() {
         let button = NSSelectorFromString("pressLockButton")
         guard XCUIDevice.shared.responds(to: button) else { return }
         XCUIDevice.shared.perform(button)
-        Thread.sleep(forTimeInterval: 2)
-        XCUIDevice.shared.perform(button)
-        Thread.sleep(forTimeInterval: 2)
     }
 }

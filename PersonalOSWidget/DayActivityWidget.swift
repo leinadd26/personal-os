@@ -181,7 +181,7 @@ private struct TimeText: View {
     let state: DayActivityAttributes.ContentState
     let isStale: Bool
     var isCompact = false
-    /// On the dimmed screen the system shows "67:--", so nothing may be cut from the time there.
+    /// On the dimmed screen the system replaces the seconds by dashes.
     @Environment(\.isLuminanceReduced) private var isDimmed
 
     var body: some View {
@@ -246,10 +246,9 @@ private struct TimeText: View {
             if let end = state.end {
                 if state.isOver {
                     extra(since: end)
-                } else if isDimmed {
-                    minutesAndSeconds(to: end)
                 } else if isNearEnd {
-                    lastMinutes(to: end)
+                    // "0:--" says more than "-- s".
+                    if isDimmed { minutesAndSeconds(to: end) } else { lastMinutes(to: end) }
                 } else {
                     countdown(to: end)
                 }

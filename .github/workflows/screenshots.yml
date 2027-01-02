@@ -75,7 +75,16 @@ jobs:
             tests: -only-testing:PersonalOSUITests/PhoneSettingsUITests
           - name: iphone-activity
             device: iPhone 17
-            tests: -only-testing:PersonalOSUITests/DayActivityUITests
+            tests: >-
+              -only-testing:PersonalOSUITests/DayActivityUITests
+              -skip-testing:PersonalOSUITests/DayActivityUITests/testTheLastMinutesComeByThemselves
+              -skip-testing:PersonalOSUITests/DayActivityUITests/testTheRemainingTimeRunsOnWhileLocked
+          # These wait for minutes to pass.
+          - name: iphone-activity-time
+            device: iPhone 17
+            tests: >-
+              -only-testing:PersonalOSUITests/DayActivityUITests/testTheLastMinutesComeByThemselves
+              -only-testing:PersonalOSUITests/DayActivityUITests/testTheRemainingTimeRunsOnWhileLocked
           - name: iphone
             device: iPhone 17
             tests: >-

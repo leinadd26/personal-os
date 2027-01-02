@@ -8,8 +8,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-26, system: "26.5"}
-          - {os: xcode-27, system: "27.2"}
+          - {os: macos-26, system: "26.5", test: testLabA}
+          - {os: xcode-27, system: "27.2", test: testLabA}
+          - {os: macos-26, system: "26.5", test: testLabB}
+          - {os: xcode-27, system: "27.2", test: testLabB}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -23,8 +25,8 @@ jobs:
         run: |
           xcrun simctl shutdown all || true; xcrun simctl boot 'iPhone 17'; xcrun simctl bootstatus 'iPhone 17' > /dev/null
           xcrun simctl ui booted appearance dark
-          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -parallel-testing-enabled NO -only-testing:PersonalOSUITests/DayActivityUITests/testLab -resultBundlePath R1.xcresult | grep -E 'TAP |error:|Test Case|Test run|✘' || true
+          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -parallel-testing-enabled NO -only-testing:PersonalOSUITests/DayActivityUITests/${{ matrix.test }} -resultBundlePath R1.xcresult | grep -E 'TAP |error:|Test Case|Test run|✘' || true
           xcrun xcresulttool export attachments --path R1.xcresult --output-path at1 && python3 scripts/collect_screenshots.py at1 out/shots || true
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: "out-${{ matrix.system }}", path: out}
+        with: {name: "out-${{ matrix.system }}-${{ matrix.test }}", path: out}

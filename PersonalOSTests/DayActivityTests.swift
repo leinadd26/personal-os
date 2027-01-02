@@ -97,11 +97,52 @@ struct DayActivityTests {
     @Test func thePlannedTimeIsRedrawnBeforeItsLastMinutesAndAtItsEnd() throws {
         var run = try makeRun(ActivityBlock(kind: .productive, durationMinutes: 25))
         run.perform(.start, at: start)
-        #expect(state(run)?.nextRedraw(after: after(10)) == after(22.5 * 60))
+        // Where "6 min" becomes "5:59", and for a display that was made later, before the last minute.
+        #expect(state(run)?.nextRedraw(after: after(10)) == after(25 * 60 - 359))
+        #expect(state(run)?.nextRedraw(after: after(20 * 60)) == after(22.5 * 60))
         #expect(state(run)?.isNearEnd(at: after(10)) == false)
         #expect(state(run)?.isNearEnd(at: after(22.5 * 60)) == true)
         #expect(state(run)?.nextRedraw(after: after(22.5 * 60)) == after(25 * 60))
         #expect(state(run)?.nextRedraw(after: after(25 * 60)) == nil)
+    }
+
+    /// Neither opening the app again nor a sync starts the time anew.
+    @Test func theTargetTimeStaysTheSame() throws {
+        let plan = DayPlan(day: CalendarDay(start), items: [.block(ActivityBlock(kind: .productive, durationMinutes: 90)), .block(ActivityBlock(kind: .productive))])
+        var now = start
+        let folder = URL.temporaryDirectory.appending(path: "Activity-\(UUID().uuidString)")
+        func store() -> RunStore { RunStore(archive: RunArchive(folder: folder), now: { now }) { _ in DayEntry(status: .planned, plan: plan) } }
+        let first = store()
+        #expect(first.perform(.start))
+        let shown = try #require(first.run.flatMap(state))
+        #expect(shown.end == after(5400))
+        now = after(23 * 60)
+        first.refresh()
+        #expect(first.run.flatMap(state) == shown)
+        let reopened = store()
+        #expect(reopened.run.flatMap(state) == shown)
+        // The same run comes back from the server.
+        try reopened.adopt(try JSONDecoder().decode(DayRun.self, from: JSONEncoder().encode(try #require(reopened.run))))
+        #expect(reopened.run.flatMap(state) == shown)
+        #expect(PlannedTime.reading(left: shown.end!.timeIntervalSince(now)).text == "67 min")
+    }
+
+    /// Wishes and forecasts are about the plan. The running block only knows its own start.
+    @Test func theForecastDoesNotReachTheDisplay() throws {
+        let block = ActivityBlock(kind: .productive, durationMinutes: 90)
+        func run(_ wish: String?) throws -> DayRun {
+            let anchor = Anchor(name: "Mittag", start: wish.flatMap { PhaseStart(id: $0) })
+            var run = try #require(DayRun(plan: DayPlan(day: CalendarDay(start), items: [.anchor(anchor), .block(block)]), at: start))
+            run.perform(.start, at: start)
+            return run
+        }
+        #expect(state(try run(nil))?.end == state(try run("06:00"))?.end)
+        #expect(state(try run("23:00"))?.end == after(5400))
+    }
+
+    @Test func theFormatsMeetAtTheirLimits() {
+        let texts = [5400, 4020, 3961, 361, 360, 359, 60, 59, 1, 0, -5, -400].map { PlannedTime.reading(left: $0).text }
+        #expect(texts == ["90 min", "67 min", "67 min", "7 min", "6 min", "5:59", "1:00", "59 s", "1 s", "0 s", "+5 s", "+6 min"])
     }
 
     @Test func theStepsHaveTheNamesTheAppUses() {

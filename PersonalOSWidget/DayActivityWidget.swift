@@ -174,11 +174,15 @@ private struct IslandDetails: View {
 }
 
 /// Every time runs by itself: the system draws it from points in time, without updates from the app.
+/// What counts down is always `Text(timerInterval:)`. `Text(.dateRange(endingAt:))` looks the same when
+/// it is drawn, but the system never moves it on: it kept showing the planned minutes.
 /// A running text would claim all the width there is, so the widest text it can become reserves the room.
 private struct TimeText: View {
     let state: DayActivityAttributes.ContentState
     let isStale: Bool
     var isCompact = false
+    /// On the dimmed screen the system shows "67:--", so nothing may be cut from the time there.
+    @Environment(\.isLuminanceReduced) private var isDimmed
 
     var body: some View {
         ZStack(alignment: .trailing) { content }
@@ -218,7 +222,7 @@ private struct TimeText: View {
                 return "+\(String(repeating: "0", count: max(2, String(Int(-left / 60)).count))):00"
             }
             // Followed by "+0:00", which is not wider.
-            return left > 359 ? "\(String(repeating: "0", count: String(Int(left / 60) + 1).count)) min" : "+0:00"
+            return left > DayActivityAttributes.ContentState.secondsPart && !isStale ? "\(String(repeating: "0", count: minuteDigits(to: end))) min" : "+0:00"
         case .sport:
             return switch hours { case 0: "00:00"; case ..<10: "0:00:00"; default: "00:00:00" }
         case .stopped:
@@ -240,7 +244,15 @@ private struct TimeText: View {
             Text(widest ?? "")
         case .focus, .pause:
             if let end = state.end {
-                if state.isOver { extra(since: end) } else if isNearEnd { lastMinutes(to: end) } else { countdown(to: end) }
+                if state.isOver {
+                    extra(since: end)
+                } else if isDimmed {
+                    minutesAndSeconds(to: end)
+                } else if isNearEnd {
+                    lastMinutes(to: end)
+                } else {
+                    countdown(to: end)
+                }
             }
         case .sport:
             if let start = state.start {
@@ -258,48 +270,74 @@ private struct TimeText: View {
     /// Far from the end. Should the system never draw again, the time still runs on correctly, only
     /// with "0:59" instead of "59 s".
     private func countdown(to end: Date) -> some View {
-        let seconds = end - 359
+        let seconds = end - DayActivityAttributes.ContentState.secondsPart
         return ZStack(alignment: .trailing) {
             if seconds > .now { minutesLeft(to: end).shown(until: seconds).accessibilityHidden(true) }
-            ZStack(alignment: .trailing) {
-                Text(timerInterval: min(state.start ?? .now, end - 1)...end, countsDown: true, showsHours: false).shown(until: end + 1)
-                extra(since: end).shown(from: end + 1).accessibilityHidden(true)
-            }
-            .shown(from: seconds)
+            minutesAndSeconds(to: end).shown(from: seconds)
         }
     }
 
-    /// A minute that has begun still counts.
+    private func minutesAndSeconds(to end: Date) -> some View {
+        ZStack(alignment: .trailing) {
+            timer(to: end).shown(until: end + 1)
+            extra(since: end).shown(from: end + 1).accessibilityHidden(true)
+        }
+    }
+
+    private func timer(to end: Date) -> Text {
+        Text(timerInterval: min(state.start ?? .now, end - 1)...end, countsDown: true, showsHours: false)
+    }
+
+    /// "67 min". No format of the system counts minutes alone and keeps running outside of the app, so
+    /// this shows only the front of "67:42". A minute that has begun still counts, hence the 59 seconds.
     private func minutesLeft(to end: Date) -> some View {
-        Text(.dateRange(endingAt: end + 59), format: Self.minutes)
+        let digits = String(repeating: "0", count: minuteDigits(to: end))
+        return HStack(spacing: 0) {
+            Text(digits)
+                .hidden()
+                .overlay(alignment: .leading) {
+                    // The seconds have a fixed width. So they stay outside also when a digit drops away.
+                    Text("\(digits):00")
+                        .hidden()
+                        .fixedSize()
+                        .overlay(alignment: .trailing) {
+                            timer(to: end + 59)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 160, alignment: .trailing)
+                        }
+                }
+                .clipped()
+            Text(" min")
+        }
+        .minimumScaleFactor(1)
+    }
+
+    private func minuteDigits(to end: Date) -> Int {
+        String(Int((end.timeIntervalSinceNow / 60).rounded(.up))).count
     }
 
     /// The same reading as in the app (`PlannedTime`), also in the last minute. All formats run from the
     /// start, and each shows only while it is its turn.
     private func lastMinutes(to end: Date) -> some View {
-        let start = min(state.start ?? .now, end - 1)
         let last = end - 59
         return ZStack(alignment: .trailing) {
-            if last > .now {
-                Text(timerInterval: start...end, countsDown: true, showsHours: false)
-                    .shown(until: last)
-            }
+            if last > .now { timer(to: end).shown(until: last) }
             if end - 9 > .now {
-                lastSeconds(start...end, digits: "00").shown(from: last, until: end - 9).accessibilityHidden(true)
+                lastSeconds(to: end, digits: "00").shown(from: last, until: end - 9).accessibilityHidden(true)
             }
-            lastSeconds(start...end, digits: "0").shown(from: end - 9, until: end + 1).accessibilityHidden(true)
+            lastSeconds(to: end, digits: "0").shown(from: end - 9, until: end + 1).accessibilityHidden(true)
             extra(since: end).shown(from: end + 1).accessibilityHidden(true)
         }
     }
 
     /// "59 s" and "9 s". No format of the system counts seconds alone and keeps running, so this
     /// shows only the last digits of "0:59".
-    private func lastSeconds(_ range: ClosedRange<Date>, digits: String) -> some View {
+    private func lastSeconds(to end: Date, digits: String) -> some View {
         HStack(spacing: 0) {
             Text(digits)
                 .hidden()
                 .overlay(alignment: .trailing) {
-                    Text(timerInterval: range, countsDown: true, showsHours: false)
+                    timer(to: end)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 90, alignment: .trailing)
                 }
@@ -310,12 +348,10 @@ private struct TimeText: View {
     }
 
     private func extra(since end: Date) -> some View {
-        Text("+\(Text(.durationOffset(to: end), format: Self.minutesAndSeconds))")
+        Text("+\(Text(.durationOffset(to: end), format: Self.extraTime))")
     }
 
-    /// "25 min". German would write "25 Min." or even "25 Minuten", which the app does nowhere.
-    private static let minutes = Date.ComponentsFormatStyle(style: .abbreviated, locale: english, fields: [.minute])
-    private static let minutesAndSeconds = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
+    private static let extraTime = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
     private static let english = Locale(identifier: "en_US")
 }
 

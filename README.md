@@ -15,6 +15,10 @@ Native SwiftUI-App für iPad und iPhone. Aktueller Stand: auf dem iPad der Plane
 
 Für Updates in Sideloadly immer dieselbe Apple-ID und dieselbe Bundle-ID-Einstellung verwenden. Mit kostenloser Apple-ID läuft die Signatur nach 7 Tagen ab und muss erneuert werden.
 
+## Zeiten im Tagesplan
+
+Auf dem iPad lässt sich rechts an jedem Anker wählen, wann die folgende Phase beginnen soll. Daraus rechnet die App für jeden Block ein ungefähres Zeitfenster aus, auch in Vorlagen. Sport zählt mit einem Puffer, den man am Block ändert (sonst 2 Stunden). Die Zeiten dienen nur der Orientierung: Auf dem iPhone startet und endet weiterhin alles von Hand.
+
 ## Beispieltag auf dem iPhone
 
 Ohne fertig geplanten Tag zeigt das iPhone „Heute ist nichts geplant“. **Beispieltag ausprobieren** startet einen Testtag, der getrennt gespeichert wird. Über „Beispieltag“ unter dem Datum lässt er sich neu beginnen oder schließen. Die erste Pause dauert 1 Minute und der letzte Block 2 Minuten, damit das Überziehen schnell zu sehen ist.

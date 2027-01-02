@@ -36,12 +36,16 @@ final class DayStore {
     var isReadOnly = false
     /// How the iPhone carried out this day so far.
     var run: DayRun?
+    /// A template has no date: nothing is carried out on it, and its clock never changes.
+    let isTemplate: Bool
+    @ObservationIgnored var clock: () -> Date = { .now }
     /// Called after every change to the plan or its status.
     @ObservationIgnored var onChange: ((DayStore) -> Void)?
 
-    init(plan: DayPlan = .newDay(), mode: PlanMode = .planning) {
+    init(plan: DayPlan = .newDay(), mode: PlanMode = .planning, isTemplate: Bool = false) {
         self.plan = plan
         self.mode = mode
+        self.isTemplate = isTemplate
     }
 
     var day: CalendarDay { plan.day }
@@ -51,6 +55,28 @@ final class DayStore {
     var rows: [TimelineRow] {
         let shown = isPlanning ? plan : run?.combined(with: plan) ?? plan
         return shown.rows(showsSlots: isPlanning)
+    }
+
+    // MARK: Times
+
+    /// Worked out anew whenever it is asked for, and never saved.
+    var forecast: DayForecast {
+        guard isTemplate else { return DayForecast(plan, run: run, at: clock()) }
+        return DayForecast(DayPlan(day: CalendarDay(year: 2001, month: 1, day: 1), items: plan.items), in: .gmt)
+    }
+
+    /// What is still open moves on with the time while the day is being carried out.
+    var forecastFollowsClock: Bool {
+        guard !isTemplate, let run, run.hasBegun, !run.isLeft else { return false }
+        return run.phase != .finished
+    }
+
+    /// The wish for the phase after an anchor. `nil` takes it back.
+    func setStart(_ start: PhaseStart?, for anchorID: UUID) {
+        guard isPlanning, var anchor = self.anchor(anchorID), anchor.start != start else { return }
+        anchor.start = start
+        plan.update(anchor)
+        onChange?(self)
     }
 
     // MARK: Mode

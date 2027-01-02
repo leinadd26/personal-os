@@ -6,6 +6,8 @@ enum Metrics {
     static let blockCornerRadius: CGFloat = 24
     static let pauseHeight: CGFloat = 44
     static let anchorHeight: CGFloat = 76
+    /// The line above an anchor that says what its time depends on.
+    static let hintHeight: CGFloat = 24
     static let slotHeight: CGFloat = 52
 
     /// Horizontal centre of the thread that connects anchors and blocks.
@@ -65,6 +67,13 @@ extension Color {
     /// as titles, because the system's secondary grey is hard to read there at this size.
     static let chosenValue = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .label.withAlphaComponent(0.86) : .secondaryLabel
+    })
+}
+
+extension Color {
+    /// A time that had to give way. Dark enough to read on white, unlike the system's orange.
+    static let movedTime = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.77, blue: 0.49, alpha: 1) : UIColor(red: 0.6, green: 0.32, blue: 0, alpha: 1)
     })
 }
 

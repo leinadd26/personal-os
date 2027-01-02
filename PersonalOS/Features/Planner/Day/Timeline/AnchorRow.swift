@@ -1,27 +1,39 @@
 import SwiftUI
 
-/// An anchor: a node on the thread with a name. No time, no duration, no card.
+/// An anchor: a node on the thread with a name, and on the right when the phase after it starts.
 struct AnchorRow: View {
     let anchor: Anchor
     let isFirst: Bool
     let isLast: Bool
     let isEditing: Bool
+    /// The times of the whole plan, `nil` where none are shown.
+    var forecast: DayForecast?
+    /// The hint belongs to the order of the plan, so it leaves while that is being changed.
+    var hidesHint = false
     /// The name being typed, or `nil` while it is not being renamed.
     var draft: Binding<String>?
     var onStartRenaming: () -> Void = {}
     var onCommit: () -> Void = {}
     var onChooseSymbol: (String) -> Void = { _ in }
+    var onChooseStart: (PhaseStart?) -> Void = { _ in }
 
     @State private var isChoosingSymbol = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
-            node
-            title
-            Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            if let hint { hintRow(hint) }
+            HStack(spacing: 0) {
+                node
+                title
+                Spacer(minLength: 12)
+                if let forecast, let phase {
+                    PhaseStartControl(phase: phase, forecast: forecast, anchorName: anchor.name, isFirst: isFirst, isEditing: isEditing, onChoose: onChooseStart)
+                        .layoutPriority(1)
+                }
+            }
+            .frame(height: Metrics.anchorHeight)
         }
-        .frame(height: Metrics.anchorHeight)
         .contentShape(.rect)
         .contentShape(.dragPreview, .rect(cornerRadius: Metrics.blockCornerRadius, style: .continuous))
         .accessibilityElement(children: .contain)
@@ -32,6 +44,39 @@ struct AnchorRow: View {
         .onChange(of: isEditing) { _, editing in
             if !editing { isChoosingSymbol = false }
         }
+    }
+
+    // MARK: Hint
+
+    private var phase: DayForecast.Phase? { forecast?.anchors[anchor.id] }
+
+    private var hint: PhaseHint? {
+        guard let forecast, let phase else { return nil }
+        return PhaseHint(phase, in: forecast, isEditing: isEditing)
+    }
+
+    /// Above the time it explains, right below the phase that ends here.
+    private func hintRow(_ hint: PhaseHint) -> some View {
+        HStack(spacing: 0) {
+            ThreadLine()
+                .opacity(isFirst ? 0 : 1)
+                .frame(width: Metrics.threadColumnWidth)
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Text(hint.text)
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(hint.isMoved ? Color.movedTime : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .contentTransition(.numericText())
+                .padding(.trailing, 4)
+                .opacity(hidesHint ? 0 : 1)
+                .animation(.easeInOut(duration: 0.18), value: hidesHint)
+                .accessibilityIdentifier("phase-hint")
+        }
+        .frame(minHeight: Metrics.hintHeight)
+        .transition(.opacity)
     }
 
     private var node: some View {
@@ -157,6 +202,18 @@ struct ThreadLine: View {
         AnchorRow(anchor: Anchor(name: "Frühstück", symbol: "cup.and.saucer"), isFirst: true, isLast: false, isEditing: true)
         AnchorRow(anchor: Anchor(name: "Mittagessen", symbol: "fork.knife"), isFirst: false, isLast: false, isEditing: true)
         AnchorRow(anchor: Anchor(name: "Abendessen", symbol: "moon"), isFirst: false, isLast: true, isEditing: false)
+    }
+    .padding(40)
+}
+
+#Preview("Anker mit Zeiten") {
+    let plan = DayPlan.timed()
+    VStack(spacing: 0) {
+        ForEach([true, false], id: \.self) { isEditing in
+            ForEach(plan.items.compactMap(\.anchor)) { anchor in
+                AnchorRow(anchor: anchor, isFirst: false, isLast: false, isEditing: isEditing, forecast: DayForecast(plan))
+            }
+        }
     }
     .padding(40)
 }

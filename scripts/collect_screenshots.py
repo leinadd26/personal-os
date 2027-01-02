@@ -12,7 +12,7 @@ from pathlib import Path
 
 # XCTest appends "_<index>_<UUID>" to the attachment name.
 SUFFIX = re.compile(r"_\d+_[0-9A-Fa-f-]{36}$")
-OURS = re.compile(r"^(empty|filled|overview|interaction|planner|library|iphone|settings|progress|onboarding|island|lock|todos|routines|pc)-")
+OURS = re.compile(r"^(empty|filled|overview|interaction|planner|library|iphone|settings|progress|times|onboarding|island|lock|todos|routines|pc)-")
 
 
 def png_size(path: Path) -> tuple:

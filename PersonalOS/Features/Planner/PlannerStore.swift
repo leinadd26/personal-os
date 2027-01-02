@@ -147,6 +147,7 @@ final class PlannerStore {
         )
         store.isReadOnly = day < today
         store.run = runs[day]
+        store.clock = now
         store.onChange = { [weak self] in self?.save($0) }
         stores[day] = store
         return store

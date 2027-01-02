@@ -47,13 +47,31 @@ Die Tabellen kommen mit `supabase/migrations/20261229_personal_os_todos_v1.sql` 
 
 **Erinnerungen** (`Reminders`) plant nur das iPhone, lokal. Nach jeder Änderung vergleicht es, was beim System wartet, mit dem, was offen ist. Eine am iPad gesetzte Uhrzeit gilt erst, wenn das iPhone sie empfangen hat; solange die App dort ruht oder beendet ist, passiert das erst beim nächsten Öffnen.
 
+## Zeiten eines Plans
+
+Gespeichert sind nur die Eingaben, beide freiwillig:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `Anchor.start` | Wunschbeginn der folgenden Phase als Uhrzeit, `"13:00"`. Nach Mitternacht mit dem Folgetag, `"00:30+1"`. |
+| `ActivityBlock.bufferMinutes` | Planungspuffer eines Sportblocks. Fehlt er, gelten 2 Stunden. |
+
+Ältere Pläne und Vorlagen haben beide Felder nicht und werden unverändert gelesen und geschrieben. Die Tabellen brauchen keine Änderung. In einer Vorlage stehen dieselben Uhrzeiten, beim Anwenden entsteht eine unabhängige Kopie.
+
+Alles andere rechnet `DayForecast` auf dem Gerät aus Plan, Ausführung und Uhrzeit aus: die Zeiten unter den Blöcken, den frühesten und den tatsächlichen Beginn an den Ankern. Nichts davon wird gespeichert oder übertragen. Beide Geräte kommen zum selben Ergebnis, weil sie dieselben Eingaben haben.
+
+- Eine Phase beginnt zum späteren Zeitpunkt aus Wunsch und Ende der vorigen Phase. Der Wunsch selbst ändert sich dabei nie.
+- Jede Pause zählt einmal, über einen Anker hinweg keine.
+- Solange der Tag läuft, gelten wirklicher Beginn und Abschluss. Offenes liegt nie in der Vergangenheit.
+- Ohne Wunschzeit und ohne begonnene Ausführung gibt es keine Zeiten.
+
 ## Umplanen während der Ausführung
 
 `DayRun.adopt` übernimmt einen neuen Plan in einen begonnenen Tag:
 
 - Erledigte Blöcke und der laufende Block bleiben mit Dauer und Messung, auch wenn der neue Plan sie nicht mehr enthält.
 - Eine laufende Pause behält ihre Zeit. Danach ist der nächste Block nur bereit.
-- Alles, was noch nicht begonnen hat, folgt dem neuen Plan.
+- Alles, was noch nicht begonnen hat, folgt dem neuen Plan, ebenso die Wunschzeiten und der Sportpuffer.
 - Haben beide Pläne nichts gemeinsam, bleibt der Tag, wie er ist, bis die Frage in den Einstellungen beantwortet ist.
 
 ## PC und Fernsteuerung (`PCStore`, `supabase/migrations/20261230_personal_os_pc_v1.sql`)

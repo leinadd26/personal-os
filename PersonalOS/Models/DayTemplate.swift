@@ -20,7 +20,7 @@ extension [PlanItem] {
     func copies() -> [PlanItem] {
         map { item in
             switch item {
-            case .anchor(let anchor): .anchor(Anchor(name: anchor.name, symbol: anchor.symbol))
+            case .anchor(let anchor): .anchor(Anchor(name: anchor.name, symbol: anchor.symbol, start: anchor.start))
             case .block(let block): .block(block.duplicated())
             }
         }

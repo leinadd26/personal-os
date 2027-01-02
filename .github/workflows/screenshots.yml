@@ -72,9 +72,10 @@ jobs:
             tests: -only-testing:PersonalOSUITests/SettingsUITests
           - name: iphone-settings
             device: iPhone 17
-            tests: >-
-              -only-testing:PersonalOSUITests/PhoneSettingsUITests
-              -only-testing:PersonalOSUITests/DayActivityUITests
+            tests: -only-testing:PersonalOSUITests/PhoneSettingsUITests
+          - name: iphone-activity
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/DayActivityUITests
           - name: iphone
             device: iPhone 17
             tests: >-
@@ -86,6 +87,8 @@ jobs:
             tests: >-
               -only-testing:PersonalOSUITests/RunUITests/testScreenshotsLight
               -only-testing:PersonalOSUITests/RunUITests/testScreenshotsDark
+          - name: times
+            tests: -only-testing:PersonalOSUITests/TimesUITests
           - name: todos
             tests: -only-testing:PersonalOSUITests/PadTodoUITests
           - name: iphone-todos
@@ -114,6 +117,7 @@ jobs:
               -skip-testing:PersonalOSUITests/PadOnboardingUITests
               -skip-testing:PersonalOSUITests/PhoneOnboardingUITests
               -skip-testing:PersonalOSUITests/PlannerUITests
+              -skip-testing:PersonalOSUITests/TimesUITests
               -skip-testing:PersonalOSUITests/LibraryUITests
               -skip-testing:PersonalOSUITests/TodayUITests/testDragFromPaletteInsertsBlockWithoutModal
               -skip-testing:PersonalOSUITests/TodayUITests/testFinishAndEditToggleTheSamePage

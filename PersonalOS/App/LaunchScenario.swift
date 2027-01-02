@@ -6,6 +6,8 @@ enum LaunchScenario: String {
     case empty
     case filled
     case overview
+    /// A draft with times: two blocks from 09:00, sport at 13:00, an evening at 16:00.
+    case timed
     /// Days with very different contents, for the calendar.
     case month
     /// A finished plan with many blocks, long names and missing values, for the iPhone.
@@ -182,6 +184,8 @@ extension LaunchScenario {
             return PlannerStore(samples: [DayEntry(status: .draft, plan: .sample(day: today))], now: clock)
         case .overview:
             return PlannerStore(samples: [DayEntry(status: .planned, plan: .sample(day: today))], now: clock)
+        case .timed:
+            return PlannerStore(samples: [DayEntry(status: .draft, plan: .timed(day: today))], now: clock)
         case .month:
             return PlannerStore(samples: Self.sampleMonth(around: today), now: clock)
         case .long:

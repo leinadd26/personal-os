@@ -100,9 +100,9 @@ extension DayTemplate {
 private extension PlanItem {
     var content: [String] {
         switch self {
-        case .anchor(let anchor): ["anchor", anchor.name, anchor.symbol]
+        case .anchor(let anchor): ["anchor", anchor.name, anchor.symbol, anchor.start?.id ?? ""]
         case .block(let block):
-            [block.kind.rawValue, block.activity?.id ?? "", block.workspace?.id ?? "", "\(block.durationMinutes ?? 0)", "\(block.pauseAfterMinutes)"]
+            [block.kind.rawValue, block.activity?.id ?? "", block.workspace?.id ?? "", "\(block.durationMinutes ?? 0)", "\(block.pauseAfterMinutes)", "\(block.forecastMinutes)"]
         }
     }
 }

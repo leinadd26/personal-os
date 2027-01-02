@@ -41,7 +41,8 @@ extension DayActivityAttributes.ContentState {
         switch phase {
         case .focus, .pause:
             guard let end, end > now else { return nil }
-            return isNearEnd(at: now) ? end : end - Self.nearEnd
+            // By then the seconds are shown already. Drawn anew, this no longer depends on a mask alone.
+            return [Self.secondsPart, Self.nearEnd, 0].map { end - $0 }.first { $0 > now }
         case .sport:
             guard let start else { return nil }
             return [1, 10].map { start.addingTimeInterval($0 * 3600) }.first { $0 > now }
@@ -55,6 +56,9 @@ extension DayActivityAttributes.ContentState {
     func isNearEnd(at now: Date) -> Bool {
         end.map { $0.timeIntervalSince(now) <= Self.nearEnd } ?? false
     }
+
+    /// From here on, "5:59", the seconds are shown.
+    static let secondsPart: TimeInterval = 359
 
     /// The last minute is the first to need it. The system may draw more than a minute late.
     private static let nearEnd: TimeInterval = 150

@@ -63,6 +63,29 @@ final class DayActivityUITests: XCTestCase {
         }
     }
 
+    /// The remaining time goes on while the phone is locked and the app sleeps. Each picture has to show
+    /// less than the one before: 68, 67, 66 minutes, and from 11 to 9 where a digit drops away.
+    @MainActor
+    func testTheRemainingTimeRunsOnWhileLocked() {
+        for name in ["31-locked", "32-locked-pause"] {
+            let app = launchPhone("empty", extra: ["-activity", name])
+            Thread.sleep(forTimeInterval: 1)
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            capture(app, "island-\(name)-compact-10")
+            lock()
+            let allow = system.buttons["Allow"].firstMatch
+            if allow.exists { allow.tap(); Thread.sleep(forTimeInterval: 1) }
+            for shot in 0..<5 {
+                capture(app, "lock-\(name)-\(shot + 10)")
+                Thread.sleep(forTimeInterval: 25)
+            }
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            capture(app, "island-\(name)-compact-11")
+        }
+    }
+
     /// Drawn while the last minutes were still far.
     @MainActor
     func testTheLastMinutesComeByThemselves() {

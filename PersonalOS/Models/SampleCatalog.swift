@@ -44,6 +44,20 @@ extension DayPlan {
         ])
     }
 
+    /// 09:00 with two blocks, sport at 13:00 and an evening from 16:00.
+    static func timed(day: CalendarDay = CalendarDay(.now)) -> DayPlan {
+        let activity = SampleCatalog.productiveActivities, workspace = SampleCatalog.workspaces
+        return DayPlan(day: day, items: [
+            .anchor(Anchor(name: "Frühstück", symbol: "cup.and.saucer", start: PhaseStart(id: "09:00"))),
+            .block(ActivityBlock(kind: .productive, activity: activity[0], workspace: workspace[0], durationMinutes: 90, pauseAfterMinutes: 15)),
+            .block(ActivityBlock(kind: .productive, activity: activity[1], workspace: workspace[1], durationMinutes: 90)),
+            .anchor(Anchor(name: "Mittagessen", symbol: "fork.knife", start: PhaseStart(id: "13:00"))),
+            .block(ActivityBlock(kind: .sport, activity: SampleCatalog.sportActivities[0])),
+            .anchor(Anchor(name: "Abend", symbol: "moon", start: PhaseStart(id: "16:00"))),
+            .block(ActivityBlock(kind: .productive, activity: activity[2], durationMinutes: 25)),
+        ])
+    }
+
     /// The day to try out on the iPhone. The first pause and the last block are short, so that
     /// running over can be seen after a few minutes.
     static func example(day: CalendarDay) -> DayPlan {

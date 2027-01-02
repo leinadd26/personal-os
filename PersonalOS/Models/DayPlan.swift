@@ -70,7 +70,7 @@ struct DayPlan: Codable, Hashable, Sendable {
         guard items.count == defaults.count else { return false }
         return zip(items, defaults).allSatisfy { item, original in
             guard case .anchor(let anchor) = item else { return false }
-            return anchor.name == original.name && anchor.symbol == original.symbol
+            return anchor.name == original.name && anchor.symbol == original.symbol && anchor.start == nil
         }
     }
 

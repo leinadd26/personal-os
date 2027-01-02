@@ -235,7 +235,8 @@ final class LibraryStore {
         let draft = library.draft?.templateID == template.id ? library.draft : nil
         let store = DayStore(
             plan: DayPlan(items: draft?.items ?? template.items),
-            mode: draft == nil ? .overview : .planning
+            mode: draft == nil ? .overview : .planning,
+            isTemplate: true
         )
         store.onChange = { [weak self] in self?.keepDraft(of: template.id, $0) }
         stores[template.id] = store

@@ -6,6 +6,8 @@ struct ActivityBlockView: View {
     let isEditing: Bool
     /// What the iPhone last reported about this block.
     var progress: DayRun.BlockProgress?
+    /// When it is likely to take place, or did.
+    var time: BlockTime?
 
     @Environment(LibraryStore.self) private var library
     @ScaledMetric(relativeTo: .headline) private var height = Metrics.blockHeight
@@ -24,6 +26,19 @@ struct ActivityBlockView: View {
                 titleRow
                 if isEditing || hasDetails {
                     detailRow
+                }
+                if let time {
+                    Text(time.text)
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .contentTransition(.numericText())
+                        .frame(minHeight: 20)
+                        .accessibilityLabel(time.spoken)
+                        .accessibilityIdentifier("block-time")
+                        .transition(.opacity)
                 }
             }
             .padding(.trailing, 20)
@@ -54,7 +69,10 @@ struct ActivityBlockView: View {
             Spacer(minLength: 8)
 
             if block.durationMinutes != nil {
-                DurationControl(minutes: duration, isEditing: isEditing)
+                DurationControl(minutes: duration, isEditing: isEditing, rowHeight: rowHeight)
+            } else if isEditing || time?.isEstimate == true {
+                BufferControl(minutes: buffer, isEditing: isEditing, rowHeight: rowHeight)
+                    .transition(.opacity)
             }
             if isEditing {
                 Image(systemName: "line.3.horizontal")
@@ -64,8 +82,11 @@ struct ActivityBlockView: View {
                     .transition(.opacity.combined(with: .scale(0.8)))
             }
         }
-        .frame(minHeight: 36)
+        .frame(minHeight: rowHeight)
     }
+
+    /// Two lines spread out, three move together. So a block keeps its height.
+    private var rowHeight: CGFloat { time == nil ? 36 : 26 }
 
     private var detailRow: some View {
         HStack(spacing: 20) {
@@ -73,13 +94,15 @@ struct ActivityBlockView: View {
                 placeholder: "Aktivität",
                 options: library.activities(block.kind),
                 selection: activity,
-                isEditing: isEditing
+                isEditing: isEditing,
+                rowHeight: rowHeight
             )
             OptionMenu(
                 placeholder: "Workspace",
                 options: library.workspaces().map(\.workspace),
                 selection: workspace,
-                isEditing: isEditing
+                isEditing: isEditing,
+                rowHeight: rowHeight
             )
         }
     }
@@ -104,12 +127,29 @@ struct ActivityBlockView: View {
         )
     }
 
+    private var buffer: Binding<Int> {
+        Binding(get: { block.forecastMinutes }, set: { block.bufferMinutes = $0 })
+    }
+
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Metrics.blockCornerRadius, style: .continuous)
     }
 
     private var background: some View {
         shape.fill(Color.blockBackground)
+    }
+}
+
+/// The window below a block, in words for the eye and for the ear.
+struct BlockTime: Equatable {
+    let text: String
+    let spoken: String
+    let isEstimate: Bool
+}
+
+extension DayForecast {
+    func time(of blockID: UUID) -> BlockTime? {
+        blocks[blockID].map { BlockTime(text: text($0), spoken: spoken($0), isEstimate: !$0.isActual) }
     }
 }
 
@@ -166,6 +206,8 @@ private struct BlockProgressLabel: View {
         ActivityBlockView(block: $empty, isEditing: true)
         ActivityBlockView(block: $filled, isEditing: true)
         ActivityBlockView(block: $sport, isEditing: true)
+        ActivityBlockView(block: $filled, isEditing: true, time: BlockTime(text: "ca. 09:00 – 10:30", spoken: "", isEstimate: true))
+        ActivityBlockView(block: $sport, isEditing: false, time: BlockTime(text: "ca. 23:00 – 01:00 (+1)", spoken: "", isEstimate: true))
     }
     .environment(LibraryStore())
     .padding(40)

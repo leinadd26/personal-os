@@ -141,9 +141,11 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
-    func seconds(of blockID: UUID) -> TimeInterval? {
-        completions.last { $0.blockID == blockID }?.seconds
+    func completion(of blockID: UUID) -> Completion? {
+        completions.last { $0.blockID == blockID }
     }
+
+    func seconds(of blockID: UUID) -> TimeInterval? { completion(of: blockID)?.seconds }
 
     /// The timeline before and after the current entry. Past pauses are left out. The anchor right
     /// before a waiting block belongs to that block, it joins the past with the start.
@@ -257,9 +259,10 @@ struct DayRun: Identifiable, Codable, Hashable, Sendable {
         let known = Set(plan.items.map(\.id)), begunIDs = Set(begun.map(\.id))
         guard evenIfUnclear || new.items.contains(where: { known.contains($0.id) }) else { return nil }
 
-        // The pause after a running block has not begun either.
+        // The pause after a running block has not begun either, and the buffer of sport measures nothing.
         if isActive, var block = begun[index].block, let changed = new.index(of: latest).flatMap({ new.items[$0].block }) {
             block.pauseAfterMinutes = changed.pauseAfterMinutes
+            block.bufferMinutes = changed.bufferMinutes
             begun[index] = .block(block)
         }
 

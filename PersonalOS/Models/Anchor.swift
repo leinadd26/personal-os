@@ -1,17 +1,21 @@
 import Foundation
 
-/// Structures the day into phases. Has neither a time nor a duration.
+/// Structures the day into phases. It has no duration, but it can say when the phase after it is meant to start.
 struct Anchor: Identifiable, Codable, Hashable, Sendable {
     static let defaultSymbol = "flag"
 
     let id: UUID
     var name: String
     var symbol: String
+    /// The start the user wishes for. Only the user changes it: a late day moves the forecast, never this.
+    /// `nil` without a wish, also in everything stored earlier.
+    var start: PhaseStart?
 
-    init(id: UUID = UUID(), name: String, symbol: String = Anchor.defaultSymbol) {
+    init(id: UUID = UUID(), name: String, symbol: String = Anchor.defaultSymbol, start: PhaseStart? = nil) {
         self.id = id
         self.name = name
         self.symbol = symbol
+        self.start = start
     }
 
     /// The motifs to choose from.

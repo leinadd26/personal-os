@@ -16,6 +16,8 @@ struct OptionMenu<Option: MenuOption>: View {
     let options: [Option]
     @Binding var selection: Option?
     let isEditing: Bool
+    /// Less where three lines share a block. The area to touch stays the same.
+    var rowHeight: CGFloat = 36
 
     var body: some View {
         if isEditing || selection != nil {
@@ -23,11 +25,12 @@ struct OptionMenu<Option: MenuOption>: View {
             OptionLabel(
                 title: selection?.name ?? placeholder,
                 isPlaceholder: selection == nil,
-                showsChevron: isEditing
+                showsChevron: isEditing,
+                height: rowHeight
             )
             .accessibilityHidden(isEditing)
             .overlay {
-                if isEditing { menu }
+                if isEditing { menu.padding(.vertical, (rowHeight - 36) / 2) }
             }
             .transition(.opacity)
         }
@@ -61,6 +64,7 @@ private struct OptionLabel: View {
     let title: String
     let isPlaceholder: Bool
     let showsChevron: Bool
+    let height: CGFloat
 
     var body: some View {
         HStack(spacing: 5) {
@@ -76,7 +80,7 @@ private struct OptionLabel: View {
         .font(.subheadline)
         .foregroundStyle(isPlaceholder ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.chosenValue))
         // Generous hit area for finger and Pencil without adding visual weight.
-        .frame(minHeight: 36)
+        .frame(minHeight: height)
     }
 }
 

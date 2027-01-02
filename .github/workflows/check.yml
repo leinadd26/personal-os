@@ -1,0 +1,39 @@
+name: Check
+on: push
+permissions:
+  contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: locked
+            device: iPhone 17
+            tests: -only-testing:PersonalOSTests/DayActivityTests -only-testing:PersonalOSTests/ForecastTests -only-testing:PersonalOSUITests/DayActivityUITests/testTheRemainingTimeRunsOnWhileLocked
+          - name: turns
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/DayActivityUITests/testTurningPoints -only-testing:PersonalOSUITests/DayActivityUITests/testTheLastMinutesComeByThemselves
+          - name: steps
+            device: iPhone 17
+            tests: -only-testing:PersonalOSUITests/DayActivityUITests/testTheIslandCarriesOutTheDay
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain | tail -2
+      - id: build
+        run: |
+          set -o pipefail; xcodebuild build-for-testing -project PersonalOS.xcodeproj -scheme PersonalOS -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee b.log | grep -E "error:|BUILD" || { grep -nE -A14 "rror:|Stack dump|unable to" b.log | cut -c1-300 | head -90 | sed "s/^/TEST-LOG /"; exit 1; }
+      - run: |
+          set -o pipefail
+          xcodebuild test-without-building -project PersonalOS.xcodeproj -scheme PersonalOS -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.2' -derivedDataPath build -parallel-testing-enabled NO ${{ matrix.tests }} -resultBundlePath R.xcresult | grep -E 'TAP |error:|Test Case|Test run|recorded an issue'
+      - if: always() && steps.build.outcome == 'success'
+        run: |
+          xcrun xcresulttool export attachments --path R.xcresult --output-path at && python3 scripts/collect_screenshots.py at out || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "out-${{ matrix.name }}", path: out}

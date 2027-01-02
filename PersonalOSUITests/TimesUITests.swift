@@ -87,7 +87,7 @@ final class TimesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["phase-done"].waitForNonExistence(timeout: 5))
         let sport = elements(app, "palette-sport").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let slot = elements(app, "slot").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        sport.press(forDuration: 0.6, thenDragTo: slot, withVelocity: 250, thenHoldForDuration: 0.8)
+        sport.press(forDuration: 1.5, thenDragTo: slot, withVelocity: 400, thenHoldForDuration: 1.5)
         XCTAssertTrue(blocks(app).firstMatch.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(times(app), ["etwa 10:00 Uhr bis 12:00 Uhr"])
